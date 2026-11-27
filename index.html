@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dhruv Shah — Software Developer</title>
+  <meta name="description" content="Dhruv Shah is a computer science student at BITS Pilani, Goa, building distributed systems, backend architecture and developer tools." />
+  <meta name="theme-color" content="#121316" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='8' fill='%23161b21'/%3E%3Crect x='8' y='10' width='16' height='3' rx='1.5' fill='%23e9edf1'/%3E%3Crect x='8' y='15' width='16' height='3' rx='1.5' fill='%2388b4dc'/%3E%3Crect x='8' y='20' width='10' height='3' rx='1.5' fill='%23e9edf1'/%3E%3Ccircle cx='22' cy='21.5' r='2' fill='%23f5d547'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <a class="skip" href="#about">Skip to content</a>
+
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+
+  <!-- page transition: five slats, one per rack unit -->
+  <div class="slats" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span>
+  </div>
+  <div class="shift" aria-hidden="true"><span class="shift__label"></span></div>
+
+  <header class="nav">
+    <nav class="nav__pill" aria-label="Sections">
+      <a class="nav__mark" href="#top" data-link aria-label="Dhruv Shah, back to top">
+        <svg class="logo" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <rect x="1" y="1" width="30" height="30" rx="9" fill="#161b21" stroke="#2b333d"/>
+          <rect x="8" y="9.5" width="16" height="3" rx="1.5" fill="#e9edf1"/>
+          <rect x="8" y="14.5" width="16" height="3" rx="1.5" fill="#88b4dc"/>
+          <rect x="8" y="19.5" width="10" height="3" rx="1.5" fill="#e9edf1"/>
+          <circle class="logo__led" cx="22" cy="21" r="2" fill="#f5d547"/>
+        </svg>
+        <span>Dhruv Shah</span>
+      </a>
+      <ul class="nav__links">
+        <li><a href="#about" data-link data-section="about">About</a></li>
+        <li><a href="#work" data-link data-section="work">Projects</a></li>
+        <li><a href="#experience" data-link data-section="experience">Experience</a></li>
+        <li><a href="#contact" data-link data-section="contact">Contact</a></li>
+      </ul>
+      <span class="nav__progress" aria-hidden="true"></span>
+    </nav>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero" id="top" data-section="top">
+      <div class="hero__inner">
+        <h1 class="hero__name" aria-label="Dhruv Shah">
+          <span class="hero__line" data-scramble>Dhruv</span>
+          <span class="hero__line" data-scramble>Shah</span>
+        </h1>
+        <p class="hero__role"><span class="hero__led" aria-hidden="true"></span>Software Developer</p>
+        <div class="hero__copy">
+          <p class="hero__lede">A curious mind. A path of my own.</p>
+          <p class="hero__sub">I build systems, tools, and things I’m curious about.</p>
+        </div>
+        <a class="hero__cue" href="#about" data-link>
+          <span class="hero__cue-rail"><span></span></span>
+          Scroll to open the rack
+        </a>
+      </div>
+    </section>
+
+    <!-- ABOUT -->
+    <section class="about" id="about" data-section="about">
+      <div class="wrap about__grid">
+        <div class="about__intro">
+          <h2 class="h2" data-reveal>Curiosity is where it starts.</h2>
+          <p class="about__big" data-reveal-soft>I like to understand how things work, then build something better.</p>
+        </div>
+        <div class="about__body" data-reveal-soft>
+          <p>I’m a computer science student at <strong>BITS Pilani, Goa</strong>, with a focus on distributed systems and backend architecture. I’m drawn to the details behind the scenes: the systems that make everything else work.</p>
+          <p>My projects explore background task processing, developer tools, and multiplayer networking—one idea at a time.</p>
+        </div>
+      </div>
+
+      <div class="wrap">
+        <h3 class="h3 stack__title">Tech stack</h3>
+        <dl class="stack" data-stack>
+          <div class="stack__row"><dt>Languages</dt><dd><span>C</span><span>C++</span><span>Go</span><span>Python</span><span>Rust</span><span>TypeScript</span></dd></div>
+          <div class="stack__row"><dt>Databases</dt><dd><span>PostgreSQL</span><span>Redis</span><span>MySQL</span></dd></div>
+          <div class="stack__row"><dt>Infrastructure</dt><dd><span>Docker</span><span>Kubernetes</span></dd></div>
+          <div class="stack__row"><dt>Frameworks</dt><dd><span>FastAPI</span><span>Django</span><span>Next.js</span></dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- PROJECTS: the rack breaks into five units -->
+    <section class="work" id="work" data-section="work">
+      <div class="work__sticky">
+        <div class="work__intro">
+          <h2 class="h2" data-reveal>Things I’ve built.</h2>
+          <p>A selection of systems, tools, and experiments.</p>
+          <p class="work__hint">Keep scrolling. Each module that comes out of the rack is one project.</p>
+        </div>
+
+        <ol class="work__rail" aria-label="Projects">
+          <li><a href="#p-taskflow" data-jump="0">taskflow</a></li>
+          <li><a href="#p-oxidrop" data-jump="1">oxidrop</a></li>
+          <li><a href="#p-gamesync" data-jump="2">gamesync</a></li>
+          <li><a href="#p-groundtruth" data-jump="3">groundtruth</a></li>
+          <li><a href="#p-cfast" data-jump="4">cfast</a></li>
+        </ol>
+
+        <div class="panels">
+          <article class="panel" id="p-taskflow" data-panel="0">
+            <h3 class="panel__name">taskflow</h3>
+            <p class="panel__lede">Distributed background task processing, built for scalable asynchronous workloads.</p>
+            <dl class="panel__features">
+              <div><dt>Dynamic execution</dt><dd>Runs uploaded Python scripts on demand without container rebuilds or redeployments.</dd></div>
+              <div><dt>Event-driven autoscaling</dt><dd>Scales workers based on live queue depth with graceful shutdowns for active jobs.</dd></div>
+              <div><dt>Fault-tolerant HA</dt><dd>Guarantees at-least-once delivery via leader election, crash recovery, and strict state consistency.</dd></div>
+            </dl>
+            <p class="panel__built"><span>Built with</span> Python, Docker, Kubernetes, FastAPI</p>
+            <ul class="panel__tags"><li>systems</li><li>distributed-systems</li><li>job-scheduler</li><li>task queue</li></ul>
+            <div class="panel__links">
+              <a class="btn" href="https://github.com/dhruvkshah75/TaskFlow" target="_blank" rel="noopener">View on GitHub</a>
+              <a class="btn btn--ghost" href="https://taskflow-io.vercel.app" target="_blank" rel="noopener">Visit website</a>
+            </div>
+          </article>
+
+          <article class="panel" id="p-oxidrop" data-panel="1">
+            <h3 class="panel__name">oxidrop</h3>
+            <p class="panel__lede">Fast wireless file sync between Linux and mobile devices.</p>
+            <dl class="panel__features">
+              <div><dt>Local transfers</dt><dd>Moves files directly over local Wi-Fi or a mobile hotspot without needing internet access or third-party cloud uploads.</dd></div>
+            </dl>
+            <p class="panel__built"><span>Built with</span> Rust, WebDAV</p>
+            <ul class="panel__tags"><li>tools</li><li>file sharing</li><li>file server</li><li>self-hosted</li></ul>
+            <div class="panel__links">
+              <a class="btn" href="https://github.com/dhruvkshah75/oxidrop" target="_blank" rel="noopener">View on GitHub</a>
+            </div>
+          </article>
+
+          <article class="panel" id="p-gamesync" data-panel="2">
+            <h3 class="panel__name">gamesync <span class="status"><i></i>In progress</span></h3>
+            <p class="panel__lede">A real-time multiplayer game server for state synchronisation and concurrent player communication.</p>
+            <p class="panel__built"><span>Built with</span> Go, Sockets</p>
+            <ul class="panel__tags"><li>websockets</li><li>2d-game</li><li>concurrency</li></ul>
+            <div class="panel__links">
+              <a class="btn" href="https://github.com/dhruvkshah75/gamesync" target="_blank" rel="noopener">View on GitHub</a>
+            </div>
+          </article>
+
+          <article class="panel" id="p-groundtruth" data-panel="3">
+            <h3 class="panel__name">groundtruth</h3>
+            <p class="panel__lede">An AI agent that checks beliefs against reality, detects conflicts, and reasons across perspectives.</p>
+            <p class="panel__built"><span>Built with</span> Python, SQLite, NetworkX</p>
+            <ul class="panel__tags"><li>AI</li><li>ai-agents</li><li>knowledge-graph</li><li>belief-revision</li></ul>
+            <div class="panel__links">
+              <a class="btn" href="https://github.com/dhruvkshah75/groundtruth" target="_blank" rel="noopener">View on GitHub</a>
+            </div>
+          </article>
+
+          <article class="panel" id="p-cfast" data-panel="4">
+            <h3 class="panel__name">cfast</h3>
+            <p class="panel__lede">Import Codeforces samples, compile C++ solutions, and check outputs, time, and memory.</p>
+            <p class="panel__built"><span>Built with</span> Python, CLI</p>
+            <ul class="panel__tags"><li>cli</li><li>test-runner</li><li>competitive-companion</li></ul>
+            <div class="panel__links">
+              <a class="btn" href="https://github.com/dhruvkshah75/cfast" target="_blank" rel="noopener">View on GitHub</a>
+              <a class="btn btn--ghost" href="https://cfast.vercel.app" target="_blank" rel="noopener">Visit website</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- EXPERIENCE -->
+    <section class="experience" id="experience" data-section="experience">
+      <div class="wrap">
+        <h2 class="h2" data-reveal>Learning by doing.</h2>
+        <p class="section__lede" data-reveal-soft>A little of where I’ve been, and what I’ve been learning along the way.</p>
+
+        <ol class="trace">
+          <li class="trace__item" data-trace>
+            <span class="trace__node" aria-hidden="true"></span>
+            <p class="trace__kind">Work</p>
+            <h3 class="trace__title">Undergraduate Research Intern</h3>
+            <p class="trace__org">GenQuery Technologies Pvt. Ltd.</p>
+            <p class="trace__desc">Working on a parameterized Text-to-SQL benchmark to evaluate how language models translate natural-language questions into SQL across levels of complexity.</p>
+          </li>
+          <li class="trace__item" data-trace>
+            <span class="trace__node" aria-hidden="true"></span>
+            <p class="trace__kind">Education</p>
+            <h3 class="trace__title">BITS Pilani, Goa</h3>
+            <p class="trace__org">Computer science &amp; systems</p>
+            <p class="trace__desc">Studying operating systems, algorithms, database systems, distributed systems, and backend architecture.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- CONTACT -->
+    <section class="contact" id="contact" data-section="contact">
+      <div class="wrap contact__inner">
+        <h2 class="h2 contact__title" data-reveal>Have something in mind?</h2>
+        <p class="section__lede" data-reveal-soft>An idea, an interesting problem, or a simple hello. I’d love to hear from you.</p>
+        <a class="contact__mail" href="mailto:dhruvkshah75@gmail.com">dhruvkshah75@gmail.com</a>
+        <ul class="contact__links">
+          <li><a href="https://github.com/dhruvkshah75" target="_blank" rel="noopener"><span>GitHub</span>dhruvkshah75</a></li>
+          <li><a href="https://www.linkedin.com/in/dhruv-shah-31a136207/" target="_blank" rel="noopener"><span>LinkedIn</span>Dhruv Shah</a></li>
+        </ul>
+      </div>
+      <footer class="foot wrap">
+        <p>Dhruv Shah, BITS Pilani Goa</p>
+        <p>Built with Three.js and anime.js</p>
+      </footer>
+    </section>
+  </main>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
