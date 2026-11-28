@@ -126,8 +126,8 @@ a.kc, button.kc { cursor: pointer; }
 .hero__role { margin-top: clamp(14px, 2.4vh, 24px); font-size: var(--t-lg); font-weight: 500; color: var(--putty); font-variation-settings: "MONO" 0, "CASL" .5; }
 .hero__lede { margin-top: clamp(16px, 2.6vh, 26px); font-size: var(--t-md); font-weight: 620; }
 .hero__sub { margin-top: 4px; color: var(--putty); max-width: 40ch; }
-.hero__hint { display: flex; align-items: center; gap: 12px; margin-top: 22px; padding: 7px 16px 9px 9px; border-radius: var(--pill); background: rgba(14, 12, 11, .86); border: 1px solid var(--line); color: var(--cream); font-size: var(--t-sm); position: relative; z-index: 1; width: fit-content; margin-inline: auto; }
-.hero__hint-keys { display: flex; gap: 5px; }
+.hero__hint { display: flex; align-items: center; gap: 12px; margin-top: 22px; padding: 7px 16px 9px 9px; border-radius: var(--pill); background: rgba(14, 12, 11, .34); border: 1px solid rgba(241, 233, 218, .09); color: rgba(241, 233, 218, .72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-size: var(--t-sm); position: relative; z-index: 1; width: fit-content; margin-inline: auto; }
+.hero__hint-keys { display: flex; gap: 5px; opacity: .78; }
 
 /* typed headings: the full text holds the space, the live copy types over it */
 .tw { position: relative; }

@@ -46,16 +46,22 @@ export const projects = [
   },
   {
     id: "oxidrop",
-    lede: "Fast wireless file sync between Linux and mobile devices.",
-    features: [["Local transfers", "Moves files directly over local Wi-Fi or a mobile hotspot without needing internet access or third-party cloud uploads."]],
+    lede: "A TUI for fast wireless file sync between Linux and mobile devices.",
+    features: [
+      ["Local transfers", "A Linux machine serves files over Wi-Fi or a mobile hotspot. The transfer stays on the local network."],
+      ["Mobile access", "A WebDAV client on a phone or tablet connects directly to the server."],
+    ],
     stack: ["Rust", "WebDAV"],
     tags: ["tools", "file sharing", "file server", "self-hosted"],
     repo: "https://github.com/dhruvkshah75/oxidrop",
   },
   {
     id: "gamesync",
-    lede: "A real-time multiplayer game server for state synchronisation and concurrent player communication.",
-    features: [],
+    lede: "A Go multiplayer server in development for real-time state synchronisation.",
+    features: [
+      ["Current build", "The health endpoint is runnable. The game simulation, clients, and gateway are planned."],
+      ["Planned architecture", "Players send inputs to an authoritative server that resolves positions, hits, and scores."],
+    ],
     stack: ["Go", "Sockets"],
     tags: ["websockets", "2d-game", "concurrency"],
     repo: "https://github.com/dhruvkshah75/gamesync",
@@ -63,7 +69,10 @@ export const projects = [
   {
     id: "groundtruth",
     lede: "An AI agent that checks beliefs against reality, detects conflicts, and reasons across perspectives.",
-    features: [],
+    features: [
+      ["Conflicting evidence", "When a simulated sensor disagrees with the stored map, the agent records a belief revision."],
+      ["Inspectable reasoning", "The belief graph, evidence, and execution trace make the decision visible to the reader."],
+    ],
     stack: ["Python", "SQLite", "NetworkX"],
     tags: ["AI", "ai-agents", "knowledge-graph", "belief-revision"],
     repo: "https://github.com/dhruvkshah75/groundtruth",
@@ -71,7 +80,10 @@ export const projects = [
   {
     id: "cfast",
     lede: "Import Codeforces samples, compile C++ solutions, and check outputs, time, and memory.",
-    features: [],
+    features: [
+      ["Sample import", "Competitive Companion sends the problem’s samples and resource limits to a local listener."],
+      ["Test runs", "One command compiles the solution and reports each verdict, execution time, and peak memory usage."],
+    ],
     stack: ["Python", "CLI"],
     tags: ["cli", "test-runner", "competitive-companion"],
     repo: "https://github.com/dhruvkshah75/cfast",
