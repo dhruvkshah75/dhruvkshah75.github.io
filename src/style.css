@@ -135,6 +135,14 @@ a.kc, button.kc { cursor: pointer; }
 .tw__live { position: absolute; left: 0; top: 0; right: 0; }
 .tw.is-typing .tw__live::after { content: ""; display: inline-block; width: .08em; height: .8em; margin-left: .05em; vertical-align: -.04em; background: var(--cherry); border-radius: 2px; }
 
+/* section transitions. --in is a line's entrance (0 → 1, played once, after
+   its section's heading has decoded); --out is its exit, scrubbed by scroll
+   as the line nears the top of the screen, so it reverses on the way back */
+[data-flow], [data-rise] {
+  opacity: calc(var(--in, 1) * (1 - var(--out, 0)));
+  translate: 0 calc((1 - var(--in, 1)) * 22px - var(--out, 0) * 30px);
+}
+
 /* ------------------------------------------------ type */
 .h2 { font-size: var(--t-xl); font-weight: 760; line-height: 1.04; letter-spacing: -.03em; max-width: 15ch; font-variation-settings: "MONO" 0, "CASL" .25; }
 .lede { color: var(--putty); font-size: var(--t-md); max-width: 40ch; margin-top: 20px; line-height: 1.5; }

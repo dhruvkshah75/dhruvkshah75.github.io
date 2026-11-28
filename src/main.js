@@ -301,17 +301,49 @@ function jumpToProject(i) {
   window.scrollTo({ top: model.projectY(i), behavior: "instant" });
 }
 
+/* ------------------------------------------------------------ section exits
+   lines lift away and soften as they reach the top of the screen. Positions
+   come from layout (offsetTop ignores the translate we apply), measured on
+   resize, so nothing is read back from the DOM while scrolling */
+const flow = reducedMotion ? [] : $$(".hero > *, .about .h2, .about__big, .about__body, .stack__title, .stack__row, .experience .h2, .experience .lede, .log__item")
+  .map((el) => { el.setAttribute("data-flow", ""); return { el, doc: 0, h: 0, out: -1, hero: el.parentElement.classList.contains("hero") ? [...el.parentElement.children].indexOf(el) : -1 }; });
+const blurOut = finePointer;
+function docTop(el) { let t = 0; for (let n = el; n; n = n.offsetParent) t += n.offsetTop; return t; }
+function measureFlow() { flow.forEach((f) => { f.doc = docTop(f.el); f.h = f.el.offsetHeight; }); }
+function setOut(el, out, prev) {
+  if (Math.abs(out - prev) < 0.002 && out !== 0 && out !== 1) return prev;
+  el.style.setProperty("--out", out.toFixed(3));
+  el.style.filter = blurOut && out > 0.004 ? `blur(${(out * 6).toFixed(2)}px)` : "";
+  return out;
+}
+function updateFlow(y, vh) {
+  for (const f of flow) {
+    const rest = f.doc + Math.min(f.h * 0.35, 120);
+    const p = rest - y;
+    // first-screen lines leave from where they rest, one after another;
+    // the rest start to go just under the top bar
+    const line = f.hero >= 0 ? rest - 1 - f.hero * vh * 0.05 : Math.min(vh * 0.18, rest - 1);
+    const out = 1 - smooth(line - vh * 0.28, line, p);
+    if (out !== f.out) f.out = setOut(f.el, out, f.out);
+  }
+}
+
 /* ------------------------------------------------------------ scroll loop */
 const model = createScrollModel();
 const workIntro = $(".work__intro");
 const screenEl = $(".screen");
 const navLinks = $$(".bar__nav a");
-let lastY = -1, lastActive = null;
+let lastY = -1, lastActive = null, lastSweep = 0, screenOut = -1, workIntroPlay = null;
 function tick() {
   const y = window.scrollY;
   if (y !== lastY) {
+    const down = y > lastY;
     lastY = y;
     const r = model.read(y);
+    const { vh } = model.m;
+    updateFlow(y, vh);
+    // the projects heading waits until its screen has docked
+    if (workIntroPlay && y >= model.m.work - vh * 0.12) { workIntroPlay(); workIntroPlay = null; }
     if (scene) { scene.state.stage = r.stage; scene.state.work = r.work; }
     const out = smooth(0.05, 0.11, r.work);
     workIntro.style.opacity = String(1 - out);
@@ -319,12 +351,18 @@ function tick() {
     workIntro.style.visibility = out >= 1 ? "hidden" : "visible";
     // the number keys rise in as the intro leaves
     const inn = smooth(0.07, 0.13, r.work);
-    screenEl.style.opacity = String(inn);
-    screenEl.style.transform = `translate(-50%, ${(1 - inn) * 24}px)`;
-    screenEl.style.visibility = inn <= 0 ? "hidden" : "visible";
+    // and lift away once the pin lets go, as the experience section comes up
+    const gone = reducedMotion ? 0 : smooth(vh * 0.02, vh * 0.42, y - (model.m.work + model.m.workLen));
+    screenEl.style.opacity = String(inn * (1 - gone));
+    screenEl.style.transform = `translate(-50%, ${(1 - inn) * 24 - gone * 40}px)`;
+    if (gone !== screenOut) { screenOut = gone; screenEl.style.filter = blurOut && gone > 0.004 ? `blur(${(gone * 6).toFixed(2)}px)` : ""; }
+    screenEl.style.visibility = inn <= 0 || gone >= 1 ? "hidden" : "visible";
     showProject(r.project);
     document.body.classList.toggle("is-scrolled", y > 60);
     if (r.active !== lastActive) {
+      // between sections a ripple of keypresses runs across the board
+      const now = performance.now();
+      if (lastActive !== null && scene && !reducedMotion && !nav.busy && now - lastSweep > 900) { lastSweep = now; scene.kb.sweep(down ? 1 : -1); }
       lastActive = r.active;
       navLinks.forEach((a) => { const on = a.dataset.section === r.active; a.classList.toggle("is-active", on); $(".kc", a).classList.toggle("is-down", on); });
     }
@@ -395,14 +433,41 @@ if (scene && finePointer && !reducedMotion) {
   follow();
 }
 
-/* ------------------------------------------------------------ reveals */
+/* ------------------------------------------------------------ section entrances
+   a section's heading waits until it is well up the screen, decodes, and only
+   then do the lines under it print in, one after another; lines further down
+   still wait for the heading, then arrive as they are reached */
+const sections = new Map();
+function sectionOf(el) {
+  const sec = el.closest("section");
+  if (!sections.has(sec)) {
+    let open;
+    const ready = new Promise((r) => { open = r; });
+    sections.set(sec, { ready, open, last: 0 });
+  }
+  return sections.get(sec);
+}
+function queueIn(el, run) {
+  const s = sectionOf(el);
+  s.ready.then(() => {
+    const now = performance.now();
+    const at = Math.max(now, s.last + 160);
+    s.last = at;
+    setTimeout(run, at - now);
+  });
+}
 $$("[data-type]").forEach((el) => {
   const live = $(".tw__live", el);
   const text = el.getAttribute("aria-label");
-  if (reducedMotion) { live.textContent = text; return; }
-  const play = () => decodeInto(live, text, { duration: Math.min(1400, 500 + text.length * 26) });
-  if (el.closest(".work")) onReveal($(".work__intro"), play, { threshold: 0 });
-  else onReveal(el, play, { threshold: 0.6 });
+  const s = sectionOf(el);
+  if (reducedMotion) { live.textContent = text; s.open(); return; }
+  const duration = Math.min(1400, 500 + text.length * 26);
+  const play = () => setTimeout(() => {
+    decodeInto(live, text, { duration });
+    setTimeout(() => { s.last = performance.now() - 160; s.open(); }, duration * 0.8);
+  }, 200);
+  if (el.closest(".work")) workIntroPlay = play;
+  else onReveal(el, play, { threshold: 0, margin: "0px 0px -42% 0px" });
 });
 // the address decodes as it comes into view
 {
@@ -410,23 +475,23 @@ $$("[data-type]").forEach((el) => {
   if (!reducedMotion) {
     mail.removeAttribute("data-rise");
     mail.style.opacity = "0";
-    onReveal(mail, () => { mail.style.opacity = "1"; decodeInto(mail, person.email, { duration: 1300, keys: false }); });
+    onReveal(mail, () => queueIn(mail, () => { mail.style.opacity = "1"; decodeInto(mail, person.email, { duration: 1300, keys: false }); }));
   }
 }
 $$("[data-rise]").forEach((el) => {
   if (reducedMotion) return;
-  el.style.opacity = "0";
-  onReveal(el, () => animate(el, { opacity: [0, 1], y: [22, 0], duration: 900, delay: 220, ease: "outExpo" }));
+  el.style.setProperty("--in", "0");
+  onReveal(el, () => queueIn(el, () => animate(el, { "--in": [0, 1], duration: 950, ease: "outExpo" })));
 });
 // stack rows: the keys drop into place, each pressing its first letter on the board
 $$("[data-keys]").forEach((row, r) => {
   const keys = $$(".kc", row);
   if (reducedMotion) return;
   keys.forEach((k) => { k.style.opacity = "0"; });
-  onReveal(row, () => {
-    animate(keys, { opacity: [0, 1], y: [-26, 0], scale: [1.15, 1], duration: 520, ease: "outBack(1.8)", delay: stagger(60, { start: r * 90 }) });
-    keys.forEach((k, i) => setTimeout(() => { const c = keyFor(k.dataset.letter.toLowerCase()); if (c) scene?.kb.press(c.code, 80); }, r * 90 + i * 60 + 260));
-  }, { threshold: 0.6 });
+  onReveal(row, () => queueIn(row, () => {
+    animate(keys, { opacity: [0, 1], y: [-26, 0], scale: [1.15, 1], duration: 520, ease: "outBack(1.8)", delay: stagger(60) });
+    keys.forEach((k, i) => setTimeout(() => { const c = keyFor(k.dataset.letter.toLowerCase()); if (c) scene?.kb.press(c.code, 80); }, i * 60 + 260));
+  }), { threshold: 0.6 });
 });
 // hovering any keycap on the page presses it, and its letter on the board;
 // the active section's hotkey and the current project's number stay down
@@ -462,7 +527,7 @@ async function intro() {
     splitHero();
     return;
   }
-  rest.forEach((el) => { el.style.opacity = "0"; });
+  rest.forEach((el) => { el.style.setProperty("--in", "0"); });
   barKeys.forEach((el) => { el.style.opacity = "0"; });
   heroName.style.setProperty("--mono", "1");
   heroName.classList.add("is-typing");
@@ -474,13 +539,14 @@ async function intro() {
   animate(heroName, { "--mono": [1, 0], duration: 900, ease: "inOutQuad" });
   heroName.classList.remove("is-typing");
   splitHero();
-  animate(rest, { opacity: [0, 1], y: [16, 0], duration: 900, ease: "outExpo", delay: stagger(110, { start: 250 }) });
+  animate(rest, { "--in": [0, 1], duration: 900, ease: "outExpo", delay: stagger(110, { start: 250 }) });
 }
 
 /* ------------------------------------------------------------ boot */
-function onResize() { model.measure(); scene?.resize(); lastY = -1; }
+function onResize() { model.measure(); measureFlow(); scene?.resize(); lastY = -1; }
 window.addEventListener("resize", onResize);
 window.addEventListener("load", onResize);
 document.fonts?.ready.then(onResize);
+measureFlow();
 requestAnimationFrame(tick);
 intro();

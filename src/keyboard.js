@@ -222,9 +222,18 @@ export function buildKeyboard() {
       k.until = ms ? performance.now() + ms : 0;
     },
     release(code) { const k = byCode.get(code); if (k) { k.hold = 0; k.until = 0; } },
+    // a ripple of keypresses across the board, left to right (dir 1) or back
+    sweep(dir = 1, ms = 620) {
+      const now = performance.now();
+      keys.forEach((k) => {
+        const along = (k.cx / BOARD_W + 0.5) * dir + (dir < 0 ? 1 : 0);
+        k.at = now + (along * 0.82 + (k.cz / BOARD_D + 0.5) * 0.18) * ms;
+      });
+    },
     update(dt) {
       const now = performance.now();
       keys.forEach((k) => {
+        if (k.at && now >= k.at) { k.at = 0; if (!k.hold) { k.hold = 1; k.until = now + 95; } }
         if (k.until && now >= k.until) { k.hold = 0; k.until = 0; }
         // stiff spring with a little bounce on the way back up
         const target = k.hold ? 1 : 0;
