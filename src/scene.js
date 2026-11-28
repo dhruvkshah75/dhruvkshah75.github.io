@@ -127,11 +127,11 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
   /* -------------------------------------------- framing per stage */
   let mobile = false;
   const deskF = [
-    { kb: [0, 0, 0], ry: 0, cam: [0, 19, 25.5], look: [0, 4.4, 0] },
-    { kb: [10.1, 0, -4.2], ry: -0.86, cam: [1.5, 14, 19.5], look: [2, 2.8, 0] },
+    { kb: [0, 0, 0], ry: 0, cam: [0, 21, 27], look: [0, 6.6, 0] },
+    { kb: [11, 0, -4.2], ry: -0.86, cam: [1.5, 14, 19.5], look: [2, 2.8, 0] },
     // `ease` delays a move within its scroll window (the board waits for the tech stack to leave)
     { kb: [0, 0, 3.2], ry: 0, cam: [0, 26, 11], look: [0, 0.5, -3.4], ease: [0.45, 1] },
-    { kb: [10.2, 0, -3.2], ry: -0.74, cam: [0, 13, 19], look: [1.2, 2.6, 0] },
+    { kb: [11.4, 0, -3.4], ry: -0.76, cam: [0, 13, 19], look: [1.2, 2.6, 0] },
     { kb: [4, 0, -1], ry: -0.9, cam: [13, 11, 14], look: [2, 0.2, 0.8] },
   ];
   const phoneF = [

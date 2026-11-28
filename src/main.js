@@ -4,7 +4,7 @@
 // the board, and section jumps fill the screen with a wave of keycaps that
 // type out where you are going.
 import "./style.css";
-import { animate, createTimeline, stagger } from "animejs";
+import { animate, createTimeline, stagger, scrambleText } from "animejs";
 import { person, about, work, projects, experience, contact, icons } from "./content.js";
 import { $, $$, reducedMotion, finePointer, createScrollModel, bindLinks, onReveal, trackPointer, smooth } from "./core.js";
 import { createScene } from "./scene.js";
@@ -154,6 +154,24 @@ async function typeInto(el, text, { cps = 16, keys = true, live = () => true } =
   return true;
 }
 
+/* ------------------------------------------------------------ decoding
+   text resolves from random hex digits into the real word, left to right,
+   and each letter's key is pressed on the board as it lands */
+function decodeInto(el, text, { duration = 900, keys = true, live = () => true } = {}) {
+  return new Promise((resolve) => {
+    animate(el, {
+      innerHTML: scrambleText({ text, chars: "0-9a-f", from: "left", cursor: "▍" }),
+      duration, ease: "linear",
+      onComplete: () => { if (live()) el.textContent = text; resolve(); },
+    });
+    if (!keys || !scene) return;
+    [...text].forEach((ch, i) => {
+      const k = keyFor(ch);
+      if (k && ch !== " ") setTimeout(() => { if (live()) scene.kb.press(k.code, 70); }, 120 + (i / text.length) * duration * 0.85);
+    });
+  });
+}
+
 /* ------------------------------------------------------------ keycap wave transition */
 const fxEl = $(".fx");
 let waveCaps = [];
@@ -273,11 +291,9 @@ function showProject(i) {
     if (reducedMotion) { live.textContent = projects[i].id; animate(next, { opacity: 1, y: 0, duration: 1 }); return; }
     parts.forEach((el) => { el.style.opacity = "0"; });
     animate(next, { opacity: [0, 1], y: [16, 0], duration: 500, ease: "outExpo" });
-    next.classList.add("is-typing");
-    // each line arrives like a carriage return while the name is typed
+    // each line arrives like a carriage return while the name decodes
     animate(parts, { opacity: [0, 1], y: [18, 0], duration: 620, ease: "outExpo", delay: stagger(70, { start: 260 }) });
-    await typeInto(live, projects[i].id, { cps: 15, live: () => tk === cardToken });
-    next.classList.remove("is-typing");
+    await decodeInto(live, projects[i].id, { duration: 760, live: () => tk === cardToken });
   }, prev ? 160 : 0);
 }
 numKeys.forEach((k) => k.addEventListener("click", () => jumpToProject(+k.dataset.goto)));
@@ -384,10 +400,19 @@ $$("[data-type]").forEach((el) => {
   const live = $(".tw__live", el);
   const text = el.getAttribute("aria-label");
   if (reducedMotion) { live.textContent = text; return; }
-  const play = async () => { el.classList.add("is-typing"); await typeInto(live, text, { cps: 34 }); el.classList.remove("is-typing"); };
+  const play = () => decodeInto(live, text, { duration: Math.min(1400, 500 + text.length * 26) });
   if (el.closest(".work")) onReveal($(".work__intro"), play, { threshold: 0 });
   else onReveal(el, play, { threshold: 0.6 });
 });
+// the address decodes as it comes into view
+{
+  const mail = $(".contact__mail");
+  if (!reducedMotion) {
+    mail.removeAttribute("data-rise");
+    mail.style.opacity = "0";
+    onReveal(mail, () => { mail.style.opacity = "1"; decodeInto(mail, person.email, { duration: 1300, keys: false }); });
+  }
+}
 $$("[data-rise]").forEach((el) => {
   if (reducedMotion) return;
   el.style.opacity = "0";
