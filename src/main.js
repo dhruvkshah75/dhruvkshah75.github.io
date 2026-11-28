@@ -1,334 +1,461 @@
-import { animate, createTimeline, createAnimatable, stagger, splitText, scrambleText, onScroll, svg } from "animejs";
+// A mechanical keyboard under a desk lamp. Headings
+// are typed out on the 3D board as you reach them, the nav is a row of
+// hotkeys (A P E C, and 1–5 for projects), anything you type is pressed on
+// the board, and section jumps fill the screen with a wave of keycaps that
+// type out where you are going.
+import "./style.css";
+import { animate, createTimeline, stagger } from "animejs";
+import { person, about, work, projects, experience, contact, icons } from "./content.js";
+import { $, $$, reducedMotion, finePointer, createScrollModel, bindLinks, onReveal, trackPointer, smooth } from "./core.js";
 import { createScene } from "./scene.js";
+import { keyFor } from "./keyboard.js";
 
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const clamp01 = (v) => Math.min(1, Math.max(0, v));
-const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const NAV = [["about", "About", "A"], ["work", "Projects", "P"], ["experience", "Experience", "E"], ["contact", "Contact", "C"]];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const typeTarget = (text) => `<span class="tw__ghost" aria-hidden="true">${text}</span><span class="tw__live" aria-hidden="true"></span>`;
 
-/* ------------------------------------------------------------ 3D */
+function card(p, i) {
+  const spec = p.features.length
+    ? `<dl class="card__spec">${p.features.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join("")}</dl>`
+    : "";
+  return `
+  <article class="card${p.features.length ? "" : " card--short"}" id="p-${p.id}" data-i="${i}">
+    <div class="card__main">
+      <h3 class="card__name tw" aria-label="${p.id}">${typeTarget(p.id)}</h3>
+      <p class="card__lede">${p.lede}</p>
+      <div class="card__links">
+        <a class="btn" href="${p.repo}" target="_blank" rel="noopener">${icons.github}<span>Source code</span></a>
+        ${p.site ? `<a class="btn btn--line" href="${p.site}" target="_blank" rel="noopener">${icons.out}<span>Live site</span></a>` : ""}
+      </div>
+    </div>
+    <div class="card__side">
+      ${spec}
+      <ul class="card__stack" aria-label="Built with">${p.stack.map((s) => `<li class="kc kc--word kc--mod">${s}</li>`).join("")}</ul>
+      <ul class="card__tags" aria-label="Topics">${p.tags.map((s) => `<li>${s}</li>`).join("")}</ul>
+    </div>
+  </article>`;
+}
+
+document.body.insertAdjacentHTML("afterbegin", `
+<a class="skip" href="#about">Skip to content</a>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="shade" aria-hidden="true"></div>
+
+<header class="bar">
+  <a class="bar__home" href="#top" data-link>Dhruv Shah</a>
+  <nav class="bar__nav" aria-label="Sections">
+    ${NAV.map(([id, t, k]) => `<a href="#${id}" data-link data-section="${id}" aria-keyshortcuts="${k}"><kbd class="kc">${k}</kbd><span>${t}</span></a>`).join("")}
+  </nav>
+</header>
+
+<main>
+  <section class="hero" id="top">
+    <h1 class="hero__name" aria-label="${person.first} ${person.last}"><span class="hero__typed" aria-hidden="true"></span><span class="caret" aria-hidden="true"></span></h1>
+    <p class="hero__role">${person.role}</p>
+    <p class="hero__lede">${person.lede}</p>
+    <p class="hero__sub">${person.sub}</p>
+    <p class="hero__hint"><span class="hero__hint-keys" aria-hidden="true"><kbd class="kc kc--sm">A</kbd><kbd class="kc kc--sm">P</kbd><kbd class="kc kc--sm">E</kbd><kbd class="kc kc--sm">C</kbd></span>jump to a section, or just start typing</p>
+  </section>
+
+  <section class="about" id="about">
+    <div class="wrap about__grid">
+      <h2 class="h2 tw" data-type aria-label="${about.title}">${typeTarget(about.title)}</h2>
+      <p class="about__big" data-rise>${about.big}</p>
+      <div class="about__body" data-rise>${about.body.map((t) => `<p>${t}</p>`).join("")}</div>
+    </div>
+    <div class="wrap">
+      <h3 class="stack__title" data-rise>Tech stack</h3>
+      <div class="stack">
+        ${about.stack.map(([cat, items]) => `
+        <div class="stack__row" data-keys>
+          <p class="stack__cat">${cat}</p>
+          <ul class="stack__keys">${items.map((s) => `<li><span class="kc kc--word" data-letter="${s[0]}">${s}</span></li>`).join("")}</ul>
+        </div>`).join("")}
+      </div>
+    </div>
+  </section>
+
+  <section class="work" id="work">
+    <div class="work__pin">
+      <div class="work__intro">
+        <h2 class="h2 tw" data-type aria-label="${work.title}">${typeTarget(work.title)}</h2>
+        <p data-rise>${work.sub}</p>
+      </div>
+      <div class="screen">
+        <div class="screen__keys" role="group" aria-label="Jump to a project">
+          ${projects.map((p, i) => `<button class="kc kc--num" type="button" data-goto="${i}" aria-label="${p.id}" aria-keyshortcuts="${i + 1}">${i + 1}</button>`).join("")}
+        </div>
+        <div class="cards">${projects.map(card).join("")}</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="experience" id="experience">
+    <div class="wrap">
+      <h2 class="h2 tw" data-type aria-label="${experience.title}">${typeTarget(experience.title)}</h2>
+      <p class="lede" data-rise>${experience.sub}</p>
+      <ol class="log">
+        ${experience.items.map((e) => `
+        <li class="log__item" data-rise>
+          <span class="kc kc--word ${e.kind === "Work" ? "kc--accent" : "kc--mod"}">${e.kind}</span>
+          <h3 class="log__title">${e.title}</h3>
+          <p class="log__org">${e.org}</p>
+          <p class="log__desc">${e.desc}</p>
+        </li>`).join("")}
+      </ol>
+    </div>
+  </section>
+
+  <section class="contact" id="contact">
+    <div class="wrap">
+      <h2 class="h2 contact__title tw" data-type aria-label="${contact.title}">${typeTarget(contact.title)}</h2>
+      <p class="lede" data-rise>${contact.sub}</p>
+      <a class="contact__mail" href="mailto:${person.email}" data-rise>${person.email}</a>
+      <div class="contact__keys" data-rise>
+        <a class="kc kc--enter" href="mailto:${person.email}"><span>Email me</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v7a3 3 0 0 1-3 3H6m0 0 4-4m-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <a class="kc kc--mod kc--icon" href="${person.github}" target="_blank" rel="noopener" aria-label="GitHub">${icons.github}</a>
+        <a class="kc kc--mod kc--icon" href="${person.linkedin}" target="_blank" rel="noopener" aria-label="LinkedIn">${icons.linkedin}</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<p class="echo" aria-hidden="true"></p>
+<div class="fx" aria-hidden="true"></div>
+`);
+
+/* ------------------------------------------------------------ scene */
 let scene = null;
 try {
   scene = createScene($("#scene"), { reducedMotion });
 } catch (err) {
-  // WebGL unavailable: the page still reads fine without the rack
   console.warn("WebGL scene disabled:", err);
   $("#scene").remove();
 }
-// faceplate labels are drawn to canvas, so repaint once the face has loaded
-document.fonts?.load('600 13px "Archivo"').then(() => scene?.refreshTextures()).catch(() => {});
+// legends are painted in Recursive: repaint once it has loaded
+document.fonts?.load('650 30px "Recursive"').then(() => scene?.repaint()).catch(() => {});
 
-/* ------------------------------------------------------------ scroll metrics */
-const els = {
-  nav: $(".nav"),
-  about: $("#about"),
-  work: $("#work"),
-  workIntro: $(".work__intro"),
-  experience: $("#experience"),
-  contact: $("#contact"),
-  panels: $$(".panel"),
-  navLinks: $$(".nav__links a"),
+/* ------------------------------------------------------------ typing
+   every character typed on the page presses its key on the board,
+   with Shift held for capitals and a human, uneven rhythm */
+let shiftHolds = 0;
+async function typeInto(el, text, { cps = 16, keys = true, live = () => true } = {}) {
+  el.textContent = "";
+  for (const ch of text) {
+    if (!live()) return false;
+    const k = keys && scene ? keyFor(ch) : null;
+    if (k?.shift) { shiftHolds++; scene.kb.press("ShiftLeft"); }
+    if (k) scene.kb.press(k.code, 75);
+    el.textContent += ch;
+    const gap = (1000 / cps) * (0.6 + Math.random() * 0.8) + (ch === " " ? 40 : 0);
+    await sleep(gap);
+    if (k?.shift && --shiftHolds <= 0) { shiftHolds = 0; scene.kb.release("ShiftLeft"); }
+  }
+  return true;
+}
+
+/* ------------------------------------------------------------ keycap wave transition */
+const fxEl = $(".fx");
+let waveCaps = [];
+function waveGrid(from) {
+  const size = window.innerWidth < 700 ? 70 : 96;
+  const cols = Math.ceil(window.innerWidth / size), rows = Math.ceil(window.innerHeight / size);
+  const fx0 = from ? Math.min(cols - 1, Math.floor(from.x / size)) : Math.floor(cols / 2);
+  const fy0 = from ? Math.min(rows - 1, Math.floor(from.y / size)) : Math.floor(rows / 2);
+  return { size, cols, rows, origin: fy0 * cols + fx0 };
+}
+const fx = {
+  cover({ label, from }) {
+    const { size, cols, rows, origin } = waveGrid(from);
+    const word = label.toLowerCase();
+    const midRow = Math.floor(rows / 2);
+    const start = Math.max(0, Math.floor((cols - word.length) / 2));
+    let html = `<div class="wave" style="--size:${size}px;--cols:${cols}"><span class="wave__bg"></span>`;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const li = r === midRow ? c - start : -1;
+        const letter = li >= 0 && li < word.length ? word[li] : "";
+        html += `<i class="wk${letter ? " wk--word" : ""}${letter && li === 0 ? " wk--first" : ""}" data-l="${letter === " " ? "" : letter}"><b></b></i>`;
+      }
+    }
+    fxEl.innerHTML = html + "</div>";
+    waveCaps = $$(".wk", fxEl);
+    const wordCaps = waveCaps.filter((w) => w.classList.contains("wk--word"));
+    scene?.pulse();
+    return new Promise((resolve) => {
+      createTimeline({ onComplete: resolve })
+        .add($(".wave__bg", fxEl), { opacity: [0, 1], duration: 320, ease: "outQuad" }, 80)
+        .add(waveCaps, { y: [-70, 0], scale: [1.25, 1], opacity: [0, 1], duration: 420, ease: "outBack(1.5)", delay: stagger(22, { grid: [cols, rows], from: origin }) }, 0)
+        .call(() => {
+          // type the destination across the middle row
+          wordCaps.forEach((w, i) => setTimeout(() => {
+            const b = w.firstChild;
+            b.textContent = w.dataset.l;
+            w.classList.add("is-down");
+            setTimeout(() => w.classList.remove("is-down"), 70);
+            const k = keyFor(w.dataset.l);
+            if (k) scene?.kb.press(k.code, 70);
+          }, i * 55));
+        }, 520)
+        .add({ duration: word.length * 55 + 240 }, 520);
+    });
+  },
+  uncover({ from }) {
+    const { cols, rows } = waveGrid(from);
+    return new Promise((resolve) => {
+      createTimeline({ onComplete: () => { fxEl.innerHTML = ""; resolve(); } })
+        .add(waveCaps, { y: [0, 90], opacity: [1, 0], rotate: () => (Math.random() - 0.5) * 24, duration: 460, ease: "inBack(1.4)", delay: stagger(16, { grid: [cols, rows], from: "center" }) }, 0)
+        .add($(".wave__bg", fxEl), { opacity: [1, 0], duration: 420, ease: "inQuad" }, 260);
+    });
+  },
+  reset() { fxEl.innerHTML = ""; },
 };
-let m = {};
-function measure() {
-  const vh = window.innerHeight;
-  const top = (el) => el.getBoundingClientRect().top + window.scrollY;
-  m = {
-    vh,
-    about: top(els.about),
-    work: top(els.work),
-    workLen: els.work.offsetHeight - vh,
-    exp: top(els.experience),
-    contact: top(els.contact),
+const nav = bindLinks(fx, { onJump: () => scene?.snap() });
+
+/* ------------------------------------------------------------ hero name
+   typed in Recursive's monospace, then relaxed into the sans; afterwards the
+   letters near the pointer turn back into code */
+const heroName = $(".hero__name");
+const heroTyped = $(".hero__typed");
+function splitHero() {
+  const text = `${person.first} ${person.last}`;
+  heroTyped.innerHTML = [...text].map((c) => `<span class="ch">${c === " " ? "&nbsp;" : c}</span>`).join("");
+  const chars = $$(".ch", heroTyped);
+  if (!finePointer || reducedMotion) return;
+  const p = trackPointer();
+  const st = chars.map(() => ({ mono: 0, casl: 0 }));
+  let over = false;
+  heroName.addEventListener("pointerenter", () => { over = true; });
+  heroName.addEventListener("pointerleave", () => { over = false; });
+  const loop = () => {
+    if (window.scrollY < window.innerHeight) {
+      chars.forEach((c, i) => {
+        const r = c.getBoundingClientRect();
+        const d = Math.hypot(p.x - (r.left + r.width / 2), p.y - (r.top + r.height / 2));
+        const f = over ? Math.max(0, 1 - d / 220) ** 1.4 : 0;
+        const s = st[i];
+        const nm = s.mono + (f - s.mono) * 0.14, nc = s.casl + (f - s.casl) * 0.1;
+        if (Math.abs(nm - s.mono) > 0.002 || Math.abs(nc - s.casl) > 0.002) {
+          s.mono = nm; s.casl = nc;
+          c.style.fontVariationSettings = `"MONO" ${nm.toFixed(3)}, "CASL" ${nc.toFixed(3)}`;
+        }
+      });
+    }
+    requestAnimationFrame(loop);
   };
+  requestAnimationFrame(loop);
 }
 
-function stageFor(y) {
-  const { vh } = m;
-  let s = clamp01(y / (m.about * 0.95));
-  s += clamp01((y - (m.work - vh)) / vh);
-  s += clamp01((y - (m.work + m.workLen)) / vh);
-  s += clamp01((y - (m.contact - vh)) / vh);
-  return s;
-}
-
-/* ------------------------------------------------------------ panels */
-els.panels.forEach((p) => {
-  const name = $(".panel__name", p);
-  const text = name.firstChild;
-  const span = document.createElement("span");
-  span.className = "nm";
-  span.textContent = text.textContent.trim();
-  name.replaceChild(span, text);
-  p._chars = splitText(span, { chars: { wrap: "clip" } }).chars;
-  p._parts = [...p.children].filter((c) => !c.classList.contains("panel__name"));
-});
-
-let current = -1;
-let panelToken = 0;
-function showPanel(i) {
+/* ------------------------------------------------------------ projects */
+const cards = $$(".card");
+const numKeys = $$(".screen__keys .kc");
+let current = -1, cardToken = 0;
+function showProject(i) {
   if (i === current) return;
-  const token = ++panelToken;
-  const prev = els.panels[current];
+  const tk = ++cardToken;
+  const prev = cards[current];
   current = i;
-
-
+  numKeys.forEach((k, j) => k.classList.toggle("is-down", j === i));
   if (prev) {
     animate(prev, {
-      opacity: 0, y: -18, scale: 0.97, filter: ["blur(0px)", "blur(6px)"], duration: reducedMotion ? 1 : 300, ease: "inQuad",
-      onComplete: () => { if (prev !== els.panels[current]) prev.classList.remove("is-active"); },
+      opacity: 0, y: -14, duration: reducedMotion ? 1 : 240, ease: "inQuad",
+      onComplete: () => { if (prev !== cards[current]) prev.classList.remove("is-active"); },
     });
   }
-  const next = els.panels[i];
+  const next = cards[i];
   if (!next) return;
-  const delay = prev ? 200 : 0;
-  setTimeout(() => {
-    if (token !== panelToken) return;
+  if (scene && !reducedMotion) scene.kb.press(`Digit${i + 1}`, 110);
+  setTimeout(async () => {
+    if (tk !== cardToken) return;
     next.classList.add("is-active");
-    if (reducedMotion) {
-      animate(next, { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", duration: 1 });
-      next.style.setProperty("--edge", "1");
-      return;
-    }
-    // the panel slides in from the rack's side, then its contents settle in order
-    createTimeline({ defaults: { ease: "outExpo" } })
-      .add(next, { opacity: [0, 1], x: [-60, 0], y: [0, 0], scale: [0.96, 1], filter: ["blur(8px)", "blur(0px)"], duration: 900 }, 0)
-      .add(next, { "--edge": [0, 1], duration: 1100, ease: "outQuart" }, 200)
-      .add(next._chars, { y: ["110%", "0%"], opacity: [0, 1], duration: 900, delay: stagger(26) }, 120)
-      .add(next._parts, { y: [18, 0], opacity: [0, 1], duration: 800, delay: stagger(60) }, 200);
-  }, delay);
+    const live = $(".tw__live", next);
+    const parts = [$(".card__lede", next), $(".card__links", next), ...$(".card__side", next).children];
+    if (reducedMotion) { live.textContent = projects[i].id; animate(next, { opacity: 1, y: 0, duration: 1 }); return; }
+    parts.forEach((el) => { el.style.opacity = "0"; });
+    animate(next, { opacity: [0, 1], y: [16, 0], duration: 500, ease: "outExpo" });
+    next.classList.add("is-typing");
+    // each line arrives like a carriage return while the name is typed
+    animate(parts, { opacity: [0, 1], y: [18, 0], duration: 620, ease: "outExpo", delay: stagger(70, { start: 260 }) });
+    await typeInto(live, projects[i].id, { cps: 15, live: () => tk === cardToken });
+    next.classList.remove("is-typing");
+  }, prev ? 160 : 0);
+}
+numKeys.forEach((k) => k.addEventListener("click", () => jumpToProject(+k.dataset.goto)));
+function jumpToProject(i) {
+  window.scrollTo({ top: model.projectY(i), behavior: "instant" });
 }
 
-
-/* ------------------------------------------------------------ per-frame scroll sync */
-let lastY = -1;
-let workReveal = null;
-let lastActive = null;
-function sync() {
+/* ------------------------------------------------------------ scroll loop */
+const model = createScrollModel();
+const workIntro = $(".work__intro");
+const screenEl = $(".screen");
+const navLinks = $$(".bar__nav a");
+let lastY = -1, lastActive = null;
+function tick() {
   const y = window.scrollY;
-  if (scene) scene.state.velocity *= 0.9;
   if (y !== lastY) {
-    if (scene && lastY >= 0) scene.state.velocity = y - lastY;
     lastY = y;
-    const stage = stageFor(y);
-    const work = clamp01((y - m.work) / m.workLen);
-    if (scene) {
-      scene.state.stage = stage;
-      scene.state.work = work;
-    }
-
-    // work intro gives way as the rack splits
-    const inWork = y >= m.work - m.vh * 0.5 && y < m.work + m.workLen + m.vh * 0.2;
-    const introOut = smooth(0.1, 0.17, work);
-    els.workIntro.style.opacity = String(1 - introOut);
-    els.workIntro.style.transform = `translateY(${-introOut * 30}px)`;
-    els.workIntro.style.visibility = introOut >= 1 ? "hidden" : "visible";
-
-    if (workReveal && y >= m.work - m.vh * 0.4) { workReveal(); workReveal = null; }
-
-    let idx = -1;
-    if (inWork && work >= 0.17 && stage < 2.5) idx = Math.min(4, Math.max(0, Math.floor((work - 0.2) / 0.16)));
-    showPanel(idx);
-
-    // nav state
-    els.nav.classList.toggle("is-solid", y > 40);
+    const r = model.read(y);
+    if (scene) { scene.state.stage = r.stage; scene.state.work = r.work; }
+    const out = smooth(0.05, 0.11, r.work);
+    workIntro.style.opacity = String(1 - out);
+    workIntro.style.transform = `translateY(${-out * 30}px)`;
+    workIntro.style.visibility = out >= 1 ? "hidden" : "visible";
+    // the number keys rise in as the intro leaves
+    const inn = smooth(0.07, 0.13, r.work);
+    screenEl.style.opacity = String(inn);
+    screenEl.style.transform = `translate(-50%, ${(1 - inn) * 24}px)`;
+    screenEl.style.visibility = inn <= 0 ? "hidden" : "visible";
+    showProject(r.project);
     document.body.classList.toggle("is-scrolled", y > 60);
-    let active = "top";
-    const probe = y + m.vh * 0.45;
-    if (probe >= m.contact) active = "contact";
-    else if (probe >= m.exp) active = "experience";
-    else if (probe >= m.work) active = "work";
-    else if (probe >= m.about) active = "about";
-    els.navLinks.forEach((a) => a.classList.toggle("is-active", a.dataset.section === active));
-    if (active !== lastActive) { if (lastActive) firePulses(); lastActive = active; }
+    if (r.active !== lastActive) {
+      lastActive = r.active;
+      navLinks.forEach((a) => { const on = a.dataset.section === r.active; a.classList.toggle("is-active", on); $(".kc", a).classList.toggle("is-down", on); });
+    }
   }
-  requestAnimationFrame(sync);
+  requestAnimationFrame(tick);
 }
 
-/* ------------------------------------------------------------ pointer */
-if (!reducedMotion && window.matchMedia("(pointer: fine)").matches) {
-  window.addEventListener("pointermove", (e) => {
-    if (!scene) return;
-    scene.state.pointerX = (e.clientX / window.innerWidth) * 2 - 1;
-    scene.state.pointerY = (e.clientY / window.innerHeight) * 2 - 1;
-  }, { passive: true });
+/* ------------------------------------------------------------ the visitor's keyboard
+   physical keys press the board; A P E C jump to sections, 1–5 to projects,
+   and typing a project's name opens it */
+const echo = $(".echo");
+let buffer = "", echoTimer = 0, hotTimer = 0;
+function showEcho() {
+  echo.textContent = buffer;
+  echo.classList.toggle("is-on", buffer.length > 0);
+  clearTimeout(echoTimer);
+  echoTimer = setTimeout(() => { buffer = ""; echo.classList.remove("is-on"); }, 1600);
+  const hit = projects.findIndex((p) => p.id === buffer.toLowerCase());
+  if (hit >= 0) { buffer = ""; setTimeout(() => jumpToProject(hit), 250); }
 }
-
-/* ------------------------------------------------------------ board traces
-   Moving to a new section sends a signal along the copper traces. */
-const pulses = $$(".traces__pulses circle");
-const tracePaths = $$(".traces__lines path");
-let pulsing = false;
-function firePulses() {
-  if (reducedMotion || pulsing || !pulses.length) return;
-  pulsing = true;
-  pulses.forEach((dot, i) => {
-    const path = svg.createMotionPath(tracePaths[i]);
-    animate(dot, {
-      ...path,
-      opacity: [{ to: 1, duration: 200 }, { to: 1, duration: 1000 }, { to: 0, duration: 300 }],
-      duration: 1500, delay: i * 90, ease: "inOutSine",
-      onComplete: i === pulses.length - 1 ? () => { pulsing = false; } : undefined,
-    });
+window.addEventListener("keydown", (e) => {
+  if (e.target.closest?.("input, textarea, [contenteditable]")) return;
+  scene?.kb.press(e.code);
+  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  if (e.key.length === 1 && /[\w .'-]/.test(e.key)) {
+    const wasEmpty = buffer.length === 0;
+    buffer = (buffer + e.key).slice(-24);
+    showEcho();
+    clearTimeout(hotTimer);
+    const key = e.key.toLowerCase();
+    // a lone letter or digit is a shortcut; keep typing and it is just text
+    if (wasEmpty) {
+      const sec = NAV.find((n) => n[2].toLowerCase() === key);
+      const digit = /^[1-5]$/.test(key) ? +key - 1 : -1;
+      if (sec || digit >= 0) {
+        hotTimer = setTimeout(() => {
+          if (buffer.toLowerCase() !== key) return;
+          buffer = ""; echo.classList.remove("is-on");
+          if (sec) nav.goTo(`#${sec[0]}`);
+          else jumpToProject(digit);
+        }, 380);
+      }
+    }
+  }
+});
+window.addEventListener("keyup", (e) => scene?.kb.release(e.code));
+window.addEventListener("blur", () => scene?.kb.keys.forEach((k) => { k.hold = 0; }));
+// clicking a key on the board presses it
+if (scene) {
+  window.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("a, button, .card, .kc, p, h1, h2, h3, dl, li")) return;
+    const code = scene.pick(e.clientX, e.clientY);
+    if (!code) return;
+    scene.kb.press(code, 130);
+    const k = scene.kb.byCode.get(code);
+    if (k && k.legend.length === 1) { buffer = (buffer + k.legend.toLowerCase()).slice(-24); showEcho(); }
   });
 }
 
-/* ------------------------------------------------------------ page transitions
-   Nav links: the page eases back, a sheet rises over it carrying the
-   destination name, the page jumps, and the sheet carries on upward. */
-const sheet = $(".sheet");
-const sheetLabel = $(".sheet__label");
-const mainEl = $("main");
-let transitioning = false;
-function goTo(hash) {
-  const target = hash === "#top" ? document.body : $(hash);
-  if (!target) return;
-  const dest = hash === "#top" ? 0 : target.getBoundingClientRect().top + window.scrollY;
-  if (reducedMotion) { window.scrollTo(0, dest); return; }
-  if (transitioning) return;
-  transitioning = true;
-  const names = { "#top": "Home", "#about": "About", "#work": "Projects", "#experience": "Experience", "#contact": "Contact" };
-  sheetLabel.textContent = names[hash] || "";
-  const down = dest >= window.scrollY;
-  scene?.pulse(down ? 1 : -1);
-  const from = down ? "101%" : "-101%";
-  const to = down ? "-101%" : "101%";
-  const origin = () => { mainEl.style.transformOrigin = `50% ${window.scrollY + window.innerHeight / 2}px`; };
-  origin();
-  createTimeline({ onComplete: () => { transitioning = false; mainEl.style.transform = ""; mainEl.style.filter = ""; } })
-    .add(mainEl, { scale: [1, 0.97], opacity: [1, 0.4], filter: ["blur(0px)", "blur(4px)"], duration: 500, ease: "inQuad" }, 0)
-    .add(sheet, { translateY: [from, "0%"], duration: 650, ease: "inOutQuart" }, 120)
-    .add(sheetLabel, { opacity: [0, 1], y: [down ? 16 : -16, 0], duration: 450, ease: "outQuart" }, 520)
-    .call(() => {
-      window.scrollTo(0, dest);
-      origin();
-      history.replaceState(null, "", hash === "#top" ? location.pathname : hash);
-      const h = target.querySelector("h2, h1");
-      if (h) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); }
-    }, 800)
-    .add(mainEl, { scale: [1.02, 1], opacity: [0.4, 1], filter: ["blur(4px)", "blur(0px)"], duration: 800, ease: "outQuart" }, 1000)
-    .add(sheetLabel, { opacity: 0, duration: 250, ease: "inQuad" }, 950)
-    .add(sheet, { translateY: ["0%", to], duration: 700, ease: "inOutQuart" }, 1000);
-}
-$$("[data-link]").forEach((a) => {
-  a.addEventListener("click", (e) => {
-    const hash = a.getAttribute("href");
-    if (!hash?.startsWith("#")) return;
-    e.preventDefault();
-    goTo(hash);
-  });
-});
-
-/* ------------------------------------------------------------ section reveals */
-function revealOnEnter(el, play) {
-  if (reducedMotion) return;
-  onScroll({ target: el, enter: "bottom top", repeat: false, onEnter: play });
+/* ------------------------------------------------------------ pointer → scene */
+if (scene && finePointer && !reducedMotion) {
+  const p = trackPointer();
+  const follow = () => {
+    scene.state.pointerX += (p.nx - scene.state.pointerX) * 0.05;
+    scene.state.pointerY += (p.ny - scene.state.pointerY) * 0.05;
+    requestAnimationFrame(follow);
+  };
+  follow();
 }
 
-$$("[data-reveal]").forEach((el) => {
-  const { words } = splitText(el, { words: { wrap: "clip" } });
-  if (reducedMotion) return;
-  words.forEach((w) => { w.style.transform = "translateY(105%)"; });
-  const play = () => animate(words, { y: ["105%", "0%"], duration: 1100, ease: "outExpo", delay: stagger(55) });
-  // headings inside the sticky stage never move in document flow, so the
-  // scroll sync triggers them instead of a scroll observer
-  if (el.closest(".work")) workReveal = play;
-  else revealOnEnter(el, play);
+/* ------------------------------------------------------------ reveals */
+$$("[data-type]").forEach((el) => {
+  const live = $(".tw__live", el);
+  const text = el.getAttribute("aria-label");
+  if (reducedMotion) { live.textContent = text; return; }
+  const play = async () => { el.classList.add("is-typing"); await typeInto(live, text, { cps: 34 }); el.classList.remove("is-typing"); };
+  if (el.closest(".work")) onReveal($(".work__intro"), play, { threshold: 0 });
+  else onReveal(el, play, { threshold: 0.6 });
 });
-
-$$("[data-reveal-soft]").forEach((el) => {
+$$("[data-rise]").forEach((el) => {
   if (reducedMotion) return;
   el.style.opacity = "0";
-  revealOnEnter(el, () => animate(el, { opacity: [0, 1], y: [24, 0], filter: ["blur(8px)", "blur(0px)"], duration: 1100, delay: 250, ease: "outQuart" }));
+  onReveal(el, () => animate(el, { opacity: [0, 1], y: [22, 0], duration: 900, delay: 220, ease: "outExpo" }));
 });
-
-$$("[data-stack]").forEach((el) => {
-  const rows = $$(".stack__row", el);
-  const items = $$("dd span", el);
+// stack rows: the keys drop into place, each pressing its first letter on the board
+$$("[data-keys]").forEach((row, r) => {
+  const keys = $$(".kc", row);
   if (reducedMotion) return;
-  rows.forEach((r) => { r.style.borderBottomColor = "transparent"; });
-  items.forEach((s) => { s.style.opacity = "0"; });
-  revealOnEnter(el, () => {
-    createTimeline()
-      .add(rows, { borderBottomColor: ["rgba(33,64,76,0)", "rgba(33,64,76,1)"], duration: 700, delay: stagger(90) }, 0)
-      .add(items, { opacity: [0, 1], y: [12, 0], duration: 600, ease: "outQuart", delay: stagger(35) }, 100);
+  keys.forEach((k) => { k.style.opacity = "0"; });
+  onReveal(row, () => {
+    animate(keys, { opacity: [0, 1], y: [-26, 0], scale: [1.15, 1], duration: 520, ease: "outBack(1.8)", delay: stagger(60, { start: r * 90 }) });
+    keys.forEach((k, i) => setTimeout(() => { const c = keyFor(k.dataset.letter.toLowerCase()); if (c) scene?.kb.press(c.code, 80); }, r * 90 + i * 60 + 260));
+  }, { threshold: 0.6 });
+});
+// hovering any keycap on the page presses it, and its letter on the board;
+// the active section's hotkey and the current project's number stay down
+const stayDown = (k) => !!k.closest(".bar__nav a.is-active") || (k.classList.contains("kc--num") && +k.dataset.goto === current);
+$$(".kc").forEach((k) => {
+  k.addEventListener("pointerenter", () => {
+    k.classList.add("is-down");
+    const ch = (k.dataset.letter || k.textContent.trim()[0] || "").toLowerCase();
+    const c = keyFor(ch);
+    if (c) scene?.kb.press(c.code);
+  });
+  k.addEventListener("pointerleave", () => {
+    k.classList.toggle("is-down", stayDown(k));
+    const ch = (k.dataset.letter || k.textContent.trim()[0] || "").toLowerCase();
+    const c = keyFor(ch);
+    if (c) scene?.kb.release(c.code);
   });
 });
+const enter = $(".kc--enter");
+enter.addEventListener("pointerdown", () => scene?.kb.press("Enter"));
+enter.addEventListener("pointerup", () => scene?.kb.release("Enter"));
+enter.addEventListener("pointerleave", () => scene?.kb.release("Enter"));
 
-// experience trace line draws with scroll
-const trace = $(".trace");
-if (trace) {
-  if (reducedMotion) trace.style.setProperty("--trace", "1");
-  else {
-    animate(trace, {
-      "--trace": [0, 1],
-      ease: "linear",
-      autoplay: onScroll({ target: trace, enter: "bottom top", leave: "center bottom", sync: 0.6 }),
-    });
-  }
-}
-$$("[data-trace]").forEach((el) => {
-  if (reducedMotion) return;
-  el.style.opacity = "0";
-  revealOnEnter(el, () => animate(el, { opacity: [0, 1], x: [-18, 0], duration: 900, ease: "outQuart" }));
-});
-
-/* ------------------------------------------------------------ hero intro
-   The one orchestrated moment: the rack powers up and the name decodes. */
-function intro() {
-  const lines = $$(".hero__line");
+/* ------------------------------------------------------------ intro
+   the lamp comes on, the name is typed on the board in monospace and then
+   relaxes into the proportional face */
+async function intro() {
+  const rest = $$(".hero__role, .hero__lede, .hero__sub, .hero__hint");
+  const barKeys = $$(".bar .kc, .bar__home");
   if (reducedMotion) {
-    if (scene) scene.state.intro = 1;
+    if (scene) scene.state.lamp = 1;
+    heroName.style.setProperty("--mono", "0");
+    splitHero();
     return;
   }
-  const role = $(".hero__role");
-  const copy = $$(".hero__copy p");
-  [role, ...copy].forEach((el) => el && (el.style.opacity = "0"));
-
-  const tl = createTimeline({ defaults: { ease: "outExpo" } });
-  if (scene) tl.add(scene.state, { intro: [0, 1], duration: 2600, ease: "inOutSine" }, 0);
-  lines.forEach((line, i) => {
-    tl.add(line, {
-      innerHTML: scrambleText({ chars: "A-Za-z", from: "left", cursor: true }),
-      duration: 1100,
-    }, 150 + i * 260);
-  });
-  tl.add(role, { opacity: [0, 1], x: [-16, 0], duration: 900 }, 650)
-    .add(copy, { opacity: [0, 1], y: [18, 0], duration: 1000, delay: stagger(120) }, 900);
+  rest.forEach((el) => { el.style.opacity = "0"; });
+  barKeys.forEach((el) => { el.style.opacity = "0"; });
+  heroName.style.setProperty("--mono", "1");
+  heroName.classList.add("is-typing");
+  if (scene) animate(scene.state, { lamp: [0, 1], duration: 1100, delay: 150, ease: "outQuad" });
+  animate(barKeys, { opacity: [0, 1], y: [-30, 0], duration: 600, ease: "outBack(1.6)", delay: stagger(70, { start: 500 }) });
+  await sleep(900);
+  await typeInto(heroTyped, `${person.first} ${person.last}`, { cps: 9 });
+  await sleep(250);
+  animate(heroName, { "--mono": [1, 0], duration: 900, ease: "inOutQuad" });
+  heroName.classList.remove("is-typing");
+  splitHero();
+  animate(rest, { opacity: [0, 1], y: [16, 0], duration: 900, ease: "outExpo", delay: stagger(110, { start: 250 }) });
 }
 
 /* ------------------------------------------------------------ boot */
-function onResize() {
-  measure();
-  scene?.resize();
-  lastY = -1;
-}
+function onResize() { model.measure(); scene?.resize(); lastY = -1; }
 window.addEventListener("resize", onResize);
 window.addEventListener("load", onResize);
-measure();
-requestAnimationFrame(sync);
+document.fonts?.ready.then(onResize);
+requestAnimationFrame(tick);
 intro();
-
-/* ------------------------------------------------------------ magnetic controls
-   Buttons and links lean toward the pointer and spring back. */
-if (!reducedMotion && window.matchMedia("(pointer: fine)").matches) {
-  $$(".btn, .nav__links a, .contact__links a, .contact__mail").forEach((el) => {
-    const a = createAnimatable(el, { x: 450, y: 450, ease: "out(3)" });
-    const pull = el.classList.contains("contact__mail") ? 0.12 : 0.3;
-    el.addEventListener("pointermove", (e) => {
-      const r = el.getBoundingClientRect();
-      a.x((e.clientX - r.left - r.width / 2) * pull);
-      a.y((e.clientY - r.top - r.height / 2) * pull);
-    });
-    el.addEventListener("pointerleave", () => { a.x(0); a.y(0); });
-  });
-}
-
-/* ------------------------------------------------------------ contact: the address decodes in */
-const mail = $(".contact__mail");
-if (mail && !reducedMotion) {
-  revealOnEnter(mail, () => animate(mail, { innerHTML: scrambleText({ chars: "a-z0-9@.", from: "left", cursor: true }), duration: 1400 }));
-  $$(".contact__links li").forEach((li) => { li.style.opacity = "0"; });
-  revealOnEnter($(".contact__links"), () => animate(".contact__links li", { opacity: [0, 1], y: [16, 0], delay: stagger(120, { start: 500 }), duration: 900, ease: "outQuart" }));
-}
