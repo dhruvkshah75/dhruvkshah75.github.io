@@ -50,7 +50,7 @@ function woodTexture() {
     }
   });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(3, 2);
+  t.repeat.set(7.5, 7.3);
   return t;
 }
 
@@ -71,7 +71,7 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
   scene.environmentIntensity = 0;
 
   // desk and mat
-  const desk = new THREE.Mesh(new THREE.PlaneGeometry(160, 110), new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.58, metalness: 0 }));
+  const desk = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.58, metalness: 0 }));
   desk.rotation.x = -Math.PI / 2;
   desk.position.y = -1.16;
   desk.receiveShadow = true;

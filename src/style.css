@@ -141,13 +141,16 @@ a.kc, button.kc { cursor: pointer; }
 
 /* ------------------------------------------------ about */
 .about { padding: clamp(96px, 14vh, 150px) 0 clamp(80px, 12vh, 140px); }
-.about__grid { display: grid; gap: 24px; max-width: 660px; margin: 0; }
+/* the column grows into the space left of the keyboard on wide screens */
+.about__grid { display: grid; gap: 24px; margin: 0; }
 .about .h2 { max-width: none; }
 @media (min-width: 1000px) {
-  .about .wrap { padding-left: max(var(--gutter), calc((100vw - var(--max)) / 2)); }
+  /* text sits near the left edge and its column ends just short of the keyboard */
+  .about .wrap { --pad: clamp(40px, 7vw, 150px); max-width: none; padding-left: var(--pad); }
+  .about__grid { grid-template-columns: minmax(0, clamp(520px, calc(50vw - var(--pad) - 60px), 860px)); }
 }
-.about__big { font-size: var(--t-lg); line-height: 1.28; letter-spacing: -.015em; max-width: 32ch; font-weight: 520; font-variation-settings: "MONO" 0, "CASL" .35; }
-.about__body { display: grid; gap: 14px; color: var(--putty); max-width: 60ch; font-size: var(--t-md); line-height: 1.55; }
+.about__big { font-size: var(--t-lg); line-height: 1.28; letter-spacing: -.015em; max-width: 36ch; font-weight: 520; font-variation-settings: "MONO" 0, "CASL" .35; }
+.about__body { display: grid; gap: 14px; color: var(--putty); max-width: 68ch; font-size: var(--t-md); line-height: 1.55; }
 .stack__title { margin: clamp(64px, 10vh, 110px) 0 22px; font-size: var(--t-md); font-weight: 600; color: var(--putty); }
 .stack { display: grid; gap: 14px; max-width: 590px; }
 .stack__row { display: grid; grid-template-columns: 7rem 1fr; gap: 16px; align-items: center; padding: 14px 18px; background: rgba(23, 20, 18, .72); border: 1px solid var(--line); border-radius: var(--r-lg); }
