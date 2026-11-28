@@ -460,7 +460,7 @@ function queueIn(el, run) {
   const s = sectionOf(el);
   s.ready.then(() => {
     const now = performance.now();
-    const at = Math.max(now, s.last + 160);
+    const at = Math.max(now, s.last + 110);
     s.last = at;
     setTimeout(run, at - now);
   });
@@ -470,13 +470,14 @@ $$("[data-type]").forEach((el) => {
   const text = el.getAttribute("aria-label");
   const s = sectionOf(el);
   if (reducedMotion) { live.textContent = text; s.open(); return; }
-  const duration = Math.min(1400, 500 + text.length * 26);
-  const play = () => setTimeout(() => {
+  const duration = Math.min(1000, 420 + text.length * 18);
+  // the lines underneath follow close behind the heading, not after it
+  const play = () => {
     decodeInto(live, text, { duration });
-    setTimeout(() => { s.last = performance.now() - 160; s.open(); }, duration * 0.8);
-  }, 200);
+    setTimeout(() => { s.last = performance.now() - 110; s.open(); }, duration * 0.3);
+  };
   if (el.closest(".work")) workIntroPlay = play;
-  else onReveal(el, play, { threshold: 0, margin: "0px 0px -42% 0px" });
+  else onReveal(el, play, { threshold: 0, margin: "0px 0px -18% 0px" });
 });
 // the address decodes as it comes into view
 {
@@ -490,7 +491,7 @@ $$("[data-type]").forEach((el) => {
 $$("[data-rise]").forEach((el) => {
   if (reducedMotion) return;
   el.style.setProperty("--in", "0");
-  onReveal(el, () => queueIn(el, () => animate(el, { "--in": [0, 1], duration: 950, ease: "outExpo" })));
+  onReveal(el, () => queueIn(el, () => animate(el, { "--in": [0, 1], duration: 800, ease: "outExpo" })));
 });
 // stack rows: the keys drop into place, each pressing its first letter on the board
 $$("[data-keys]").forEach((row, r) => {
