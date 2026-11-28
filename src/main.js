@@ -472,9 +472,13 @@ $$("[data-type]").forEach((el) => {
   if (reducedMotion) { live.textContent = text; s.open(); return; }
   const duration = Math.min(1000, 420 + text.length * 18);
   // the lines underneath follow close behind the heading, not after it
+  // the projects line waits for its heading to resolve; elsewhere it follows close behind
+  const after = el.closest(".work") ? 1 : 0.3;
   const play = () => {
-    decodeInto(live, text, { duration });
-    setTimeout(() => { s.last = performance.now() - 110; s.open(); }, duration * 0.3);
+    const done = decodeInto(live, text, { duration });
+    const open = () => { s.last = performance.now() - 110; s.open(); };
+    if (after >= 1) done.then(() => setTimeout(open, 120));
+    else setTimeout(open, duration * after);
   };
   if (el.closest(".work")) workIntroPlay = play;
   else onReveal(el, play, { threshold: 0, margin: "0px 0px -18% 0px" });
