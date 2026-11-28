@@ -56,6 +56,14 @@ npm run build
 npm run preview
 ```
 
+## Deploying
+
+The site is served by GitHub Pages at <https://dhruvkshah75.github.io>.
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) builds it and
+publishes `dist/` on every push to `main`. You can also run it by hand from
+the Actions tab. In the repository's *Settings → Pages*, *Source* must be set
+to *GitHub Actions*.
+
 ## Where things live
 
 | File | What it holds |
