@@ -383,10 +383,18 @@ function showEcho() {
   const hit = projects.findIndex((p) => p.id === buffer.toLowerCase());
   if (hit >= 0) { buffer = ""; setTimeout(() => jumpToProject(hit), 250); }
 }
+function backspace() {
+  clearTimeout(hotTimer);
+  buffer = buffer.slice(0, -1);
+  showEcho();
+}
 window.addEventListener("keydown", (e) => {
   if (e.target.closest?.("input, textarea, [contenteditable]")) return;
   scene?.kb.press(e.code);
-  if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  // backspace rubs out the last character, and repeats while held
+  if (e.key === "Backspace") { if (buffer) { e.preventDefault(); backspace(); } return; }
+  if (e.repeat) return;
   if (e.key.length === 1 && /[\w .'-]/.test(e.key)) {
     const wasEmpty = buffer.length === 0;
     buffer = (buffer + e.key).slice(-24);
@@ -418,7 +426,8 @@ if (scene) {
     if (!code) return;
     scene.kb.press(code, 130);
     const k = scene.kb.byCode.get(code);
-    if (k && k.legend.length === 1) { buffer = (buffer + k.legend.toLowerCase()).slice(-24); showEcho(); }
+    if (code === "Backspace") { if (buffer) backspace(); }
+    else if (k && k.legend.length === 1) { buffer = (buffer + k.legend.toLowerCase()).slice(-24); showEcho(); }
   });
 }
 
