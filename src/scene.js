@@ -11,7 +11,7 @@ import { buildRack } from "./rack.js";
 import { mulberry } from "./rack-faces.js";
 
 const N = 5;
-const BG = new THREE.Color("#121316");
+const BG = new THREE.Color("#0d1513");
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -38,11 +38,11 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
   scene.environmentIntensity = 0.45;
 
   // data hall lighting: cool overhead key, blue aisle rim, soft fill
-  scene.add(new THREE.HemisphereLight(0xeef1f5, 0x0d0e10, 0.5));
+  scene.add(new THREE.HemisphereLight(0xeef3ef, 0x0a1310, 0.5));
   const key = new THREE.DirectionalLight(0xfffcf6, 2.2);
   key.position.set(-3, 6, 6);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0xa9c6e2, 1.6);
+  const rim = new THREE.DirectionalLight(0xc9d6cf, 1.2);
   rim.position.set(5, 2, -5);
   scene.add(rim);
   const fill = new THREE.DirectionalLight(0xdfe6ee, 0.45);
@@ -59,7 +59,7 @@ export function createScene(canvas, { reducedMotion = false } = {}) {
   }
   const dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
-  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xe8e6e0, size: 0.02, transparent: true, opacity: 0.28, depthWrite: false }));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xe8d6c0, size: 0.02, transparent: true, opacity: 0.28, depthWrite: false }));
   scene.add(dust);
 
   const built = buildRack();

@@ -1,4 +1,4 @@
-import { animate, createTimeline, createAnimatable, stagger, splitText, scrambleText, onScroll } from "animejs";
+import { animate, createTimeline, createAnimatable, stagger, splitText, scrambleText, onScroll, svg } from "animejs";
 import { createScene } from "./scene.js";
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -28,7 +28,6 @@ const els = {
   experience: $("#experience"),
   contact: $("#contact"),
   panels: $$(".panel"),
-  rail: $$(".work__rail a"),
   navLinks: $$(".nav__links a"),
 };
 let m = {};
@@ -64,7 +63,6 @@ els.panels.forEach((p) => {
   name.replaceChild(span, text);
   p._chars = splitText(span, { chars: { wrap: "clip" } }).chars;
   p._parts = [...p.children].filter((c) => !c.classList.contains("panel__name"));
-  p._status = $(".status", p);
 });
 
 let current = -1;
@@ -75,12 +73,10 @@ function showPanel(i) {
   const prev = els.panels[current];
   current = i;
 
-  els.rail.forEach((a, k) => a.classList.toggle("is-active", k === i));
-  els.work.classList.toggle("is-split", i >= 0);
 
   if (prev) {
-    animate([prev._chars, prev._parts, prev._status].flat().filter(Boolean), {
-      opacity: 0, y: -14, duration: reducedMotion ? 1 : 260, ease: "inQuad",
+    animate(prev, {
+      opacity: 0, y: -18, scale: 0.97, filter: ["blur(0px)", "blur(6px)"], duration: reducedMotion ? 1 : 300, ease: "inQuad",
       onComplete: () => { if (prev !== els.panels[current]) prev.classList.remove("is-active"); },
     });
   }
@@ -91,37 +87,30 @@ function showPanel(i) {
     if (token !== panelToken) return;
     next.classList.add("is-active");
     if (reducedMotion) {
-      animate([next._chars, next._parts, next._status].flat().filter(Boolean), { opacity: 1, y: 0, duration: 1 });
+      animate(next, { opacity: 1, y: 0, scale: 1, filter: "blur(0px)", duration: 1 });
+      next.style.setProperty("--edge", "1");
       return;
     }
-    const tl = createTimeline({ defaults: { ease: "outExpo" } })
-      .add(next._chars, { y: ["110%", "0%"], opacity: [0, 1], duration: 900, delay: stagger(28) }, 0)
-      .add(next._parts, { y: [22, 0], opacity: [0, 1], duration: 800, delay: stagger(70) }, 120);
-    if (next._status) tl.add(next._status, { opacity: [0, 1], x: [-10, 0], duration: 500 }, 240);
+    // the panel slides in from the rack's side, then its contents settle in order
+    createTimeline({ defaults: { ease: "outExpo" } })
+      .add(next, { opacity: [0, 1], x: [-60, 0], y: [0, 0], scale: [0.96, 1], filter: ["blur(8px)", "blur(0px)"], duration: 900 }, 0)
+      .add(next, { "--edge": [0, 1], duration: 1100, ease: "outQuart" }, 200)
+      .add(next._chars, { y: ["110%", "0%"], opacity: [0, 1], duration: 900, delay: stagger(26) }, 120)
+      .add(next._parts, { y: [18, 0], opacity: [0, 1], duration: 800, delay: stagger(60) }, 200);
   }, delay);
 }
 
-// jump to a project from the rail
-els.rail.forEach((a) => {
-  a.addEventListener("click", (e) => {
-    e.preventDefault();
-    const i = Number(a.dataset.jump);
-    const t = 0.2 + (i + 0.45) * (0.8 / 5);
-    window.scrollTo({ top: m.work + t * m.workLen, behavior: reducedMotion ? "auto" : "smooth" });
-  });
-});
 
 /* ------------------------------------------------------------ per-frame scroll sync */
 let lastY = -1;
-const progressBar = $(".nav__progress");
 let workReveal = null;
+let lastActive = null;
 function sync() {
   const y = window.scrollY;
   if (scene) scene.state.velocity *= 0.9;
   if (y !== lastY) {
     if (scene && lastY >= 0) scene.state.velocity = y - lastY;
     lastY = y;
-    progressBar.style.transform = `scaleX(${y / Math.max(1, document.documentElement.scrollHeight - m.vh)})`;
     const stage = stageFor(y);
     const work = clamp01((y - m.work) / m.workLen);
     if (scene) {
@@ -152,6 +141,7 @@ function sync() {
     else if (probe >= m.work) active = "work";
     else if (probe >= m.about) active = "about";
     els.navLinks.forEach((a) => a.classList.toggle("is-active", a.dataset.section === active));
+    if (active !== lastActive) { if (lastActive) firePulses(); lastActive = active; }
   }
   requestAnimationFrame(sync);
 }
@@ -165,9 +155,31 @@ if (!reducedMotion && window.matchMedia("(pointer: fine)").matches) {
   }, { passive: true });
 }
 
+/* ------------------------------------------------------------ board traces
+   Moving to a new section sends a signal along the copper traces. */
+const pulses = $$(".traces__pulses circle");
+const tracePaths = $$(".traces__lines path");
+let pulsing = false;
+function firePulses() {
+  if (reducedMotion || pulsing || !pulses.length) return;
+  pulsing = true;
+  pulses.forEach((dot, i) => {
+    const path = svg.createMotionPath(tracePaths[i]);
+    animate(dot, {
+      ...path,
+      opacity: [{ to: 1, duration: 200 }, { to: 1, duration: 1000 }, { to: 0, duration: 300 }],
+      duration: 1500, delay: i * 90, ease: "inOutSine",
+      onComplete: i === pulses.length - 1 ? () => { pulsing = false; } : undefined,
+    });
+  });
+}
+
 /* ------------------------------------------------------------ page transitions
-   Nav links close five slats (one per rack unit), jump, then open them. */
-const slats = $$(".slats span");
+   Nav links: the page eases back, a sheet rises over it carrying the
+   destination name, the page jumps, and the sheet carries on upward. */
+const sheet = $(".sheet");
+const sheetLabel = $(".sheet__label");
+const mainEl = $("main");
 let transitioning = false;
 function goTo(hash) {
   const target = hash === "#top" ? document.body : $(hash);
@@ -176,21 +188,28 @@ function goTo(hash) {
   if (reducedMotion) { window.scrollTo(0, dest); return; }
   if (transitioning) return;
   transitioning = true;
-  const label = $(".shift__label");
-  const names = { "#top": "Dhruv Shah", "#about": "About", "#work": "Projects", "#experience": "Experience", "#contact": "Contact" };
-  label.textContent = names[hash] || "";
-  scene?.pulse(dest > window.scrollY ? 1 : -1);
-  createTimeline({ onComplete: () => { transitioning = false; } })
-    .add(label, { opacity: [0, 1], innerHTML: scrambleText({ chars: "A-Za-z", from: "center" }), duration: 700 }, 260)
-    .add(label, { opacity: 0, y: [0, -24], duration: 380, ease: "inQuad" }, 1250)
-    .add(slats, { scaleX: [0, 1], duration: 520, ease: "inOutQuart", delay: stagger(60), transformOrigin: ["0% 50%", "0% 50%"] })
+  const names = { "#top": "Home", "#about": "About", "#work": "Projects", "#experience": "Experience", "#contact": "Contact" };
+  sheetLabel.textContent = names[hash] || "";
+  const down = dest >= window.scrollY;
+  scene?.pulse(down ? 1 : -1);
+  const from = down ? "101%" : "-101%";
+  const to = down ? "-101%" : "101%";
+  const origin = () => { mainEl.style.transformOrigin = `50% ${window.scrollY + window.innerHeight / 2}px`; };
+  origin();
+  createTimeline({ onComplete: () => { transitioning = false; mainEl.style.transform = ""; mainEl.style.filter = ""; } })
+    .add(mainEl, { scale: [1, 0.97], opacity: [1, 0.4], filter: ["blur(0px)", "blur(4px)"], duration: 500, ease: "inQuad" }, 0)
+    .add(sheet, { translateY: [from, "0%"], duration: 650, ease: "inOutQuart" }, 120)
+    .add(sheetLabel, { opacity: [0, 1], y: [down ? 16 : -16, 0], duration: 450, ease: "outQuart" }, 520)
     .call(() => {
       window.scrollTo(0, dest);
+      origin();
       history.replaceState(null, "", hash === "#top" ? location.pathname : hash);
       const h = target.querySelector("h2, h1");
       if (h) { h.setAttribute("tabindex", "-1"); h.focus({ preventScroll: true }); }
-    })
-    .add(slats, { scaleX: [1, 0], duration: 560, ease: "inOutQuart", delay: stagger(60, { from: "last" }), transformOrigin: ["100% 50%", "100% 50%"] }, "+=120");
+    }, 800)
+    .add(mainEl, { scale: [1.02, 1], opacity: [0.4, 1], filter: ["blur(4px)", "blur(0px)"], duration: 800, ease: "outQuart" }, 1000)
+    .add(sheetLabel, { opacity: 0, duration: 250, ease: "inQuad" }, 950)
+    .add(sheet, { translateY: ["0%", to], duration: 700, ease: "inOutQuart" }, 1000);
 }
 $$("[data-link]").forEach((a) => {
   a.addEventListener("click", (e) => {
@@ -294,7 +313,7 @@ intro();
 /* ------------------------------------------------------------ magnetic controls
    Buttons and links lean toward the pointer and spring back. */
 if (!reducedMotion && window.matchMedia("(pointer: fine)").matches) {
-  $$(".btn, .nav__links a, .contact__links a, .work__rail a, .contact__mail").forEach((el) => {
+  $$(".btn, .nav__links a, .contact__links a, .contact__mail").forEach((el) => {
     const a = createAnimatable(el, { x: 450, y: 450, ease: "out(3)" });
     const pull = el.classList.contains("contact__mail") ? 0.12 : 0.3;
     el.addEventListener("pointermove", (e) => {

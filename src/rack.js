@@ -239,9 +239,9 @@ function railTexture(innerH) {
 
 function floorTexture() {
   const t = canvasTex(256, 256, (c, w, h) => {
-    c.fillStyle = "#1c1d20"; c.fillRect(0, 0, w, h);
-    c.strokeStyle = "#0d0e10"; c.lineWidth = 6; c.strokeRect(0, 0, w, h);
-    c.strokeStyle = "#2b2d31"; c.lineWidth = 2; c.strokeRect(5, 5, w - 10, h - 10);
+    c.fillStyle = "#17201d"; c.fillRect(0, 0, w, h);
+    c.strokeStyle = "#0a110f"; c.lineWidth = 6; c.strokeRect(0, 0, w, h);
+    c.strokeStyle = "#26332e"; c.lineWidth = 2; c.strokeRect(5, 5, w - 10, h - 10);
   });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
