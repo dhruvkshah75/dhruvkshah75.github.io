@@ -1,0 +1,52 @@
+/* The page that compares the three options: quiet on purpose, so the
+   screenshots carry it. */
+@import "@fontsource-variable/archivo/wdth.css";
+
+:root {
+  --bg: #efefec;
+  --ink: #141515;
+  --ink-2: #55585a;
+  --rule: rgba(20, 21, 21, .14);
+  --pad: clamp(20px, 5vw, 72px);
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Archivo Variable", system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, p, dl, dd { margin: 0; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+
+.intro { max-width: 46rem; padding: clamp(56px, 10vw, 128px) var(--pad) clamp(36px, 6vw, 72px); }
+.intro h1 { font-size: clamp(2.3rem, 1.4rem + 3.4vw, 4.4rem); font-weight: 800; font-stretch: 112%; line-height: 1; letter-spacing: -.025em; }
+.intro p { margin-top: 22px; max-width: 38rem; color: var(--ink-2); font-size: 1.12rem; }
+.back { display: inline-block; margin-top: 18px; font-weight: 600; text-underline-offset: 4px; }
+
+.options { padding: 0 var(--pad) clamp(56px, 8vw, 110px); display: grid; gap: clamp(48px, 7vw, 96px); }
+.option { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); align-items: center; padding-top: clamp(28px, 4vw, 48px); border-top: 1px solid var(--rule); }
+.option__shot { display: block; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px rgba(20, 21, 21, .12), 0 24px 48px -24px rgba(20, 21, 21, .45); transition: transform .4s cubic-bezier(.2, .7, .2, 1); }
+.option__shot img { display: block; width: 100%; height: auto; }
+.option__shot:hover { transform: translateY(-4px); }
+.option h2 { font-size: clamp(2.2rem, 1.5rem + 2.4vw, 3.6rem); font-weight: 820; font-stretch: 125%; line-height: 1; letter-spacing: -.02em; }
+.option__kind { margin-top: 10px; font-weight: 600; }
+.option__text > p:not(.option__kind) { margin-top: 14px; color: var(--ink-2); max-width: 34rem; }
+.option__look { margin-top: 20px; display: grid; gap: 6px; font-size: .95rem; }
+.option__look div { display: grid; grid-template-columns: 4.5rem 1fr; gap: 10px; align-items: baseline; }
+.option__look dt { color: var(--ink-2); }
+.option__look i { display: inline-block; width: 14px; height: 14px; margin-right: 3px; vertical-align: -2px; border-radius: 50%; background: var(--s); box-shadow: inset 0 0 0 1px rgba(20, 21, 21, .22); }
+.open { display: inline-flex; margin-top: 24px; padding: 11px 20px; border-radius: 999px; background: var(--ink); color: var(--bg); font-weight: 650; text-decoration: none; transition: background-color .2s; }
+.open:hover { background: #3a3d40; }
+
+@media (max-width: 860px) {
+  .option { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .option__shot { transition: none; }
+  .option__shot:hover { transform: none; }
+}

@@ -1,0 +1,209 @@
+/* Plot. Engineering paper, pale green with a faint grid, two pens: black
+   ink and a blue ballpoint for notes and links. Lettering that the pen draws
+   is Hershey (1967, made for plotters); text printed on the sheet is
+   Computer Modern, the face of every CS paper. Sheets, not scrolling. */
+:root {
+  --paper: #e7eedf;
+  --grid: rgba(62, 104, 56, .085);
+  --grid-major: rgba(62, 104, 56, .15);
+  --ink: #1d2520;
+  --ink-2: #47534b;
+  --ink-3: #6d786f;
+  --blue: #2443b0;
+  --rule: rgba(29, 37, 32, .26);
+  --frame: rgba(29, 37, 32, .78);
+  --bed: #29302c;
+
+  --font: "CMU Serif", "Latin Modern Roman", "Computer Modern", Georgia, serif;
+  --m: clamp(10px, 1.3vw, 20px);
+  --pad: clamp(20px, 3.2vw, 52px);
+  color-scheme: light;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  background: var(--bed);
+  color: var(--ink);
+  font-family: var(--font);
+  font-weight: 500;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+p, h1, h2, h3, dl, dd, ol, ul { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+a { color: inherit; }
+strong { font-weight: 700; }
+svg { display: block; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.skip { position: fixed; left: 16px; top: -60px; z-index: 20; padding: 8px 14px; background: var(--ink); color: var(--paper); text-decoration: none; }
+.skip:focus { top: 16px; }
+
+/* ------------------------------------------------ the deck of sheets */
+.deck { position: fixed; inset: 0; z-index: 1; overflow: hidden; }
+.sheet {
+  position: absolute; inset: 0;
+  visibility: hidden;
+  background-color: var(--paper);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .25 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    linear-gradient(var(--grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 180px 180px, 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: 0 0, var(--m) var(--m), var(--m) var(--m), var(--m) var(--m), var(--m) var(--m);
+}
+.sheet.is-on { visibility: visible; }
+/* the perforation between sheets on the roll */
+.sheet::before, .sheet::after { content: ""; position: absolute; left: 0; right: 0; height: 1px; background: repeating-linear-gradient(90deg, rgba(29, 37, 32, .5) 0 7px, transparent 7px 13px); }
+.sheet::before { top: 0; }
+.sheet::after { bottom: 0; }
+.sheet__frame { position: absolute; inset: var(--m); border: 1.5px solid var(--frame); pointer-events: none; }
+.sheet__inner {
+  position: absolute; inset: var(--m);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.18fr); column-gap: clamp(24px, 3.6vw, 64px);
+  padding: calc(var(--pad) + 40px) var(--pad) calc(var(--pad) + 52px);
+  overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.sheet__text { align-self: center; max-width: 35rem; }
+.sheet__text--wide { grid-column: 1 / -1; max-width: 62rem; }
+.sheet__slot { position: relative; align-self: stretch; min-height: 260px; }
+/* callouts live in the sheet's scrolling area, so they move with the drawing */
+.ink { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 3; }
+.ink path { fill: none; stroke: var(--blue); stroke-width: 1.3px; stroke-linecap: round; stroke-linejoin: round; }
+
+/* the title block in the corner of every sheet */
+.tblock { position: absolute; right: 0; bottom: 0; display: flex; align-items: stretch; border-top: 1.5px solid var(--frame); border-left: 1.5px solid var(--frame); background: var(--paper); z-index: 2; }
+.tblock__title { padding: 10px 18px; min-width: 13rem; font-style: italic; color: var(--ink-2); border-right: 1.5px solid var(--frame); display: flex; align-items: center; }
+.tblock__sheet { display: flex; align-items: center; gap: 4px; padding: 6px 8px; }
+.tblock__no { min-width: 4.4em; text-align: center; font-variant-numeric: lining-nums tabular-nums; }
+.tblock__of { color: var(--ink-3); }
+.tblock__btn, .feed { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; border-radius: 50%; transition: background .2s, color .2s; }
+.tblock__btn svg, .feed svg { width: 16px; height: 16px; }
+.tblock__btn:hover:not(:disabled), .feed:hover { background: var(--ink); color: var(--paper); }
+.tblock__btn:disabled { color: var(--ink-3); opacity: .45; cursor: default; }
+.feed { position: absolute; left: 50%; bottom: calc(var(--m) + 14px); translate: -50% 0; width: 44px; height: 44px; border: 1.5px solid var(--ink); rotate: 90deg; z-index: 2; }
+
+/* ------------------------------------------------ top bar, fixed over the moving paper */
+.bar {
+  position: fixed; z-index: 5; left: var(--m); right: var(--m); top: var(--m);
+  display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  height: 58px; padding: 0 var(--pad);
+  pointer-events: none;
+}
+.bar > * { pointer-events: auto; }
+.bar__home { font-style: italic; text-decoration: none; font-size: 1.05rem; }
+.bar__nav { display: flex; gap: clamp(12px, 2.2vw, 30px); }
+.bar__nav a { text-decoration: none; padding: 4px 0; background: linear-gradient(var(--blue), var(--blue)) left bottom / 0 1.5px no-repeat; transition: background-size .35s ease, color .2s; }
+.bar__nav a:hover { color: var(--blue); }
+.bar__nav a.is-active { color: var(--blue); background-size: 100% 1.5px; }
+
+/* ------------------------------------------------ lettering the pen draws */
+.plot { display: block; color: var(--ink); font-size: clamp(26px, 2.5vw, 40px); }
+.plot .hershey { overflow: visible; max-width: 100%; height: auto; }
+.plot path { fill: none; stroke: currentColor; stroke-width: 1.8px; stroke-linecap: round; stroke-linejoin: round; }
+.plot--name { font-size: clamp(46px, 6.2vw, 98px); }
+.plot--name path { stroke-width: 2.3px; }
+.plot--project { font-size: clamp(34px, 3.5vw, 54px); }
+.plot--project path { stroke-width: 2px; }
+.plot--mail { display: block; font-size: clamp(20px, 2.1vw, 30px); color: var(--blue); }
+.plot--mail path { stroke-width: 1.7px; }
+
+/* ------------------------------------------------ printed text */
+.t-role { margin-top: 14px; font-style: italic; font-size: clamp(1.15rem, 1rem + .5vw, 1.45rem); color: var(--ink-2); }
+.t-lede { margin-top: 26px; font-size: clamp(1.3rem, 1.05rem + .8vw, 1.75rem); line-height: 1.3; }
+.t-sub { margin-top: 6px; color: var(--ink-2); max-width: 30ch; }
+.t-big { margin-top: 16px; font-size: clamp(1.12rem, .98rem + .5vw, 1.36rem); line-height: 1.45; }
+.t-body { margin-top: 12px; color: var(--ink-2); font-size: 1rem; line-height: 1.62; }
+.t-minor { margin-top: 24px; margin-bottom: 6px; font-size: 1rem; font-weight: 700; }
+.stack { border-collapse: collapse; width: 100%; font-size: .97rem; }
+.stack th, .stack td { padding: 6px 0; border-top: 1px solid var(--rule); text-align: left; vertical-align: top; }
+.stack tr:last-child th, .stack tr:last-child td { border-bottom: 1px solid var(--rule); }
+.stack th { width: 9rem; padding-right: 14px; font-weight: 500; font-style: italic; color: var(--ink-2); }
+
+.features { margin-top: 20px; display: grid; gap: 12px; }
+.features dt { font-weight: 700; }
+.features dd { color: var(--ink-2); font-size: .98rem; line-height: 1.55; }
+.meta { margin-top: 18px; display: grid; gap: 4px; font-size: .95rem; }
+.meta div { display: grid; grid-template-columns: 6.2rem 1fr; gap: 10px; }
+.meta dt { font-style: italic; color: var(--ink-3); }
+
+.links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 9px;
+  padding: 9px 16px 9px 13px; border: 1.5px solid var(--ink);
+  background: var(--ink); color: var(--paper);
+  font: inherit; font-size: .95rem; text-decoration: none;
+  transition: background .2s, color .2s;
+}
+.btn svg { width: 17px; height: 17px; flex: none; }
+.btn:hover { background: var(--blue); border-color: var(--blue); }
+.btn--line { background: transparent; color: var(--ink); }
+.btn--line:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.btn--icon { padding: 9px 11px; }
+
+/* the drawing register: projects by sheet number, numbers in balloons */
+.register { margin-top: clamp(24px, 4vh, 44px); border-top: 1.5px solid var(--frame); }
+.register a {
+  display: grid; grid-template-columns: 3rem 11rem 1fr; align-items: baseline; gap: 14px;
+  padding: 14px 6px; border-bottom: 1px solid var(--rule); text-decoration: none;
+  transition: background .2s;
+}
+.register a:hover { background: rgba(36, 67, 176, .06); }
+.register a:hover .register__name { color: var(--blue); }
+.register__no { display: grid; place-items: center; width: 30px; height: 30px; border: 1.3px solid var(--ink); border-radius: 50%; font-size: .9rem; font-variant-numeric: lining-nums; align-self: center; }
+.register__name { font-size: 1.3rem; font-weight: 700; transition: color .2s; }
+.register__lede { color: var(--ink-2); }
+
+.entries { display: grid; gap: 22px; margin-top: 24px; }
+.entry { padding-left: 16px; border-left: 1.5px solid var(--ink); }
+.entry__kind { font-style: italic; color: var(--blue); }
+.entry__title { font-size: 1.25rem; line-height: 1.25; margin-top: 2px; }
+.entry__org { margin-top: 2px; }
+.entry__desc { margin-top: 6px; color: var(--ink-2); font-size: .98rem; line-height: 1.55; }
+
+.mail { display: inline-block; margin-top: 24px; text-decoration: none; }
+.mail:hover .plot--mail { color: var(--ink); }
+
+/* ------------------------------------------------ the plotter's canvas and its pen */
+.plotter { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 2; pointer-events: none; }
+.nib { position: fixed; left: 0; top: 0; z-index: 6; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .35s; }
+.nib.is-on { opacity: 1; }
+.nib i { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--ink); background: radial-gradient(circle, var(--ink) 0 1.8px, transparent 2.3px); transition: transform .2s, border-color .25s; }
+.nib i::before, .nib i::after { content: ""; position: absolute; background: currentColor; color: var(--ink); opacity: .55; }
+.nib i::before { left: 50%; top: -9px; bottom: -9px; width: 1px; margin-left: -.5px; }
+.nib i::after { top: 50%; left: -9px; right: -9px; height: 1px; margin-top: -.5px; }
+.nib.is-up i { transform: scale(1.4); }
+.nib.is-blue i { border-color: var(--blue); background: radial-gradient(circle, var(--blue) 0 1.8px, transparent 2.3px); }
+.nib.is-blue i::before, .nib.is-blue i::after { color: var(--blue); }
+
+/* ------------------------------------------------ per-sheet layouts */
+.sheet--top .sheet__text { align-self: center; }
+.sheet--work .sheet__inner { grid-template-columns: 1fr; }
+
+/* ------------------------------------------------ narrow screens: drawing on top, sheet scrolls inside */
+@media (max-width: 760px) {
+  :root { --m: 8px; --pad: 18px; }
+  .bar { top: 0; left: 0; right: 0; height: 52px; padding: 0 18px; background: var(--paper); border-bottom: 1.5px solid var(--frame); }
+  .bar__home { display: none; }
+  .bar__nav { width: 100%; justify-content: space-between; }
+  .sheet__inner { display: flex; flex-direction: column; padding: 70px 18px 18px; }
+  .sheet__slot { order: -1; flex: none; height: 36vh; min-height: 0; margin-bottom: 8px; }
+  .sheet__text { align-self: stretch; }
+  .tblock { position: relative; margin-top: 30px; align-self: flex-end; }
+  .tblock__title { min-width: 0; white-space: nowrap; }
+  .register a { grid-template-columns: 2.6rem 1fr; }
+  .register__lede { grid-column: 2; }
+  .feed { display: none; }
+}
+@media (max-height: 720px) and (min-width: 761px) {
+  .t-body { font-size: .95rem; }
+  .features { gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .001ms !important; animation-duration: .001ms !important; }
+}

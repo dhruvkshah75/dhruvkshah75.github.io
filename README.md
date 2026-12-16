@@ -27,6 +27,29 @@ on the desk types along with you.
 
 ![A project card for taskflow, floating above the keyboard](docs/work.jpg)
 
+## Three design options
+
+Alongside the current site, [`options/`](options/) holds three other
+directions for it. Each is built from the same `src/content.js`, draws its
+scene with three.js and runs its motion with anime.js, works on a phone, and
+respects *reduce motion*. The page at `/options/` puts them side by side.
+
+| Option | Where | The idea |
+| --- | --- | --- |
+| **Seek** | `/options/seek/` | Dark, built around one object: a 3.5-inch hard drive. Scrolling turns it; the lid comes off for About, the head seeks a track for each project, the drive comes apart for Experience and the cable plugs in for Contact. |
+| **Plot** | `/options/plot/` | Light: a pen plotter on engineering paper. Each page is a sheet that feeds through; the pen letters the heading in single-stroke Hershey type, plots a hidden-line 3D drawing of the project and adds callouts in blue ink. |
+| **Mainline** | `/options/mainline/` | Dark: a transit map at night. The main line is git's main branch, each project is a line that branches off and merges back at its station, and scrolling rides the train, HEAD, from stop to stop. |
+
+![Seek: the name set huge behind a 3D hard drive](options/shots/seek.jpg)
+
+![Plot: the name in pen-plotter script beside a hidden-line landscape](options/shots/plot.jpg)
+
+![Mainline: a night transit map with the name as the first station](options/shots/mainline.jpg)
+
+With `npm run dev` running, open <http://localhost:5173/options/>. Once this
+is on `main`, the options are deployed with the rest of the site at
+<https://dhruvkshah75.github.io/options/>.
+
 ## Built with
 
 - [Vite](https://vite.dev) for the dev server and build
@@ -37,6 +60,11 @@ on the desk types along with you.
   keycap wave
 - [Recursive](https://www.recursive.design), one variable font whose `MONO`
   axis moves type between code and prose
+- For the options: [Archivo](https://fonts.google.com/specimen/Archivo)
+  (Seek), Computer Modern as [CMU Serif](https://fontsource.org/fonts/cmu-serif)
+  and the 1967 [Hershey](https://en.wikipedia.org/wiki/Hershey_fonts)
+  single-stroke fonts (Plot), and [Overpass](https://overpassfont.org)
+  (Mainline)
 
 ## Run it locally
 
@@ -74,6 +102,13 @@ to *GitHub Actions*.
 | `src/keyboard.js` | The keyboard model, keycap legends and key travel |
 | `src/core.js` | Scroll model, in-page navigation and small helpers |
 | `src/style.css` | All styles |
+| `options/index.html` | The page that compares the three options |
+| `options/seek/` | Seek: the drive model (`drive.js`), its scene (`scene.js`) and the page (`main.js`) |
+| `options/plot/` | Plot: hidden-line drawing (`plotter.js`, `drawings.js`), single-stroke lettering (`hershey.js`) and the page |
+| `options/mainline/` | Mainline: the map, its lines and the train (`map.js`) and the page |
+| `options/shared/env.js` | Small helpers the options share |
+| `scripts/extract-hershey.mjs` | Rebuilds `options/plot/hershey.json` from the Hershey fonts (run `npm install --no-save hersheytext` first) |
+| `vite.config.js` | Lists the pages in the build |
 
 To change a project, a job or the tech stack, edit `src/content.js`; the
 page is built from it.
