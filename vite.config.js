@@ -15,7 +15,6 @@ export default defineConfig({
         options: resolve(root, "options/index.html"),
         seek: resolve(root, "options/seek/index.html"),
         plot: resolve(root, "options/plot/index.html"),
-        mainline: resolve(root, "options/mainline/index.html"),
       },
     },
   },

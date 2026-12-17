@@ -2,7 +2,7 @@
 // hidden-line drawing built from simple solids, in the order a pen would
 // draw it. Callouts name the features from the project's own notes.
 import * as THREE from "three";
-import { Sketch, Drawing } from "./plotter.js";
+import { Sketch, Drawing, VIEW } from "./plotter.js";
 
 const TAU = Math.PI * 2;
 
@@ -301,6 +301,106 @@ function cfast(colors) {
   return new Drawing(sk, { pad: 0.06 });
 }
 
+/* ------------------------------------------------------------------ latentzip: a photo through a neural codec and back
+   The encoder narrows the photo down to a few rounded values (the latent,
+   drawn as cubes), a learned entropy model prices them in bits, and the
+   decoder widens them back out into the rebuilt photo. The .lz file the
+   range coder will write is not built yet, so it is dashed. */
+const PRINT = { w: 1.9, h: 2.5, t: 0.08 };
+function print(sk, x) {
+  const { w, h, t } = PRINT;
+  sk.box(t, h, w, [x, 0, 0]);
+  const U = w / 2 - 0.11, V = h / 2 - 0.11;
+  // on the face that looks downstream: u to the right, v up, both -1..1
+  const P = (u, v) => [x + t / 2, v * V, -u * U];
+  sk.line([P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], { closed: true });
+  sk.circle(P(0.42, 0.55), 0.17, [1, 0, 0], { seg: 36 });
+  sk.line([P(-1, 0.05), P(-0.5, 0.4), P(-0.2, 0.17), P(0.14, 0.5), P(0.52, 0.1), P(1, 0.24)]);
+  sk.line([P(-1, -0.28), P(-0.35, -0.08), P(0.2, -0.3), P(1, -0.12)]);
+  [[-0.7, 0.1, -0.55], [-0.2, 0.6, -0.7], [-0.55, 0.35, -0.85]].forEach(([a, b, v]) => sk.seg(P(a, v), P(b, v)));
+  return P;
+}
+function latentzip(colors) {
+  const sk = new Sketch(colors);
+  const X = [-2.55, -1.7, -0.85, 0, 0.85, 1.7, 2.55];
+  const COUNT = [5, 4, 3, 2, 3, 4, 5];
+  const R = 0.15, CUBE = 0.28, XP = 4.0;
+  const layer = (k) => Array.from({ length: COUNT[k] }, (_, i) => new THREE.Vector3(X[k], ((COUNT[k] - 1) / 2 - i) * (k === 3 ? 0.46 : 0.46), 0));
+  const L = X.map((_, k) => layer(k));
+  // how far a line from a node's centre starts: the edge of its circle as
+  // seen on paper, or where it leaves the cube
+  const out = (k, d) => {
+    if (k === 3) return (CUBE / 2) / Math.max(Math.abs(d.x), Math.abs(d.y), Math.abs(d.z));
+    return R / Math.sqrt(Math.max(1e-6, 1 - d.dot(VIEW) ** 2));
+  };
+  const link = (a, ka, b, kb, pen = "ink") => {
+    const d = b.clone().sub(a).normalize();
+    sk.seg(a.clone().addScaledVector(d, ka == null ? 0 : out(ka, d)), b.clone().addScaledVector(d, kb == null ? 0 : -out(kb, d)), pen);
+  };
+  const node = (c) => {
+    sk.circle(c, R, VIEW, { seg: 28 });
+    const g = new THREE.CircleGeometry(R, 20);
+    g.lookAt(VIEW); g.translate(c.x, c.y, c.z);
+    sk.solid(g, { hidden: true });
+  };
+  const nodes = (k) => L[k].forEach((c) => (k === 3 ? sk.box(CUBE, CUBE, CUBE, c.toArray()) : node(c)));
+  const dense = (k) => L[k].forEach((a) => L[k + 1].forEach((b) => link(a, k, b, k + 1)));
+
+  // the photo goes in: its corners funnel into the first layer
+  sk.part("photo");
+  const P = print(sk, -XP);
+  sk.part("encoder");
+  const top = L[0][0], bottom = L[0][COUNT[0] - 1];
+  [[1, top], [-1, bottom]].forEach(([v, n]) => link(new THREE.Vector3(...P(1, v)), null, n, 0, "dash"));
+  for (let k = 0; k < 3; k++) { nodes(k); dense(k); }
+  // the latent: a few values, rounded to whole numbers
+  sk.part("latent");
+  nodes(3);
+  // the entropy model: a learned distribution prices each value in bits
+  sk.part("model");
+  // (a flat chart, turned to face the reader)
+  const base = 1.14, bw = 0.17, bars = [0.09, 0.2, 0.42, 0.9, 0.42, 0.2, 0.09];
+  const face = new THREE.Euler(0, Math.PI / 4, 0);
+  const C = (x, y) => new THREE.Vector3(x, y, 0).applyEuler(face).add(new THREE.Vector3(0, base, 0));
+  sk.arrow([0, 0.4, 0], [0, base - 0.05, 0], { head: 0.13, up: [1, 0, -1] });
+  sk.seg(C(-0.74, 0), C(0.74, 0));
+  bars.forEach((hgt, i) => {
+    const x0 = (i - 3.5) * bw;
+    sk.line([C(x0, 0), C(x0, hgt), C(x0 + bw, hgt), C(x0 + bw, 0)]);
+  });
+  const curve = [];
+  for (let i = 0; i <= 40; i++) { const x = -0.7 + (1.4 * i) / 40; curve.push(C(x, 0.98 * Math.exp(-Math.abs(x) / 0.19))); }
+  sk.line(curve, { pen: "dash" });
+  const chart = new THREE.PlaneGeometry(1.5, 1.0);
+  chart.rotateY(Math.PI / 4); chart.translate(0, base + 0.5, 0);
+  sk.footprint(chart);
+  sk.anchor("Learned compression", C(0, 0.98));
+  // the file the range coder will write (not built yet)
+  sk.part("file");
+  sk.arrow([0, -0.4, 0], [0, -0.82, 0], { pen: "dash", head: 0.13, up: [0, 0, 1] });
+  const turn = new THREE.Euler(0, Math.PI / 4, 0);
+  const F = (x, y) => new THREE.Vector3(x, y, 0).applyEuler(turn).add(new THREE.Vector3(0, -1.34, 0));
+  const fw = 0.36, fh = 0.46, fold = 0.13;
+  const sheet = new THREE.PlaneGeometry(fw * 2, fh * 2);
+  sheet.rotateY(Math.PI / 4); sheet.translate(0, -1.34, 0);
+  sk.footprint(sheet);
+  sk.line([F(-fw, -fh), F(fw, -fh), F(fw, fh - fold), F(fw - fold, fh), F(-fw, fh)], { pen: "dash", closed: true });
+  sk.line([F(fw - fold, fh), F(fw - fold, fh - fold), F(fw, fh - fold)], { pen: "dash" });
+  [0.12, -0.06, -0.24].forEach((y, i) => sk.seg(F(-fw + 0.1, y), F(i === 2 ? 0 : fw - 0.1, y), "dash"));
+  sk.anchor("Next steps", F(-fw, 0.1));
+  // and back out: the decoder widens to the rebuilt photo
+  sk.part("decoder");
+  for (let k = 3; k < 6; k++) { dense(k); nodes(k + 1); }
+  sk.part("rebuilt");
+  const top2 = L[6][0], bottom2 = L[6][COUNT[6] - 1];
+  const B = (u, v) => new THREE.Vector3(XP - PRINT.t / 2, v * PRINT.h / 2, -u * PRINT.w / 2);
+  [[1, top2], [-1, bottom2]].forEach(([v, n]) => link(n, 6, B(-1, v), null, "dash"));
+  print(sk, XP);
+  sk.anchor("Early results", [XP + PRINT.t / 2, PRINT.h / 2, -PRINT.w / 2]);
+  sk.finish();
+  return new Drawing(sk, { pad: 0.05 });
+}
+
 /* ------------------------------------------------------------------ experience: a database and an open book */
 function experience(colors) {
   const sk = new Sketch(colors);
@@ -349,4 +449,4 @@ function plane(colors) {
   return d;
 }
 
-export const DRAWINGS = { terrain, gears, taskflow, oxidrop, gamesync, groundtruth, cfast, experience, plane };
+export const DRAWINGS = { terrain, gears, latentzip, taskflow, oxidrop, gamesync, groundtruth, cfast, experience, plane };

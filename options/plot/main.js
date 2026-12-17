@@ -9,7 +9,7 @@ import "@fontsource/cmu-serif/700.css";
 import "./style.css";
 import { animate } from "animejs";
 import { Vector3 } from "three";
-import { person, about, work, projects, experience, contact, icons } from "../../src/content.js";
+import { person, about, work, projects, experience, contact, icons } from "../shared/content.js";
 import { $, $$, reducedMotion, hasWebGL, clamp } from "../shared/env.js";
 import { plotSVG, layout } from "./hershey.js";
 import { createPlotter } from "./plotter.js";

@@ -1,29 +1,51 @@
-// The Seek scene: one hard drive in a dark photo studio. The camera stays
+// The Seek scene: one hard drive on a papercraft set. The camera stays
 // put and the drive turns on a turntable between poses, so the lighting and
 // reflections stay consistent the way a product shoot keeps its lights.
 // The canvas is transparent: the page's backdrop (and the giant name) sits
-// behind it, and a shadow-only wall lets the drive shadow fall on the type.
+// behind it, and a soft shadow projected on a wall lets the drive shadow fall on the type.
 import * as THREE from "three";
 import { buildDrive } from "./drive.js";
+import { createSoftShadow } from "./softshadow.js";
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const smooth = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
 
-// a studio of softboxes, baked once into an environment map for reflections
-function studio(renderer) {
+// a studio of softboxes, baked once into an environment map for reflections;
+// the room takes the paper colours from the page, so the metal picks them up
+function studio(renderer, tone) {
   const env = new THREE.Scene();
-  env.background = new THREE.Color(0x050506);
+  // the room itself: bright overhead, falling to a dim floor, so mirrors
+  // (the platters, the magnet plate) show a horizon instead of flat grey
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(60, 48, 24), new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true }));
+  const pos = dome.geometry.attributes.position, cols = [];
+  const top = new THREE.Color(0xf4f1ea).multiplyScalar(0.95), mid = new THREE.Color(0xd8dcd2).multiplyScalar(0.4), low = tone("--p4").multiplyScalar(0.12);
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i) / 60;
+    if (y > 0) c.lerpColors(mid, top, Math.pow(y, 0.7)); else c.lerpColors(mid, low, Math.pow(-y, 0.5));
+    cols.push(c.r, c.g, c.b);
+  }
+  dome.geometry.setAttribute("color", new THREE.Float32BufferAttribute(cols, 3));
+  env.add(dome);
   const box = (w, h, intensity, color, pos, look) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity), side: THREE.DoubleSide }));
     m.position.set(...pos); m.lookAt(...look);
     env.add(m);
   };
-  box(16, 9, 2.6, 0xfff3e6, [-4, 12, 9], [0, 0, 0]);       // key softbox, above and in front
+  box(18, 10, 3.0, 0xfff6ee, [-4, 12, 9], [0, 0, 0]);      // key softbox, above and in front
+  box(22, 8, 1.1, 0xffffff, [2, -2, 16], [0, 0, 0]);        // white card beside the camera
   box(3, 18, 1.8, 0xe8eeff, [-14, 2, 2], [0, 0, 0]);        // strip on the left
   box(2.4, 16, 1.3, 0xdfe8ff, [13, 3, -6], [0, 0, 0]);      // rim strip behind right
   box(30, 4, 0.35, 0xffffff, [0, -9, -10], [0, 0, 0]);      // low bounce
   box(6, 6, 0.9, 0xfff0dd, [8, 8, 12], [0, 0, 0]);          // small kicker
+  box(70, 40, 0.3, tone("--p2"), [0, 2, -26], [0, 0, 0]);    // the paper behind
+  // black flags overhead, as a photographer sets over polished metal: the
+  // platters and the magnet plate reflect them as crisp dark bands
+  box(90, 7, 0.015, 0x000000, [0, 34, 4], [0, 0, 0]);
+  box(90, 4, 0.015, 0x000000, [6, 30, -12], [0, 0, 0]);
+  box(5, 60, 0.02, 0x000000, [-20, 26, 2], [0, 0, 0]);
+  box(70, 50, 0.2, tone("--p4"), [0, -18, 4], [0, 0, 0]);    // and below
   const pm = new THREE.PMREMGenerator(renderer);
   const tex = pm.fromScene(env, 0.02).texture;
   pm.dispose();
@@ -57,31 +79,40 @@ export function createScene(canvas, { reducedMotion = false, label }) {
   renderer.shadowMap.type = THREE.VSMShadowMap;
 
   const scene = new THREE.Scene();
-  scene.environment = studio(renderer);
+  const css = getComputedStyle(document.documentElement);
+  const tone = (name) => new THREE.Color(css.getPropertyValue(name).trim() || "#888888");
+  scene.environment = studio(renderer, tone);
   scene.environmentIntensity = 1;
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 200);
   camera.position.set(0, 0, 44);
 
-  // key light from the right casts the drive's shadow back and to the left,
-  // onto the wall and across the name
+  // key light from the upper right; its shadow map only shades the drive
+  // itself (the arm over the platter, the lid over the casting). It follows
+  // the drive so the map stays tight around it.
+  const KEY_DIR = new THREE.Vector3(17, 7, 21).normalize();
   const key = new THREE.DirectionalLight(0xfff1e2, 2.4);
-  key.position.set(17, 7, 21);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
-  Object.assign(key.shadow.camera, { left: -24, right: 24, top: 20, bottom: -20, near: 4, far: 80 });
-  key.shadow.radius = 16;
-  key.shadow.blurSamples = 20;
-  key.shadow.bias = -0.0006;
-  scene.add(key);
-  const rim = new THREE.DirectionalLight(0xd9e4ff, 1.1);
+  Object.assign(key.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 80 });
+  key.shadow.radius = 6;
+  key.shadow.blurSamples = 12;
+  key.shadow.bias = -0.0004;
+  scene.add(key, key.target);
+  const rim = new THREE.DirectionalLight(0xffe4d2, 1.1);
   rim.position.set(-16, 10, -12);
   scene.add(rim);
-  scene.add(new THREE.HemisphereLight(0xe9eef5, 0x0d0e10, 0.25));
+  scene.add(new THREE.HemisphereLight(0xffffff, tone("--p2"), 0.4));
 
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(400, 300), new THREE.ShadowMaterial({ color: 0x000000, opacity: 0.55 }));
-  wall.position.z = -12;
-  wall.receiveShadow = true;
-  scene.add(wall);
+  // the drive's shadow on the paper, soft and in the deep green of the ink.
+  // On the first screen the light is low on the right and the shadow falls
+  // across the name; while you read, the light moves round toward the
+  // camera and the shadow tucks in behind and below the drive, clear of the text.
+  const soft = createSoftShadow(renderer, { color: tone("--ink"), wallZ: -12 });
+  scene.add(soft.wall);
+  const SHADOW_HERO = new THREE.Vector3(10, 5, 21).normalize();
+  const SHADOW_READ = new THREE.Vector3(-1.5, 7.5, 21).normalize();
+  const SHADOW_PHONE = new THREE.Vector3(0, 9, 21).normalize();
+  const shadowDir = new THREE.Vector3();
 
   const drive = buildDrive({ label });
   const turntable = new THREE.Group();
@@ -153,17 +184,23 @@ export function createScene(canvas, { reducedMotion = false, label }) {
     const spinUp = smooth(0.6, 1.0, s) * (1 - smooth(3.3, 3.8, s));
     d.spin = reducedMotion ? spinUp * 1.2 : spinUp * 9.5;
     d.plug = mix(d.plug, state.hover, 1 - Math.exp(-dt * 9));
-    // the shadow is the hero's; behind the reading sections it backs off
-    wall.material.opacity = mix(0.5, 0.2, smooth(0.2, 0.9, s));
+    // the shadow is the hero's; behind the reading sections it moves out of the way and lightens
+    const away = smooth(0.15, 0.85, s);
+    shadowDir.lerpVectors(phone ? SHADOW_PHONE : SHADOW_HERO, phone ? SHADOW_PHONE : SHADOW_READ, away).normalize();
+    soft.opacity = mix(0.22, 0.26, away) * (0.35 + 0.65 * state.intro);
     d.led = d.plug > 0.97 ? Math.min(1, d.led + dt * 6) : Math.max(0, d.led - dt * 6);
     drive.update(dt);
+    key.target.position.copy(turntable.position);
+    key.position.copy(turntable.position).addScaledVector(KEY_DIR, 30);
+    turntable.updateMatrixWorld();
+    soft.update(scene, turntable.position, shadowDir);
     renderer.render(scene, camera);
   }
   renderer.setAnimationLoop(frame);
 
   const v = new THREE.Vector3();
   return {
-    state, drive, camera, renderer, resize,
+    state, drive, camera, renderer, resize, soft,
     get phone() { return phone; },
     snap() { first = true; },
     // a point in the drive's own space, as page pixels

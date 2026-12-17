@@ -9,7 +9,7 @@ import "@fontsource-variable/archivo/wdth.css";
 import "./style.css";
 import { animate, stagger } from "animejs";
 import { Vector3 } from "three";
-import { person, about, work, projects, experience, contact, icons } from "../../src/content.js";
+import { person, about, work, projects, experience, contact, icons } from "../shared/content.js";
 import { $, $$, reducedMotion, finePointer, clamp01, smooth, hasWebGL, trackPointer } from "../shared/env.js";
 import { createScene } from "./scene.js";
 import { armAngleFor, PARK_R, PLATTER, TRACKS as TRACK_R, W, L } from "./drive.js";
@@ -17,6 +17,46 @@ import { armAngleFor, PARK_R, PLATTER, TRACKS as TRACK_R, W, L } from "./drive.j
 const NAV = [["about", "About"], ["work", "Projects"], ["experience", "Experience"], ["contact", "Contact"]];
 const chars = (s) => [...s].map((c) => `<span class="ch">${c}</span>`).join("");
 const words = (s) => s.split(" ").map((w) => `<span class="w"><span>${w}</span></span>`).join(" ");
+
+// the platter's tracks, made large: one paper disc per track, edge to middle.
+// Each disc carries its own drawing in fine cream line, so the lines sit on
+// the paper and move with it: a hairline just inside the cut edge, track
+// rings across its band, the sector ticks on the outermost disc, and on the
+// innermost the dash-dot centre lines and each disc's radius, marked as the
+// radius of its track on a real platter.
+const DISCS = [128, 106, 86, 68, 50, 33];
+const R = DISCS.map((d) => d / 2);
+function discLines(i) {
+  const r = R[i], inner = R[i + 1] ?? 0, s = 50 / r;
+  const out = [`<circle r="${((r - 0.45) * s).toFixed(2)}" class="is-edge"/>`];
+  const n = i === R.length - 1 ? 2 : 3;
+  for (let j = 1; j <= n; j++) out.push(`<circle r="${((inner + ((r - inner) * j) / (n + 1)) * s).toFixed(2)}"/>`);
+  if (i === 0) {
+    const ticks = Array.from({ length: 120 }, (_, k) => {
+      const index = k % 30 === 0;
+      return `<line x1="0" y1="-49.2" x2="0" y2="${index ? -45.8 : -47.6}" transform="rotate(${k * 3})"${index ? ' class="is-index"' : ""}/>`;
+    }).join("");
+    out.push(`<g class="ticks">${ticks}</g>`);
+  }
+  if (i === R.length - 1) {
+    const far = (R[0] + 4) * s;
+    out.push(`<circle r="${(3 * s).toFixed(2)}" class="is-dash"/>`);
+    out.push(`<path class="is-centre" d="M${-far} 0H${far}M0 ${-far}V${far}"/>`);
+    // a radius dimension, angled down and away into the open paper below the
+    // name: a tick at each disc's edge, labelled with its track's radius in mm
+    const dx = -Math.cos(0.44), dy = Math.sin(0.44), px = -dy, py = dx;
+    const P = (r) => [r * s * dx, r * s * dy];
+    const [x0, y0] = P(R[R.length - 1]), [x1, y1] = P(R[0] + 2.5);
+    out.push(`<path class="is-dim" d="M${x0.toFixed(2)} ${y0.toFixed(2)}L${x1.toFixed(2)} ${y1.toFixed(2)}"/>`);
+    R.forEach((rr, k) => {
+      const [x, y] = P(rr);
+      out.push(`<path class="is-mark" d="M${(x - px * 2).toFixed(2)} ${(y - py * 2).toFixed(2)}L${(x + px * 2).toFixed(2)} ${(y + py * 2).toFixed(2)}"/>`);
+      out.push(`<text x="${(x + 1.4).toFixed(2)}" y="${(y + 5.6).toFixed(2)}">R ${(TRACK_R[k] * 10).toFixed(1)}</text>`);
+    });
+  }
+  return `<svg class="disc__lines" viewBox="-50 -50 100 100" aria-hidden="true">${out.join("")}</svg>`;
+}
+const paperDiscs = () => `<div class="discs">${DISCS.map((d, i) => `<i class="disc" style="--d:${d};--k:${i + 1};--c:var(--p${i + 1})">${discLines(i)}</i>`).join("")}</div>`;
 
 const panel = (p, i) => `
   <article class="panel" id="p-${p.id}" data-i="${i}" aria-labelledby="p-${p.id}-name">
@@ -35,7 +75,7 @@ const panel = (p, i) => `
 
 document.body.insertAdjacentHTML("afterbegin", `
 <a class="skip" href="#about">Skip to content</a>
-<div class="studio" aria-hidden="true"></div>
+<div class="studio" aria-hidden="true">${paperDiscs()}</div>
 <canvas id="scene" aria-hidden="true"></canvas>
 
 <header class="bar">
@@ -106,7 +146,7 @@ document.body.insertAdjacentHTML("afterbegin", `
       <p class="lede" data-read>${contact.sub}</p>
       <a class="mail" href="mailto:${person.email}" data-plug data-read>${person.email}</a>
       <div class="contact__actions" data-read>
-        <a class="btn btn--amber" href="mailto:${person.email}" data-plug>${icons.mail}<span>Email me</span></a>
+        <a class="btn" href="mailto:${person.email}" data-plug>${icons.mail}<span>Email me</span></a>
         <a class="icon-btn" href="${person.github}" target="_blank" rel="noopener" aria-label="GitHub">${icons.github}</a>
         <a class="icon-btn" href="${person.linkedin}" target="_blank" rel="noopener" aria-label="LinkedIn">${icons.linkedin}</a>
       </div>
@@ -136,6 +176,7 @@ if (hasWebGL()) {
   }
 }
 if (!scene) { $("#scene").remove(); document.body.classList.add("no-3d"); }
+if (import.meta.env.DEV) window.__seek = scene;
 // the label is painted in Archivo: repaint once the font is in
 document.fonts?.load('800 80px "Archivo Variable"').then(() => {
   const t = scene?.drive.labelTexture;
@@ -327,7 +368,7 @@ function updateOverlay(r) {
     TRACK_R.forEach((rad, i) => {
       const a = -0.18;
       const p = scene.project(vec(PLATTER.x + rad * Math.cos(a), 0.22, PLATTER.z + rad * Math.sin(a)), P);
-      const ly = centre.y + (i - 2) * 38;
+      const ly = centre.y + (i - (TRACK_R.length - 1) / 2) * 36;
       const btn = trackBtns[i];
       if (!phone) {
         btn.style.transform = `translate(${cx}px, ${ly}px) translateY(-50%)`;
@@ -368,6 +409,29 @@ function updateOverlay(r) {
 }
 function vec(x, y, z) { return new Vector3(x, y, z); }
 
+/* ------------------------------------------------------------ the paper set
+   the stack of discs fans out a little as the lid comes off, closes up
+   while the platter faces you, spreads wide when the drive comes apart,
+   and settles for contact. On a project, its disc lifts off the stack. */
+const discsEl = $(".discs"), discEls = $$(".disc");
+const FAN = [0, 0.32, 0, 1, 0.16];
+let lastFan = -1, lastLift = -2, lastAway = -1;
+function paper(r) {
+  const s = Math.min(4, Math.max(0, r.stage));
+  const i = Math.min(3, Math.floor(s));
+  const fan = reducedMotion ? 0 : FAN[i] + (FAN[i + 1] - FAN[i]) * smooth(0, 1, s - i);
+  if (Math.abs(fan - lastFan) > 0.002) { lastFan = fan; discsEl.style.setProperty("--fan", fan.toFixed(3)); }
+  // the radius marks belong to the first screen; while you read, the linework steps back
+  const away = smooth(0.1, 0.6, s);
+  if (Math.abs(away - lastAway) > 0.002) {
+    lastAway = away;
+    discsEl.style.setProperty("--marks", (1 - away).toFixed(3));
+    discsEl.style.setProperty("--lines", (1 - away * 0.35).toFixed(3));
+  }
+  const lift = r.pinned && !m.phone ? r.project : -1;
+  if (lift !== lastLift) { lastLift = lift; discEls.forEach((d, j) => d.classList.toggle("is-lifted", j === lift)); }
+}
+
 /* ------------------------------------------------------------ scroll loop */
 const navLinks = $$(".bar__nav a");
 let lastY = -1, lastActive = "", idleSeek = 0;
@@ -402,6 +466,7 @@ function tick(now) {
   }
   if (r.pinned || current !== -2) showProject(r.pinned ? r.project : -1);
   updateOverlay(r);
+  paper(r);
   if (y !== lastY) {
     lastY = y;
     document.body.classList.toggle("is-scrolled", y > 40);
