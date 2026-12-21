@@ -2,7 +2,7 @@ import '@fontsource-variable/hubot-sans/wdth.css'
 import './style.css'
 import { createTimeline, splitText, stagger, waapi, type Timeline } from 'animejs'
 import * as THREE from 'three'
-import { clock, createDeck, reduced } from '../deck.ts'
+import { clock, createDeck, pace, reduced } from '../deck.ts'
 import { elastic } from '../elastic.ts'
 import { about, projects } from '../content.ts'
 import { FIRST_PROJECT, PAGES, placeOf, poseFor, type Place } from './poses.ts'
@@ -310,10 +310,10 @@ addEventListener('resize', layout)
 
 let last = 0
 let pinned = -1
-let slow = 0
-let frames = 0
+// If this machine cannot keep up, trade sharpness for smoothness.
+const keepPace = pace(() => world.ease(0.84))
 function frame(ms: number) {
-  const real = Math.min((ms - last) / 1000, 0.1), dt = clock.tick(real)
+  const gap = (ms - last) / 1000, dt = clock.tick(Math.min(gap, 0.1))
   last = ms
   const page = pages[deck.index]
   const settled = !!page?.classList.contains('is-on')
@@ -346,15 +346,7 @@ function frame(ms: number) {
   }
   if (settled) pinned = deck.index
 
-  // If this machine cannot keep up, trade sharpness for smoothness.
-  if (settled && document.visibilityState === 'visible') {
-    frames++
-    slow += real
-    if (frames === 45) {
-      if (slow / frames > 1 / 40) world.ease(0.84)
-      frames = slow = 0
-    }
-  }
+  if (settled) keepPace(gap)
 }
 
 layout()

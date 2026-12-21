@@ -4,7 +4,7 @@ import './style.css'
 import { createTimeline, type Timeline } from 'animejs'
 import type { WebGLRenderer } from 'three'
 import { profiles } from '../content.ts'
-import { clock, createDeck, reduced } from '../deck.ts'
+import { clock, createDeck, pace, reduced } from '../deck.ts'
 import { elastic } from '../elastic.ts'
 import { createRelief, plaster } from './relief.ts'
 import { blinds } from './scenes/blinds.ts'
@@ -260,10 +260,10 @@ addEventListener('resize', () => {
 })
 
 let last = 0
-let slow = 0
-let frames = 0
+// If this machine cannot keep up, trade sharpness for smoothness.
+const keepPace = pace(() => stage.ease(0.84))
 function frame(ms: number) {
-  const real = Math.min((ms - last) / 1000, 0.1), dt = clock.tick(real)
+  const gap = (ms - last) / 1000, real = Math.min(gap, 0.1), dt = clock.tick(real)
   last = ms
   stage.draw(clock.time, dt)
   moveCaret(real)
@@ -282,15 +282,7 @@ function frame(ms: number) {
       linesOut.forEach((p, k) => slide(p, flow * PACE[k] + k * 90))
     } else if (!tall()) for (const p of $$('p', ask)) slide(p, flow * 0.8)
   }
-  // If this machine cannot keep up, trade sharpness for smoothness.
-  if (door.outside < 0 && document.visibilityState === 'visible') {
-    frames++
-    slow += real
-    if (frames === 45) {
-      if (slow / frames > 1 / 40) stage.ease(0.84)
-      frames = slow = 0
-    }
-  }
+  if (door.outside < 0) keepPace(gap)
 }
 
 stage.warm()

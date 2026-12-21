@@ -24,6 +24,22 @@ export const clock = {
   },
 }
 
+/**
+ * Watches the time between frames and calls `lighten` when a machine cannot keep up. A gap of a
+ * quarter of a second is a covered window, not a slow machine, so it only starts the count again.
+ */
+export function pace(lighten: () => void) {
+  let frames = 0
+  let total = 0
+  return (gap: number) => {
+    if (gap > 0.25) frames = total = 0
+    else if ((total += gap) && ++frames === 50) {
+      if (total / frames > 1 / 50) lighten()
+      frames = total = 0
+    }
+  }
+}
+
 interface DeckOptions {
   pages: HTMLElement[]
   /** Plays the scene change. Resolves when it has come to rest. */

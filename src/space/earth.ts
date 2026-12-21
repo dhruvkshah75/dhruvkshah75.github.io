@@ -100,13 +100,11 @@ vec3 sunlight(float h, float mu) {
   return exp(-(TAU + HAZE) * max(air, 0.)) * shade;
 }
 
-float weather(vec2 p, float detail) {
+// How thick the cloud is, without its finest grain. Enough to light it and to cast its shadow.
+float weather(vec2 p) {
   vec2 drift = vec2(uTime * .00012, uTime * .00004);
-  vec4 big = texture2D(tCloud, p * .62 + drift);
-  vec4 mid = texture2D(tCloud, p * 3.1 + drift * 2.);
-  vec4 fine = texture2D(tCloud, p * 11. + drift * 3.);
-  float d = big.r + (mid.g - .5) * .24 + (mid.b - .5) * .30 + (fine.b - .5) * .26 * detail + (big.a - .4) * .12;
-  return d;
+  vec4 big = texture2D(tCloud, p * .62 + drift), mid = texture2D(tCloud, p * 3.1 + drift * 2.);
+  return big.r + (mid.g - .5) * .24 + (mid.b - .5) * .30 + (big.a - .4) * .12;
 }
 
 void main() {
@@ -123,7 +121,7 @@ void main() {
     float phaseR = .0597 * (1. + mie * mie);
     float phaseM = .0796 * (1. - .62) / pow(1.62 - 1.58 * mie, 1.5) * 4.;
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
-    const float N = 11.;
+    const float N = 9.;
     for (float i = 0.; i < N; i++) {
       // Steps crowd together where the air is thickest.
       float u = hit ? (i + jitter) / N - 1. : (i + jitter) / N * 2. - 1.;
@@ -169,10 +167,10 @@ void main() {
     float glint = pow(max(dot(r, uSun), 0.), 90.) * 5. + pow(max(dot(r, uSun), 0.), 14.) * .35;
     surface += glint * sunlight(0., mu) * (1. - isLand) * vec3(1., .93, .82) * .55;
 
-    float d = weather(p, 1.);
+    float soft = weather(p), d = soft + (texture2D(tCloud, p * 11. + uTime * vec2(.00036, .00012)).b - .5) * .26;
     float cover = smoothstep(.52, .78, d) * uCover;
-    float lit = clamp(.62 + (d - weather(p + toSun * 3.2, 0.)) * 3.4, .12, 1.35);
-    float shadow = smoothstep(.55, .82, weather(p + toSun * 5., 0.));
+    float lit = clamp(.62 + (d - weather(p + toSun * 3.2)) * 3.4, .12, 1.35);
+    float shadow = smoothstep(.55, .82, soft * .4 + texture2D(tCloud, (p + toSun * 5.) * .62).r * .6);
     surface *= 1. - shadow * .55 * smoothstep(0., .2, mu);
     vec3 cloud = (sunlight(.0008, mu) * smoothstep(-.03, .14, mu) * (max(mu, 0.) + .04) * lit * SUN * .5 + fill) * vec3(.93, .95, 1.);
 

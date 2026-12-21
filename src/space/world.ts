@@ -52,6 +52,9 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.shadowMap.enabled = true
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.24, 0.55, 1.1)
+  // Glow has no detail to lose, so it is worked out at half size.
+  const setBloomSize = bloom.setSize.bind(bloom)
+  bloom.setSize = (w, h) => setBloomSize(w / 2, h / 2)
   renderer.setEffects([bloom])
 
   const scene = new THREE.Scene()
