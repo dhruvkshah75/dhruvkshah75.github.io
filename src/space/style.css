@@ -1,0 +1,915 @@
+/* Colours come from the scene: black sky, white hull, the blue of the limb, copper cells, gold. */
+:root {
+  --hull: #eef2f6;
+  --haze: #a9b7c6;
+  --limb: #8fcaff;
+  --copper: #e8a873;
+  --gold: #ecc478;
+  --pad: clamp(1.25rem, 4.6vw, 7rem);
+  color-scheme: dark;
+  /* Type follows the window, so every page fits on one screen. */
+  font-size: clamp(12.5px, min(1.11vw, 1.95vh), 26px);
+}
+@media (max-width: 700px) {
+  :root {
+    font-size: clamp(11.5px, min(3.9vw, 1.83vh), 19px);
+    --pad: 1.4rem;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+html {
+  background: #000;
+  color: var(--hull);
+  font-family: 'Hubot Sans Variable', system-ui, sans-serif;
+  font-weight: 400;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.deck,
+.deck body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+ul {
+  list-style: none;
+  padding: 0;
+}
+a {
+  color: inherit;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--limb);
+  outline-offset: 0.35em;
+  border-radius: 0.2em;
+}
+.page:focus {
+  outline: none;
+}
+h1,
+h2,
+h3,
+.role,
+.closing {
+  font-stretch: 125%;
+  text-wrap: balance;
+}
+h2 {
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.012em;
+}
+h3 {
+  font-size: 1.08rem;
+  font-weight: 650;
+  font-stretch: 112%;
+  line-height: 1.25;
+}
+.word {
+  white-space: nowrap;
+}
+
+.scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.skip {
+  position: fixed;
+  z-index: 9;
+  left: 1rem;
+  top: -4rem;
+  padding: 0.6rem 1rem;
+  background: var(--hull);
+  color: #000;
+}
+.skip:focus {
+  top: 1rem;
+}
+
+/* ---- Header */
+.top {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  flex-wrap: wrap;
+  padding: 1.5rem var(--pad);
+}
+.deck .top {
+  position: fixed;
+  inset: 0 0 auto;
+}
+.top a {
+  text-decoration: none;
+}
+.top nav {
+  display: flex;
+  gap: 2.1rem;
+}
+.top nav a {
+  position: relative;
+  color: var(--haze);
+  padding: 0.35rem 0;
+  transition: color 0.25s;
+}
+.top nav a:hover,
+.top nav a[aria-current] {
+  color: var(--hull);
+}
+.brand {
+  font-weight: 700;
+  font-stretch: 125%;
+  padding: 0.35rem 0;
+  transition: opacity 0.4s;
+}
+[data-page='top'] .brand {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* A little moon that starts to orbit whatever you point at. */
+.link,
+.act,
+.top nav a {
+  --rx: 0.85em;
+  --ry: 0.12em;
+}
+:is(.link, .act, .top nav a)::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--ry) * -1) calc(var(--rx) * -1);
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.86);
+  transition: opacity 0.3s, transform 0.5s cubic-bezier(0.2, 1.4, 0.4, 1);
+  pointer-events: none;
+}
+:is(.link, .act, .top nav a)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0.42em;
+  height: 0.42em;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0.7em var(--gold);
+  opacity: 0;
+  offset-path: ellipse(calc(50% + var(--rx)) calc(50% + var(--ry)) at 50% 50%);
+  animation: orbit 1.9s linear infinite paused;
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  :is(.link, .act, .top nav a):hover::before {
+    opacity: 0.4;
+    transform: none;
+  }
+  :is(.link, .act, .top nav a):hover::after {
+    opacity: 1;
+    animation-play-state: running;
+  }
+}
+@supports not (offset-path: ellipse(50% 50% at 50% 50%)) {
+  :is(.link, .act, .top nav a)::after {
+    display: none;
+  }
+}
+@keyframes orbit {
+  to {
+    offset-distance: 100%;
+  }
+}
+
+/* ---- Pages */
+.page {
+  position: relative;
+  padding: 5.6rem var(--pad) 4.6rem;
+}
+.deck .page {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s 0.25s;
+}
+.deck .page.is-on {
+  visibility: visible;
+  transition: none;
+}
+.deck .page.is-on :is(a, button, .copy, .name, .role, .intro) {
+  pointer-events: auto;
+}
+.page:not(.is-on) .link::after {
+  animation: none;
+}
+
+/* Text comes into focus once the camera has stopped. */
+.deck .rise {
+  opacity: 0;
+  filter: blur(7px);
+  transition: opacity 0.22s, filter 0.22s;
+}
+.deck .is-on .rise {
+  opacity: 1;
+  filter: none;
+  transition: opacity 0.6s, filter 0.7s;
+  transition-delay: calc(0.12s + var(--i, 0) * 0.055s);
+}
+.deck :is(h2, .closing) .star {
+  opacity: 0;
+}
+.deck :is(h2, .closing) {
+  opacity: 0;
+  transition: opacity 0.22s;
+}
+.deck .is-on :is(h2, .closing) {
+  opacity: 1;
+  transition: none;
+}
+.still :is(h2, .closing) .star {
+  opacity: 1;
+}
+
+.lead {
+  font-size: 1.32rem;
+  line-height: 1.42;
+  margin-top: 1rem;
+  text-wrap: pretty;
+}
+.copy p {
+  text-wrap: pretty;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem 2.6rem;
+}
+.link,
+.act {
+  position: relative;
+  padding: 0.5em 0;
+  font-weight: 600;
+  text-decoration: none;
+  background: linear-gradient(currentColor, currentColor) 0 calc(100% - 0.38em) / 100% 1px no-repeat;
+  transition: background-size 0.35s;
+}
+.act {
+  color: var(--gold);
+}
+@media (hover: hover) {
+  :is(.link, .act):hover {
+    background-size: 0 1px;
+  }
+}
+
+/* ---- 1. Hero */
+.hero h1 {
+  font-size: 13vw;
+  line-height: 0.95;
+}
+.deck .name {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  color: transparent;
+  font-size: 4vw;
+}
+.role {
+  font-size: 4.5rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.deck .role {
+  position: absolute;
+  left: var(--pad);
+  bottom: 3.2rem;
+  font-stretch: 100%;
+  cursor: default;
+}
+.role .char {
+  display: inline-block;
+}
+.deck .intro {
+  position: absolute;
+  left: 57%;
+  bottom: 3.3rem;
+  width: 24rem;
+}
+.tagline {
+  text-wrap: balance;
+  font-size: 1.32rem;
+  font-weight: 650;
+  font-stretch: 112%;
+  line-height: 1.3;
+}
+.intro p + p {
+  color: var(--hull);
+  margin-top: 0.3rem;
+}
+.star-note {
+  color: var(--haze);
+}
+.deck .star-note {
+  position: absolute;
+  left: 2.4rem;
+  top: -0.65rem;
+  width: 18rem;
+  line-height: 1.4;
+}
+
+/* ---- 2. About */
+.deck .about,
+.deck .experience,
+.deck .contact {
+  display: grid;
+  align-content: center;
+}
+.about .copy {
+  width: min(100%, 36rem);
+}
+.about .copy > p:not(.lead) {
+  margin-top: 0.85rem;
+  color: #cdd7e1;
+}
+.stack {
+  margin-top: 1.9rem;
+  display: grid;
+  gap: 0.35rem;
+}
+.stack > div {
+  display: grid;
+  grid-template-columns: 9.2rem 1fr;
+  align-items: baseline;
+}
+dt {
+  color: var(--copper);
+}
+dd ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.15rem;
+}
+.stack li {
+  font-size: 1.16rem;
+  font-weight: 600;
+  transition: color 0.3s, text-shadow 0.3s;
+}
+@media (hover: hover) {
+  .stack li:hover {
+    color: #ffd9a1;
+    text-shadow: 0 0 0.9em #ff9a3d, 0 0 0.25em #ffb868;
+    transition-duration: 0.05s;
+  }
+}
+.deck .place-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: -0.75rem 0 0 -4.6rem;
+  width: 4rem;
+  text-align: right;
+  font-weight: 600;
+}
+.place-mark::after {
+  content: '';
+  position: absolute;
+  left: calc(100% + 0.32rem);
+  top: 0.47rem;
+  width: 0.56rem;
+  height: 0.56rem;
+  border: 1.5px solid var(--hull);
+  border-radius: 50%;
+}
+
+/* ---- 3. The ring comes apart */
+.deck .parts {
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+.parts .copy {
+  width: 19rem;
+}
+.parts h2 {
+  font-size: 2.5rem;
+}
+.parts .lead {
+  color: var(--haze);
+  font-size: 1.12rem;
+}
+.labels a {
+  text-decoration: none;
+}
+.labels span {
+  display: block;
+  color: var(--haze);
+  line-height: 1.35;
+}
+.labels strong {
+  font-size: 1.36rem;
+  font-weight: 700;
+  font-stretch: 118%;
+}
+.labels strong {
+  display: block;
+  transform-origin: 0 50%;
+}
+.labels :is(strong, span) {
+  transition: color 0.25s, transform 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.labels .is-hot strong {
+  color: var(--gold);
+  transform: scale(1.14);
+}
+.labels .is-hot span {
+  color: var(--hull);
+}
+@media (min-aspect-ratio: 0.85) {
+  .deck .labels a {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 15rem;
+    padding: 0.4rem;
+    text-align: left;
+    transform: translateY(-50%);
+  }
+  .deck .labels .is-left {
+    margin-left: -15rem;
+    text-align: right;
+  }
+  .labels .is-left strong {
+    transform-origin: 100% 50%;
+  }
+}
+
+/* ---- 4 to 9. Projects */
+.deck .project {
+  display: grid;
+  align-content: center;
+}
+.project .copy {
+  width: min(100%, 28.5rem);
+}
+.project:nth-of-type(odd) .copy {
+  justify-self: end;
+}
+.project h2 {
+  font-size: 3.7rem;
+}
+.project .lead {
+  margin-top: 0.6rem;
+}
+.points {
+  margin-top: 1.7rem;
+  display: grid;
+  gap: 1.05rem;
+}
+.points p {
+  margin-top: 0.15rem;
+  color: #c3ced9;
+}
+.facts {
+  margin-top: 1.6rem;
+  display: grid;
+  gap: 0.2rem;
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: 6.2rem 1fr;
+}
+.facts ul {
+  gap: 0;
+}
+.facts li:not(:last-child)::after {
+  content: ',\00a0';
+}
+.project .links {
+  margin-top: 1.1rem;
+}
+.points h3 {
+  transition: color 0.3s;
+}
+.points .is-lit h3 {
+  color: var(--limb);
+}
+.lead-line {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--limb);
+}
+.lead-line path {
+  stroke-dasharray: 1;
+}
+.lead-line circle {
+  fill: var(--limb);
+  stroke: none;
+  transition: opacity 0.2s;
+}
+
+/* ---- 10. Experience */
+.experience .copy {
+  width: min(100%, 33rem);
+}
+.orbit {
+  margin-top: 1.9rem;
+  display: grid;
+  grid-template-columns: 6.6rem 1fr;
+}
+.orbit > :not(.kind) {
+  grid-column: 2;
+}
+.orbit .kind {
+  color: var(--copper);
+  grid-row: 1;
+}
+.orbit h3 {
+  font-size: 1.36rem;
+}
+.orbit .place {
+  color: var(--copper);
+}
+.orbit > p:last-child {
+  margin-top: 0.4rem;
+  color: #d3dbe4;
+}
+
+/* ---- 11. Contact */
+.contact h2 {
+  font-size: 5.6rem;
+}
+.contact .copy {
+  width: min(100%, 31rem);
+}
+.contact .lead {
+  font-size: 1.5rem;
+}
+.contact .links {
+  margin-top: 1.7rem;
+  gap: 0.8rem 2.8rem;
+}
+.contact .link {
+  font-size: 1.32rem;
+}
+.note {
+  margin-top: 2.6rem;
+  max-width: 25rem;
+  color: var(--gold);
+}
+
+/* ---- 12. Footer */
+.end {
+  text-align: center;
+}
+.closing {
+  font-size: 2.15rem;
+  font-weight: 700;
+  line-height: 1.08;
+}
+.deck .end {
+  padding-bottom: 2.4rem;
+}
+.deck .closing {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--pole, 35%) + 3.4rem);
+  width: 32rem;
+  margin-left: -16rem;
+}
+.closing > span {
+  display: block;
+}
+.deck .meaning {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--pole, 35%) + 8.8rem);
+  width: 24rem;
+  margin-left: -12rem;
+  font-size: 1.2rem;
+}
+/* Quiet sky behind the words, so the trails do not run through them. */
+.deck .end::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(var(--pole, 35%) + 6.4rem);
+  width: 40rem;
+  height: 22rem;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.82) 35%, transparent);
+}
+[data-page='end'] .top {
+  background: linear-gradient(rgb(0 0 0 / 0.75), transparent);
+}
+[data-page='end'] .top a {
+  color: var(--hull);
+}
+.deck .end .links {
+  position: absolute;
+  inset: auto 0 2.2rem;
+  justify-content: center;
+}
+.rings {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.rings svg {
+  position: absolute;
+  width: max(150vmax, 1300px);
+  height: max(150vmax, 1300px);
+  translate: -50% -50%;
+  animation: turn 420s linear infinite reverse;
+}
+.end:not(.is-on) .rings svg {
+  animation-play-state: paused;
+}
+.rings path {
+  fill: none;
+}
+.rings text {
+  fill: var(--hull);
+  stroke: #000;
+  stroke-width: 11px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-stretch: 118%;
+  font-weight: 500;
+}
+.rings g {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.is-on .rings g {
+  opacity: calc(0.95 - var(--k) * 0.09);
+  transition: opacity 1.4s;
+  transition-delay: calc(var(--k) * 0.16s + 0.2s);
+}
+@keyframes turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* ---- Next page: a planet on its way round, one twelfth at a time */
+.next {
+  display: none;
+}
+.deck .next {
+  display: grid;
+  place-items: center;
+  position: fixed;
+  z-index: 5;
+  right: var(--pad);
+  bottom: 2.4rem;
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 50%;
+  border: 1px solid rgb(238 242 246 / 0.35);
+  transition: border-color 0.3s, background 0.3s;
+}
+.next::before {
+  content: '';
+  position: absolute;
+  inset: -0.28rem;
+  rotate: calc(var(--at, 0) * 1turn);
+  transition: rotate 1.6s cubic-bezier(0.6, 0, 0.2, 1);
+  background: radial-gradient(circle closest-side, var(--gold) 88%, transparent) 50% 0 / 0.56rem 0.56rem no-repeat;
+  border-radius: 50%;
+}
+.next span {
+  width: 0.62rem;
+  height: 0.62rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-20%) rotate(45deg);
+  transition: transform 0.4s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.next:hover {
+  background: var(--hull);
+  color: #000;
+}
+.next:hover span {
+  transform: translateY(5%) rotate(45deg);
+}
+[data-page='end'] .next span {
+  transform: translateY(20%) rotate(-135deg);
+}
+
+/* ---- Phones and tall windows: the machine above, the words below */
+@media (max-width: 700px), (max-aspect-ratio: 0.85) {
+  h2 {
+    font-size: 2.3rem;
+  }
+  .top {
+    padding-block: 0.9rem;
+  }
+  .top nav {
+    gap: 1.25rem;
+  }
+  .page {
+    padding: 3.6rem var(--pad) 1.6rem;
+  }
+  .deck .brand {
+    display: none;
+  }
+  .deck .top {
+    justify-content: center;
+  }
+  .deck :is(.about, .experience, .contact, .project) {
+    align-content: end;
+  }
+  .deck .next {
+    width: 2.5rem;
+    height: 2.5rem;
+    right: 1rem;
+    bottom: 1rem;
+  }
+  .lead {
+    font-size: 1.14rem;
+    margin-top: 0.6rem;
+  }
+  .deck .role {
+    bottom: 9.4rem;
+    font-size: min(2.75rem, 9.6vw);
+  }
+  .deck .star-note {
+    display: none;
+  }
+  /* The scene fades out behind the words. */
+  .deck .page:not(.hero, .end)::before {
+    content: '';
+    position: fixed;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(transparent 24%, rgb(0 0 0 / 0.78) 44%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .deck .page.is-on::before {
+    opacity: 1 !important;
+  }
+  .deck .intro {
+    left: var(--pad);
+    bottom: 3.1rem;
+    width: calc(100% - var(--pad) * 2 - 2rem);
+  }
+  .tagline {
+    font-size: 1.03rem;
+  }
+  .deck .about {
+    padding-bottom: 3.6rem;
+  }
+  .stack {
+    margin-top: 1rem;
+    gap: 0.2rem;
+  }
+  .stack > div {
+    grid-template-columns: 7.6rem 1fr;
+  }
+  .parts h2 {
+    font-size: 1.7rem;
+  }
+  .parts .lead {
+    font-size: 1rem;
+  }
+  .deck .parts {
+    align-content: end;
+    justify-content: stretch;
+    text-align: left;
+  }
+  .deck .parts .copy {
+    width: auto;
+  }
+  .labels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.7rem 1.2rem;
+    margin-top: 1rem;
+    padding-bottom: 2.6rem;
+  }
+  .labels a {
+    display: block;
+  }
+  .labels strong {
+    font-size: 1.14rem;
+  }
+  .labels span {
+    font-size: 0.93rem;
+    line-height: 1.3;
+  }
+  .project .copy,
+  .project:nth-of-type(odd) .copy {
+    justify-self: stretch;
+    width: auto;
+  }
+  .project h2 {
+    font-size: 2.6rem;
+  }
+  .points {
+    margin-top: 0.9rem;
+    gap: 0.6rem;
+  }
+  .points p {
+    line-height: 1.4;
+  }
+  .facts {
+    margin-top: 0.8rem;
+  }
+  .project .links {
+    margin-top: 0.5rem;
+    gap: 0.2rem 1.7rem;
+    padding-right: 3rem;
+  }
+  .orbit {
+    margin-top: 1.1rem;
+    grid-template-columns: 1fr;
+  }
+  .orbit > :not(.kind) {
+    grid-column: 1;
+  }
+  .orbit .kind {
+    display: none;
+  }
+  .contact h2 {
+    font-size: 3.4rem;
+  }
+  .contact .lead {
+    font-size: 1.2rem;
+  }
+  .contact .links {
+    margin-top: 0.8rem;
+  }
+  .note {
+    margin-top: 1.1rem;
+    padding-right: 3rem;
+  }
+  .closing {
+    font-size: 1.5rem;
+  }
+  .deck .closing {
+    width: 22rem;
+    margin-left: -11rem;
+  }
+  .deck .meaning {
+    top: calc(var(--pole, 35%) + 8.2rem);
+    width: 18rem;
+    margin-left: -9rem;
+    font-size: 1.08rem;
+  }
+  .deck .end .links {
+    inset: auto 0 0;
+    padding: 5rem 4.4rem 1.4rem;
+    gap: 0.2rem 1.8rem;
+    background: linear-gradient(transparent, #000 45%);
+  }
+  .rings svg {
+    width: 118vmax;
+    height: 118vmax;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
