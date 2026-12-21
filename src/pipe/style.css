@@ -576,8 +576,11 @@ html:not(.deck) :is(.act, textarea) {
     right: 0;
     bottom: 11vh;
     height: 6.4rem;
-    font: 900 4.6rem/6.4rem 'Anybody Variable', sans-serif;
+    font-family: 'Anybody Variable', Impact, sans-serif;
+    font-size: 4.6rem;
+    font-weight: 900;
     font-stretch: 58%;
+    line-height: 6.4rem;
     white-space: nowrap;
   }
   .ask div {
