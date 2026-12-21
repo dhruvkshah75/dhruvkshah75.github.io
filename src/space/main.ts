@@ -29,6 +29,8 @@ try {
   throw error
 }
 const { pose, pointer } = world
+// Every shader is built before the curtain goes up, so no page has to stop and wait for one.
+await world.renderer.compileAsync(world.scene, world.camera)
 const aspect = () => innerWidth / innerHeight
 const tall = () => aspect() < 0.85
 
@@ -260,8 +262,15 @@ const back = new THREE.Matrix4()
 
 addEventListener('pointermove', (e) => {
   pointer.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2)
+  pointer.on = true
   mouse = e.pointerType === 'mouse'
 })
+const letGo = (e: PointerEvent) => {
+  if (e.type === 'pointerleave' || e.pointerType !== 'mouse') pointer.on = mouse = false
+}
+addEventListener('pointerup', letGo)
+addEventListener('pointercancel', letGo)
+document.addEventListener('pointerleave', letGo)
 let mouse = false
 
 document.addEventListener('click', (e) => {

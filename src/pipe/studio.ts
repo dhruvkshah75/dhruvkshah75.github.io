@@ -92,7 +92,7 @@ export class Bars {
   private wind: THREE.Vector3
 
   constructor(studio: Studio, count: number, size: [number, number, number], material: THREE.Material, round = 0.03) {
-    const g = new RoundedBoxGeometry(...size, 3, Math.min(round, Math.min(...size) / 2.02)).translate(0, size[1] / 2, 0)
+    const g = new RoundedBoxGeometry(...size, count > 400 ? 1 : 3, Math.min(round, Math.min(...size) / 2.02)).translate(0, size[1] / 2, 0)
     this.mesh = new THREE.InstancedMesh(g, material, count)
     this.mesh.castShadow = this.mesh.receiveShadow = true
     this.mesh.frustumCulled = false

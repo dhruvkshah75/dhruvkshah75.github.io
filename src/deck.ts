@@ -60,17 +60,21 @@ export function createDeck({ pages, travel, hurry, shown }: DeckOptions) {
 
   let lastTime = 0
   let lastSize = 0
+  let fading = false
   addEventListener('wheel', (e) => {
     if (e.ctrlKey) return // pinch zoom
     const dir = Math.sign(e.deltaY)
     if (!dir || canScroll(dir)) return
     e.preventDefault()
-    // A trackpad keeps sending a fading tail after the fingers lift; only a fresh push turns the page.
+    // One flick of a trackpad is a swell and then a long fading tail. It turns one page: the next
+    // turn needs a pause first, or a new swell after the last one has begun to fade.
     const size = Math.abs(e.deltaY)
-    const fresh = e.timeStamp - lastTime > 160 || size > lastSize * 1.6 + 12
+    const paused = e.timeStamp - lastTime > (busy ? 240 : 160)
+    const again = fading && size > lastSize * 1.6 + 12
+    fading = !paused && !again && (fading || size < lastSize)
     lastTime = e.timeStamp
     lastSize = size
-    if (fresh && size > 3) step(dir)
+    if (paused || again) step(dir)
   }, { passive: false })
 
   let touch: { x: number; y: number; free: [boolean, boolean] } | null = null

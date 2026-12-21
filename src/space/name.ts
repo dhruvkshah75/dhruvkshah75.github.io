@@ -62,11 +62,11 @@ export function nameLetters() {
   const push = new THREE.Vector3()
   const old = new THREE.Vector3()
 
-  function update(together: number, time: number, dt: number, camera: THREE.Camera, pointer: THREE.Vector2) {
+  function update(together: number, time: number, dt: number, camera: THREE.Camera, pointer: THREE.Vector2 | null) {
     group.visible = together > 0.004
     if (!group.visible) return
-    ray.setFromCamera(pointer, camera)
-    const touching = together > 0.98 && ray.ray.intersectPlane(plane, at)
+    if (pointer) ray.setFromCamera(pointer, camera)
+    const touching = pointer && together > 0.98 && ray.ray.intersectPlane(plane, at)
     const speed = Math.min(at.distanceTo(old) / Math.max(dt, 0.008), 40)
     old.copy(at)
     const h = Math.min(dt, 1 / 30)

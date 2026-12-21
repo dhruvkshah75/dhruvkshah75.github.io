@@ -1,3 +1,42 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8" /><title>Two themes</title></head>
-<body><a href="./space/index.html">Space</a> <a href="./pipe/index.html">Pipe</a></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dhruv Shah, two portfolio themes</title>
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.svg" />
+    <!-- Only here to choose between the two. Once one is picked, it moves to the front and this page goes. -->
+    <style>
+      * { box-sizing: border-box; margin: 0 }
+      body { display: flex; min-height: 100vh; background: #000; font: 1.05rem/1.45 system-ui, sans-serif }
+      a { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; padding: clamp(1.25rem, 3vw, 3rem); color: #fff; text-decoration: none; overflow: hidden; transition: flex-grow .7s cubic-bezier(.16, 1, .3, 1) }
+      a + a { border-left: 6px solid #fff }
+      img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; transition: transform 1.2s cubic-bezier(.16, 1, .3, 1) }
+      a::before { content: ''; position: absolute; z-index: 1; inset: 40% 0 0; background: linear-gradient(transparent, rgb(0 0 0 / .92) 55%) }
+      strong, span { position: relative; z-index: 1; max-width: 27rem }
+      strong { font-size: clamp(2rem, 4.4vw, 4rem); line-height: 1.05 }
+      span { margin-top: .5rem }
+      a:is(:hover, :focus-visible) { flex-grow: 1.9 }
+      a:is(:hover, :focus-visible) img { transform: scale(1.04) }
+      a:focus-visible { outline: 4px solid #8fcaff; outline-offset: -8px }
+      @media (max-aspect-ratio: 1) {
+        body { flex-direction: column }
+        a + a { border-left: 0; border-top: 6px solid #fff }
+      }
+      @media (prefers-reduced-motion: reduce) { a, img { transition: none } }
+    </style>
+  </head>
+  <body>
+    <a href="./space/index.html">
+      <img src="/space.jpg" alt="" />
+      <strong>Pole star</strong>
+      <span>A ring station over India at dawn. It comes apart into six modules, one for each project.</span>
+    </a>
+    <a href="./pipe/index.html">
+      <img src="/pipe.jpg" alt="" />
+      <strong>Pipe</strong>
+      <span>One character, |, is the cursor, the lamp, the pipe between projects and the door between pages.</span>
+    </a>
+  </body>
+</html>

@@ -667,10 +667,7 @@ dd ul {
 }
 .rings text {
   fill: var(--hull);
-  stroke: #000;
-  stroke-width: 11px;
-  stroke-linejoin: round;
-  paint-order: stroke;
+
   font-stretch: 118%;
   font-weight: 500;
 }

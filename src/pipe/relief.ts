@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js'
 import { noise } from '../noise.glsl.ts'
 import { distances } from './sdf.ts'
 
@@ -58,21 +59,20 @@ vec2 slope(vec2 p) {
   return normalize(vec2(ink(p + vec2(e, 0.)) - ink(p - vec2(e, 0.)), ink(p + vec2(0., e)) - ink(p - vec2(0., e))) + 1e-6);
 }
 
-// Walks from a point toward the light until it is clear of the letters.
+// Walks from a point toward the light. How closely it passes the letters, over them as well
+// as beside them, is how much of the bar is hidden, so shadows are soft on every side.
 float clear(vec3 P, vec3 L) {
   vec3 d = L - P;
-  float len = length(d.xy) + 1e-4, end = clamp((max(uDepth.x, uDepth.y) - P.z) / d.z, 0., 1.), t = .010 / len, s = 1.;
-  for (int i = 0; i < 9; i++) {
-    if (t > end) break;
+  float len = length(d), t = .010 / len, s = 1.;
+  for (int i = 0; i < 13; i++) {
     vec3 at = P + d * t;
-    float q = ink(at.xy);
-    if (at.z < tall(at.y)) {
-      if (q < .0008) return 0.;
-      s = min(s, q * 26. / (t * len + .02));
-    }
-    t += max(q, .009) / len;
+    float q = max(ink(at.xy), at.z - tall(at.y));
+    if (q < .0008) return 0.;
+    s = min(s, q * 6. / (t * len + .02));
+    t += max(q, .008) / len;
+    if (t > 1.) break;
   }
-  return clamp(s, 0., 1.);
+  return s * s * (3. - 2. * s);
 }
 
 vec3 aces(vec3 x) { return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
@@ -115,13 +115,12 @@ void main() {
   // The corner where a letter meets the wall is always a little darker.
   float corner = letter > .5 ? 1. : .45 + .55 * smoothstep(0., .07, d);
 
-  float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
   vec3 light = vec3(0.);
   for (int k = 0; k < 6; k++) {
     // The bar runs from cool at its foot to warm at its head, and from cool to warm across
     // its width: hardly there in the light itself, but it paints the edges of the shadows.
     float side = float(k - (k / 3) * 3) - 1.;
-    float up = (float(k) + jitter) / 6. * 2. - 1.;
+    float up = (float(k) + .5) / 6. * 2. - 1.;
     vec3 L = vec3(uBar.x + side * .034, uBar.y + up * uBar.z, uBarZ), to = L - P;
     float dd = dot(to, to), nl = dot(N, to) * inversesqrt(dd);
     if (nl <= 0.) continue;
@@ -160,6 +159,10 @@ export function createRelief(renderer: THREE.WebGLRenderer, wall: THREE.Texture)
     uWarm: { value: new THREE.Color(1.75, 0.95, 0.4) },
   }
   const quad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader }))
+  // A traced picture has no edges for the GPU to smooth, so it gets a pass of its own.
+  const traced = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  const smooth = new THREE.ShaderMaterial({ ...FXAAShader, uniforms: { tDiffuse: { value: traced.texture }, resolution: { value: new THREE.Vector2() } } })
+  const finish = new FullScreenQuad(smooth)
   const canvas = document.createElement('canvas')
   const c = canvas.getContext('2d', { willReadFrequently: true })!
 
@@ -188,6 +191,17 @@ export function createRelief(renderer: THREE.WebGLRenderer, wall: THREE.Texture)
     uniforms.uHalf.value.set(w / h, 1)
   }
 
-  return { uniforms, press, draw: () => quad.render(renderer) }
+  const size = new THREE.Vector2()
+  function draw() {
+    renderer.getDrawingBufferSize(size)
+    if (traced.width !== size.x || traced.height !== size.y) traced.setSize(size.x, size.y)
+    smooth.uniforms.resolution.value.set(1 / size.x, 1 / size.y)
+    renderer.setRenderTarget(traced)
+    quad.render(renderer)
+    renderer.setRenderTarget(null)
+    finish.render(renderer)
+  }
+
+  return { uniforms, press, draw }
 }
 export type Relief = ReturnType<typeof createRelief>

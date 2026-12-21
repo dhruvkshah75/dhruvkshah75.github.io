@@ -93,9 +93,11 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
   const station = createStation(materials)
   scene.add(station.group)
 
+  const lamp = new THREE.PointLight(0xffffff, 0, 8, 1.8)
+  scene.add(lamp)
   // One machine per project, folded away inside its module until that module is in front.
   const gears = [taskflow, latentzip, oxidrop, gamesync, groundtruth, cfast].map((build, i) => {
-    const gear = build(materials)
+    const gear = build(materials, lamp)
     gear.root.visible = false
     station.modules[i].root.add(gear.root)
     return gear
@@ -123,7 +125,7 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
   const step = new THREE.Matrix4()
   const toEarth = new THREE.Vector3()
   /** Pointer, -1 to 1, and the eased copy the camera follows. */
-  const pointer = new THREE.Vector2()
+  const pointer = Object.assign(new THREE.Vector2(), { on: false })
   const eased = new THREE.Vector2()
   const lift = new Float32Array(MODULES)
   let hovered = -1
@@ -219,7 +221,7 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
       gear.update(time, dt)
     })
 
-    letters.update(p.word, time, dt, camera, pointer)
+    letters.update(p.word, time, dt, camera, pointer.on ? pointer : null)
 
     hole.mesh.visible = p.hole > 0.002
     hole.uniforms.uFade.value = p.hole

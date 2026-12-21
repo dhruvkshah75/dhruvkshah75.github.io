@@ -186,7 +186,12 @@ addEventListener('pointermove', (e) => {
   const text = on.closest('p, h1, h2, h3, li, dt, dd, strong')
   mouse.line = text ? Math.min(parseFloat(getComputedStyle(text).fontSize) * 1.25, 190) : 27
 })
-document.addEventListener('pointerleave', () => (pointer.on = false))
+const letGo = (e: PointerEvent) => {
+  if (e.type === 'pointerleave' || e.pointerType !== 'mouse') pointer.on = false
+}
+addEventListener('pointerup', letGo)
+addEventListener('pointercancel', letGo)
+document.addEventListener('pointerleave', letGo)
 
 function moveCaret(dt: number) {
   if (caret.hidden) return
@@ -284,6 +289,7 @@ function frame(ms: number) {
   }
 }
 
+stage.warm()
 deck.start()
 renderer.setAnimationLoop(frame)
 if (import.meta.env.DEV) Object.assign(window, { stage, deck, draw: () => stage.draw(1, 0.001) })

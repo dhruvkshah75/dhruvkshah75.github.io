@@ -10,7 +10,7 @@ const START = 1.5, GAP = 0.62
 const LOOP = START + GAP * TESTS + 5.2
 
 /** Six engines on a test stand, one for each sample: compile primes them, then each one is fired. */
-export const cfast: BuildGear = (materials) => {
+export const cfast: BuildGear = (materials, lamp) => {
   const root = new THREE.Group()
   const spots = Array.from({ length: TESTS }, (_, i) => (i - (TESTS - 1) / 2) * 8.1)
   const deg = Math.PI / 180
@@ -102,8 +102,6 @@ export const cfast: BuildGear = (materials) => {
     root.add(lamp)
     return { g, fire, lamp, bars, seed: i * 3.1 }
   })
-  const light = new THREE.PointLight(0xffb070, 0, 9, 1.6)
-  root.add(light)
 
   // The compile step: light running along the feed line
   const charge = new THREE.Mesh(
@@ -133,7 +131,8 @@ export const cfast: BuildGear = (materials) => {
       }
       const reset = 1 - span(clock, LOOP - 0.7, LOOP - 0.1)
       charge.material.uniforms.uAt.value = clock / 1.25
-      light.intensity = 0
+      lamp.color.set(0xffb070)
+      lamp.intensity = 0
       engines.forEach((e, i) => {
         const t = clock - START - i * GAP, end = BURN[i]
         const bad = i === 4 && run % 2 === 0
@@ -146,9 +145,9 @@ export const cfast: BuildGear = (materials) => {
         e.fire.visible = on > 0.01
         e.fire.scale.set(1, 3 + BURN[i] * 0.9 + Math.sin(time * 33 + i) * 0.12, 1)
         e.g.position.y = 1.2 - on * 0.035 + (on > 0.1 ? Math.sin(time * 90 + i) * 0.006 : 0)
-        if (on > light.intensity / 6) {
-          light.intensity = on * 6
-          light.position.copy(e.g.position).setY(3.6)
+        if (on > lamp.intensity / 9) {
+          lamp.intensity = on * 9
+          root.localToWorld(lamp.position.copy(e.g.position).setY(3.6))
         }
         const done = t > end + 0.1
         e.lamp.material.color.copy(IDLE)

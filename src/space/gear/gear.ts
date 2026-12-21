@@ -10,7 +10,11 @@ export interface Gear {
   /** The page's button. */
   act(): void
 }
-export type BuildGear = (materials: StationMaterials) => Gear
+/**
+ * `lamp` is one small light that all machines share, in scene coordinates. It is always in the
+ * scene, because every material is rebuilt whenever the number of lights changes.
+ */
+export type BuildGear = (materials: StationMaterials, lamp: THREE.PointLight) => Gear
 
 /** Unlit colour; `power` above 1 makes it bloom. */
 export const glow = (color: THREE.ColorRepresentation, power = 1, more: THREE.MeshBasicMaterialParameters = {}) =>

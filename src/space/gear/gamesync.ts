@@ -7,7 +7,7 @@ import { ease, glow, onHull, type BuildGear } from './gear.ts'
 const deg = Math.PI / 180
 
 /** Still being built: arms weld real frames in place, the planned rest is only a drawing in light. */
-export const gamesync: BuildGear = (materials) => {
+export const gamesync: BuildGear = (materials, flash) => {
   const root = new THREE.Group()
   const random = seeded(31)
   const ring = (a: number, r: number, y: number, rx = 0, ry = 0, rz = 0) => onRing(RING_R, a * deg, r, y, rx, ry, rz)
@@ -97,8 +97,6 @@ export const gamesync: BuildGear = (materials) => {
   const shower = new THREE.Points(sparkGeometry, new THREE.PointsMaterial({ size: 0.055, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))
   shower.frustumCulled = false
   root.add(shower)
-  const flash = new THREE.PointLight(0xbfe0ff, 0, 5, 2)
-  root.add(flash)
   let nextSpark = 0, nextPing = 1
   const tip = new THREE.Vector3(), d = new THREE.Vector3()
 
@@ -153,6 +151,7 @@ export const gamesync: BuildGear = (materials) => {
         p.spark.visible = i % 2 ? p.tick < 0.5 : true
       })
 
+      flash.color.set(0xbfe0ff)
       flash.intensity = 0
       for (const a of arms) {
         a.wait -= dt
@@ -174,9 +173,9 @@ export const gamesync: BuildGear = (materials) => {
         if (!a.hot) continue
         a.torch.updateWorldMatrix(true, false)
         tip.set(0, 0.36, 0).applyMatrix4(a.torch.matrixWorld)
-        root.worldToLocal(tip)
         flash.position.copy(tip)
         flash.intensity = 0.5 + random() * 1.8
+        root.worldToLocal(tip)
         for (let i = 0; i < 2; i++) {
           const k = nextSpark++ % COUNT
           sparks[k].life = 0.5 + random() * 0.7

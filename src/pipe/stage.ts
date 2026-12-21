@@ -74,6 +74,14 @@ export function createStage(canvas: HTMLCanvasElement) {
     get scenes() {
       return scenes
     },
+    /** Draws every scene once, a single pixel of it, so nothing has to be built when its page opens. */
+    warm() {
+      renderer.setScissor(0, 0, 1, 1)
+      for (const s of scenes) {
+        s.update(0, 0)
+        s.draw()
+      }
+    },
     ease(by: number) {
       scale = Math.max(0.55, scale * by)
       resize()
