@@ -1,0 +1,210 @@
+{
+  "skills": {
+    "animate-text": {
+      "commit": "0f783e459d62d851b7e5308e0596fa5fbac00c7e",
+      "computedHash": "af8f1bfc6f1d809154210fc46dbc5ec51f0bd75515fef653455ec315b7e78244",
+      "skillPath": "skills/animate-text/SKILL.md",
+      "source": "pixel-point/animate-text",
+      "sourceType": "github"
+    },
+    "animation-performance": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "1ff92f577fc2b7781ed622fd4eb5e514c252cf5cb95c3661743cd127ee01290a",
+      "installMode": "copy",
+      "skillPath": "skills/animation-performance/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "animejs": {
+      "commit": "cf2bed8d6654a6cfd02d3ff11b74ff3a7a7631e2",
+      "computedHash": "56edf4fadbc9cb8e1d530d6887273e9905af415a190637150eb5a9132f6cca00",
+      "skillPath": "SKILL.md",
+      "source": "BowTiedSwan/animejs-skills",
+      "sourceType": "github"
+    },
+    "build-awwwards-quality-sites": {
+      "commit": "687616407bfa79e1b124853fec042defc92eb6c8",
+      "computedHash": "8a661b539323c08d28ece1b242de7285403469bfc0a09028f783cfc9338dcae6",
+      "skillPath": "agent-skills/web-design/build-awwwards-quality-sites/SKILL.md",
+      "source": "MengTo/Skills",
+      "sourceType": "github"
+    },
+    "design-taste-frontend": {
+      "commit": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
+      "computedHash": "b10eab0a9684cd09cf34c31ef04a3bf530a5f4404422f9c520d42372d670c7fc",
+      "skillPath": "skills/taste-skill/SKILL.md",
+      "source": "leonxlnx/taste-skill",
+      "sourceType": "github"
+    },
+    "dithered": {
+      "commit": "f631a09b4fcc0166f2e2c1a8c81906ef680c57e8",
+      "computedHash": "92df078d2585d790ed292ee355a0066c26b450cd6c1be9ee889bec8bdb4d1f98",
+      "skillPath": "skills/dithered/SKILL.md",
+      "source": "bergside/awesome-design-skills",
+      "sourceType": "github"
+    },
+    "find-skills": {
+      "commit": "6de9f49a6025650df82d05dabae7a0a5c3f254ad",
+      "computedHash": "7bc223e2aafbdbf6e50ea243ba6ef67fe432bb069ab439fea0390795dac0bf7f",
+      "skillPath": "skills/find-skills/SKILL.md",
+      "source": "vercel-labs/skills",
+      "sourceType": "github"
+    },
+    "page-transition-animation": {
+      "commit": "ed3a045192679b24d32090ee7a983871311ababd",
+      "computedHash": "23248658c4bbae44a1a11a66a350dffd2cb97a20ebca20dca9369ec63365ef78",
+      "installMode": "copy",
+      "skillPath": "skills/page-transition-animation/SKILL.md",
+      "source": "iart-ai/web-animation-skills",
+      "sourceType": "github"
+    },
+    "particle-system": {
+      "commit": "0041933813688c357804f7b13dcb85095c5a3210",
+      "computedHash": "e901340854fb896307236638e7333ac23c21483c6cdf79613daec658169f64b7",
+      "skillPath": "skills/particle-system/SKILL.md",
+      "source": "iart-ai/webgl-animation-skills",
+      "sourceType": "github"
+    },
+    "reveal-hover-effect": {
+      "commit": "687616407bfa79e1b124853fec042defc92eb6c8",
+      "computedHash": "8a6e95df538dacadef734d650189040dac52a7373fcaecbf78c0a8725830ab5a",
+      "skillPath": "agent-skills/web-design/reveal-hover-effect/SKILL.md",
+      "source": "MengTo/Skills",
+      "sourceType": "github"
+    },
+    "shader-glsl": {
+      "commit": "0041933813688c357804f7b13dcb85095c5a3210",
+      "computedHash": "916275255903d5b259a36ef5d71ba010629e37d61325c0cc52b8e2d462c9ef92",
+      "skillPath": "skills/shader-glsl/SKILL.md",
+      "source": "iart-ai/webgl-animation-skills",
+      "sourceType": "github"
+    },
+    "threejs-aaa-graphics-builder": {
+      "commit": "8cbda8bbfeb9b47b4c683bc32edb9bf04e3e16e2",
+      "computedHash": "471efa220149fa2719a3507bfcad23c34e701cda81b68976385b818dd8cf42ad",
+      "skillPath": "skills/threejs-aaa-graphics-builder/SKILL.md",
+      "source": "majidmanzarpour/threejs-game-skills",
+      "sourceType": "github"
+    },
+    "threejs-animation": {
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "computedHash": "2686d953e17a59121254760b34b3af59c861a29fac28cd5f40f9b054e916ccfb",
+      "skillPath": "skills/threejs-animation/SKILL.md",
+      "source": "CloudAI-X/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-asset-pipeline": {
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "computedHash": "9187f3f4ccb4961ed13a903a351e8acc84fd3a8fb270d303b38d88f951f4797e",
+      "skillPath": "skills/threejs-asset-pipeline/SKILL.md",
+      "source": "CloudAI-X/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-fundamentals": {
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "computedHash": "268a79c9d3f35bd7deffc65293f4bd1bcc141b496c69b0f67e9886fc28def4b2",
+      "skillPath": "skills/threejs-fundamentals/SKILL.md",
+      "source": "CloudAI-X/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-geometry": {
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "computedHash": "4762a54ba7a32357b80135b0c33cca56cccfb708c1e23d2f8aabd3bd8acc8a95",
+      "skillPath": "skills/threejs-geometry/SKILL.md",
+      "source": "CloudAI-X/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-interaction": {
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "computedHash": "160f06e61488f74734eaf75ef51e8a55624777e3ffa3d6a0fd4f325813ceff87",
+      "skillPath": "skills/threejs-interaction/SKILL.md",
+      "source": "CloudAI-X/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-lighting": {
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "computedHash": "025264a0e58480fe4a573391d8e7cba119f45ea1a35643a8d938fa44cc8df42e",
+      "skillPath": "skills/threejs-lighting/SKILL.md",
+      "source": "CloudAI-X/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-loaders": {
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "computedHash": "9947526431eff5a4e0b3f813ad1c701daf50cbdfeb3c50d116af697e87e8bdbd",
+      "skillPath": "skills/threejs-loaders/SKILL.md",
+      "source": "CloudAI-X/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-materials": {
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "computedHash": "138b23dd0b365bc6ee2f20eebcf1fcfb426b6acaeeda18c57c88039f8628d9aa",
+      "skillPath": "skills/threejs-materials/SKILL.md",
+      "source": "CloudAI-X/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-materials-lighting": {
+      "commit": "523eb36dee00ab9c4c1d7a5eff1406e49ea5bc10",
+      "computedHash": "c9e551ce59c90c4a788c5d848151f28539342b1e4df35e0921c2641dd6088221",
+      "skillPath": "skills/web-engines/threejs-materials-lighting/SKILL.md",
+      "source": "gamedev-skills/awesome-gamedev-agent-skills",
+      "sourceType": "github"
+    },
+    "threejs-performance": {
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "computedHash": "edc078cf2cb729eb4a808ee3c202f4bdbda40a0beb6e34f2cf7b1f5003f11783",
+      "skillPath": "skills/threejs-performance/SKILL.md",
+      "source": "CloudAI-X/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-postprocessing": {
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "computedHash": "d64cfe3bd54fe32a7267aa833bdfb320504747576ddc96500e44767792720e86",
+      "skillPath": "skills/threejs-postprocessing/SKILL.md",
+      "source": "CloudAI-X/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-react-three-fiber": {
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "computedHash": "68a27f2c540653a732e8339b35a51d135fc26acbd9a4258e02cc301e2290f594",
+      "skillPath": "skills/threejs-react-three-fiber/SKILL.md",
+      "source": "CloudAI-X/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-shaders": {
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "computedHash": "4ba49c86b4233fb1fb4321509fd7baefaf05fa139c6ce6090a8ef5096616f38d",
+      "skillPath": "skills/threejs-shaders/SKILL.md",
+      "source": "CloudAI-X/threejs-skills",
+      "sourceType": "github"
+    },
+    "threejs-textures": {
+      "commit": "0e181866f095b5f06d005133876e926515390d95",
+      "computedHash": "c9d53239206d8d152de16bfa630760f289616c86c43b47e94599be3b19c32d05",
+      "skillPath": "skills/threejs-textures/SKILL.md",
+      "source": "CloudAI-X/threejs-skills",
+      "sourceType": "github"
+    },
+    "vite": {
+      "commit": "0ecc25a6dcc805074133f7315fb6965450c70990",
+      "computedHash": "db9eea82d8bf6ce0f60a4a1d94a626c718df7d97160b5f1d5b150647e0c401b3",
+      "skillPath": "skills/vite/SKILL.md",
+      "source": "antfu/skills",
+      "sourceType": "github"
+    },
+    "web-design-guidelines": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "webgl-laser": {
+      "commit": "83f7342ebc9e15d46e46971500019f7943f6f9f5",
+      "computedHash": "b16f8830ec46ecf7340b1a25ca1ca1f33b51843296ef35da1298047e94678031",
+      "skillPath": "agent-skills/web-design/webgl-laser/SKILL.md",
+      "source": "MengTo/Skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
