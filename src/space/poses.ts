@@ -51,7 +51,7 @@ export function poseFor(page: number, aspect: number): Pose {
     if (tall) Object.assign(p, { sx: 0.03, sy: 0.2, recordSize: 4.5 * aspect })
   } else {
     // Look north and up: the pole star sits dead centre and everything else goes round it.
-    Object.assign(p, { station: 0, yaw: -7.12, pitch: 3.55, fov: 62, sx: 0, sy: 0.15, alt: 26, tilt: 1, north: 6, sunEl: -30, sunAz: 30, trail: 1.25, turn: 0.028, pole: 2.4, stars: 0.62, lights: 0.8 })
+    Object.assign(p, { station: 0, yaw: -7.12, pitch: 3.55, fov: 62, sx: 0, sy: 0.15, alt: 26, tilt: 1, north: 6, sunEl: -30, sunAz: 30, trail: 1.25, turn: 0.028, pole: 1.7, stars: 0.95, lights: 0.8 })
     if (tall) Object.assign(p, { fov: 74, sy: 0.12 })
   }
   return p

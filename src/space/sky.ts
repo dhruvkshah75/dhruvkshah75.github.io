@@ -4,6 +4,8 @@ import * as THREE from 'three'
 export const POLE = new THREE.Vector3(0.115, -0.088, -1).normalize()
 
 const STEPS = 22
+/** How many stars keep their light once they are drawn out into long trails. */
+const TRAILS = 1900
 
 // Every star is a ribbon along its own circle around the pole. With no trail it folds up into a dot.
 function starGeometry(count: number, random: () => number) {
@@ -85,6 +87,7 @@ export function createSky(random: () => number, count: number) {
           gl_Position = c.w > 0. ? c : vec4(2., 2., 2., 1.);
           vAt = vec2(aRibbon.z, aRibbon.x);
           float above = smoothstep(uEarth.w + .004, uEarth.w - .035, dot(d, uEarth.xyz));
+          if (gl_InstanceID > ${TRAILS}) above *= smoothstep(.22, .04, uTrail);
           float stretch = uTrail + uWarp;
           vColor = aTint * aStar.w * uGain * above * mix(1., 1. - t * .92, min(stretch * 6., 1.)) / (1. + stretch * .35);
         }`,
@@ -135,5 +138,11 @@ export function createSky(random: () => number, count: number) {
   )
   pole.frustumCulled = false
   pole.renderOrder = -8
-  return { stars, pole, uniforms, poleUniforms: pole.material.uniforms }
+  return {
+    stars, pole, uniforms, poleUniforms: pole.material.uniforms,
+    /** Long trails cover a lot of screen, so the stars that have faded are not drawn at all. */
+    thin() {
+      stars.geometry.instanceCount = uniforms.uTrail.value > 0.23 ? TRAILS : count
+    },
+  }
 }

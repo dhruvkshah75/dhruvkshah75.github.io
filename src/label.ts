@@ -1,9 +1,8 @@
 import * as THREE from 'three'
 
 /** A word painted on the hardware. Transparent plane, `size` units tall. */
-export function label(text: string, size: number, color = '#e9eef4', weight = 600) {
+export function label(text: string, size: number, color = '#e9eef4', font = '600 96px "Hubot Sans Variable", sans-serif') {
   const c = document.createElement('canvas').getContext('2d')!
-  const font = `${weight} 96px "Hubot Sans Variable", sans-serif`
   c.font = font
   c.canvas.width = Math.ceil(c.measureText(text).width) + 16
   c.canvas.height = 128

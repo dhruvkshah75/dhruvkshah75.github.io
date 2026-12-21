@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { MAP_SPAN, drawMap } from './map.ts'
-import { noise } from './noise.glsl.ts'
+import { noise } from '../noise.glsl.ts'
 
 /** Earth's radius in scene units. The station flies about 20 units above it. */
 export const EARTH_R = 300

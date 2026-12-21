@@ -176,6 +176,7 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
     sky.uniforms.uEarth.value.set(toEarth.x / far, toEarth.y / far, toEarth.z / far, p.earth > 0.3 ? Math.sqrt(1 - (EARTH_R / far) ** 2) : 2)
     sky.uniforms.uSpin.value += p.turn * dt
     sky.uniforms.uTrail.value = p.trail
+    sky.thin()
     sky.uniforms.uWarp.value = p.warp
     sky.uniforms.uGain.value = p.stars
     camera.getWorldDirection(sky.uniforms.uAhead.value)

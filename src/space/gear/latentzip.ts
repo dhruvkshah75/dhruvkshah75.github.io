@@ -2,40 +2,11 @@ import * as THREE from 'three'
 import { seeded } from '../../random.ts'
 import { Kit, bar, put, sweep } from '../kit.ts'
 import { ease, glow, onHull, span, type BuildGear } from './gear.ts'
-import { label } from './label.ts'
+import { label } from '../../label.ts'
+import { photo } from '../../photo.ts'
 
 const W = 36, H = 24, N = W * H, TILE = 0.132
 const LOOP = 12
-
-/** The photo: a small dawn landscape, one pixel per tile. */
-function photo() {
-  const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
-  c.canvas.width = W
-  c.canvas.height = H
-  const sky = c.createLinearGradient(0, 0, 0, 16)
-  for (const [at, color] of [[0, '#20396b'], [0.45, '#7a6f9c'], [0.75, '#e79a72'], [1, '#ffd9a0']] as const) sky.addColorStop(at, color)
-  c.fillStyle = sky
-  c.fillRect(0, 0, W, H)
-  c.fillStyle = '#fff3d2'
-  c.beginPath()
-  c.arc(24, 11, 2.6, 0, 7)
-  c.fill()
-  const ridge = (color: string, points: number[]) => {
-    c.fillStyle = color
-    c.beginPath()
-    c.moveTo(0, H)
-    points.forEach((y, i) => c.lineTo((i / (points.length - 1)) * W, y))
-    c.lineTo(W, H)
-    c.fill()
-  }
-  ridge('#6f6b95', [12, 9, 11, 7, 10, 13, 12, 14, 12, 13])
-  ridge('#3f4f78', [15, 13, 10, 13, 15, 16, 14, 12, 14, 16])
-  ridge('#2a6a76', [18, 18, 17.500, 17.500, 18, 18])
-  c.fillStyle = 'rgba(255,214,160,.75)'
-  for (const [x, y, w] of [[21, 18, 6], [22, 20, 4], [20, 21, 7], [23, 22, 3]]) c.fillRect(x, y, w, 0.8)
-  ridge('#14283a', [19, 20.500, 22, 23.500, 24, 24, 24, 23, 22, 20.500])
-  return c.getImageData(0, 0, W, H).data
-}
 
 export const latentzip: BuildGear = (materials) => {
   const root = new THREE.Group()
@@ -99,7 +70,7 @@ export const latentzip: BuildGear = (materials) => {
   root.add(cage)
 
   // Tiles
-  const data = photo()
+  const data = photo(W, H)
   const screen = new THREE.Vector3(1.15, 3.55, -0.3)
   const colors: THREE.Color[] = [], live: boolean[] = [], home: THREE.Vector3[] = [], packed: THREE.Vector3[] = [], when: number[] = [], bend: number[] = []
   let kept = 0

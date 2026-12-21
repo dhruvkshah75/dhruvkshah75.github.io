@@ -3,6 +3,7 @@ import './style.css'
 import { createTimeline, splitText, stagger, waapi, type Timeline } from 'animejs'
 import * as THREE from 'three'
 import { createDeck, reduced } from '../deck.ts'
+import { elastic } from '../elastic.ts'
 import { about, projects } from '../content.ts'
 import { FIRST_PROJECT, PAGES, placeOf, poseFor, type Place } from './poses.ts'
 import { EARTH_R } from './earth.ts'
@@ -143,33 +144,6 @@ const deck = createDeck({
   },
 })
 
-/** Letters that widen near the pointer and squeeze the rest, keeping the line's length. */
-function elastic(el: HTMLElement) {
-  const chars = splitText(el, { words: { class: 'word' }, chars: { class: 'char' }, accessible: true }).chars as HTMLElement[]
-  const width = chars.map(() => 100)
-  let boxes: number[] = []
-  let active = false
-  const measure = () => (boxes = chars.map((c) => c.getBoundingClientRect().left + c.offsetWidth / 2))
-  el.addEventListener('pointerenter', () => {
-    measure()
-    active = true
-  })
-  el.addEventListener('pointerleave', () => (active = false))
-  return (x: number) => {
-    const reach = innerWidth * 0.09
-    let moved = false
-    chars.forEach((c, i) => {
-      const near = active ? Math.exp(-(((x - boxes[i]) / reach) ** 2)) : -1
-      const want = near < 0 ? 100 : 78 + near * 47
-      if (Math.abs(want - width[i]) < 0.2) return
-      width[i] += (want - width[i]) * 0.16
-      c.style.fontStretch = `${width[i].toFixed(1)}%`
-      c.style.fontWeight = near < 0 ? '' : String(Math.round(560 + near * 340))
-      moved = true
-    })
-    return moved
-  }
-}
 const stretchRole = elastic($('.role'))
 
 // ---- Things pinned to the scene
@@ -196,7 +170,9 @@ function pinLabels() {
     const p = world.toScreen(world.station.modules[i].root.getWorldPosition(v))
     const dx = p.x - hub.x, dy = p.y - hub.y, d = Math.hypot(dx, dy)
     a.classList.toggle('is-left', dx < 0)
-    a.style.translate = `${p.x + (dx / d) * rem * 7.4}px ${p.y + (dy / d) * rem * 7.6}px`
+    const edge = rem * 15 + 14
+    const x = Math.min(Math.max(p.x + (dx / d) * rem * 7.4, dx < 0 ? edge : 0), innerWidth - (dx < 0 ? 0 : edge))
+    a.style.translate = `${x}px ${p.y + (dy / d) * rem * 7.6}px`
   })
 }
 
@@ -262,7 +238,7 @@ pages.at(-1)!.prepend(rings)
 
 function pinRings() {
   const p = world.toScreen(v.copy(POLE).multiplyScalar(300).add(world.camera.position))
-  rings.style.translate = `${p.x}px ${p.y}px`
+  pages.at(-1)!.style.setProperty('--pole-x', `${p.x}px`)
   pages.at(-1)!.style.setProperty('--pole', `${p.y}px`)
 }
 
@@ -284,10 +260,8 @@ const back = new THREE.Matrix4()
 
 addEventListener('pointermove', (e) => {
   pointer.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2)
-  pointerX = e.clientX
   mouse = e.pointerType === 'mouse'
 })
-let pointerX = 0
 let mouse = false
 
 document.addEventListener('click', (e) => {
@@ -337,7 +311,7 @@ function frame(ms: number) {
     const awake = mouse && name.matches(':hover')
     pose.trail += ((awake ? 0.85 : 0) - pose.trail) * (1 - Math.exp(-dt * (awake ? 1.6 : 3)))
     pose.turn += ((awake ? 0.16 : rest.turn) - pose.turn) * (1 - Math.exp(-dt * 2))
-    stretchRole(pointerX)
+    stretchRole()
   }
   world.update(ms / 1000, dt)
 
