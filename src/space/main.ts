@@ -2,7 +2,7 @@ import '@fontsource-variable/hubot-sans/wdth.css'
 import './style.css'
 import { createTimeline, splitText, stagger, waapi, type Timeline } from 'animejs'
 import * as THREE from 'three'
-import { createDeck, reduced } from '../deck.ts'
+import { clock, createDeck, reduced } from '../deck.ts'
 import { elastic } from '../elastic.ts'
 import { about, projects } from '../content.ts'
 import { FIRST_PROJECT, PAGES, placeOf, poseFor, type Place } from './poses.ts'
@@ -30,7 +30,7 @@ try {
 }
 const { pose, pointer } = world
 // Every shader is built before the curtain goes up, so no page has to stop and wait for one.
-await world.renderer.compileAsync(world.scene, world.camera)
+world.renderer.compile(world.scene, world.camera)
 const aspect = () => innerWidth / innerHeight
 const tall = () => aspect() < 0.85
 
@@ -137,6 +137,8 @@ const deck = createDeck({
   shown(page, i) {
     if (stale) Object.assign(pose, poseFor(i, aspect()))
     stale = false
+    const machine = world.gears[i - FIRST_PROJECT]
+    if (reduced.matches && machine) clock.skip(machine.update)
     shown(page)
     next.setAttribute('aria-label', i < pages.length - 1 ? 'Next page' : 'Back to the start')
   },
@@ -277,7 +279,10 @@ document.addEventListener('click', (e) => {
   const on = e.target as Element
   const machine = world.gears[deck.index - FIRST_PROJECT]
   if (on.closest('.next')) deck.index === pages.length - 1 ? deck.go(0) : deck.step(1)
-  else if (on.closest('.act')) machine.act()
+  else if (on.closest('.act')) {
+    clock.wake()
+    machine.act()
+  }
   else if (on.closest('a, button, .copy')) return
   else if (machine) machine.act()
   else if (deck.index === 2) {
@@ -308,7 +313,7 @@ let pinned = -1
 let slow = 0
 let frames = 0
 function frame(ms: number) {
-  const dt = Math.min((ms - last) / 1000, 0.1)
+  const real = Math.min((ms - last) / 1000, 0.1), dt = clock.tick(real)
   last = ms
   const page = pages[deck.index]
   const settled = !!page?.classList.contains('is-on')
@@ -322,7 +327,7 @@ function frame(ms: number) {
     pose.turn += ((awake ? 0.16 : rest.turn) - pose.turn) * (1 - Math.exp(-dt * 2))
     stretchRole()
   }
-  world.update(ms / 1000, dt)
+  world.update(clock.time, dt)
 
   if (deck.index === 0 && (settled || pinned !== 0)) pinHero()
   if (deck.index === 2) {
@@ -344,7 +349,7 @@ function frame(ms: number) {
   // If this machine cannot keep up, trade sharpness for smoothness.
   if (settled && document.visibilityState === 'visible') {
     frames++
-    slow += dt
+    slow += real
     if (frames === 45) {
       if (slow / frames > 1 / 40) world.ease(0.84)
       frames = slow = 0

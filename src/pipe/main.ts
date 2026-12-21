@@ -4,7 +4,7 @@ import './style.css'
 import { createTimeline, type Timeline } from 'animejs'
 import type { WebGLRenderer } from 'three'
 import { profiles } from '../content.ts'
-import { createDeck } from '../deck.ts'
+import { clock, createDeck, reduced } from '../deck.ts'
 import { elastic } from '../elastic.ts'
 import { createRelief, plaster } from './relief.ts'
 import { blinds } from './scenes/blinds.ts'
@@ -115,6 +115,7 @@ const deck = createDeck({
     if (playing) playing.speed = speed
   },
   shown(_page, i) {
+    if (reduced.matches) clock.skip(stage.scenes[i].update)
     next.setAttribute('aria-label', i < END ? 'Next page' : 'Back to the start')
     measureStrings()
   },
@@ -245,7 +246,10 @@ let flow = 0
 document.addEventListener('click', (e) => {
   const on = e.target as Element
   if (on.closest('.next')) deck.index === END ? deck.go(0) : deck.step(1)
-  else if (on.closest('.act') || !on.closest('a, button, .copy, textarea')) stage.scenes[deck.index]?.act?.()
+  else if (on.closest('.act') || !on.closest('a, button, .copy, textarea')) {
+    clock.wake()
+    stage.scenes[deck.index]?.act?.()
+  }
 })
 
 // ---- Every frame
@@ -259,10 +263,10 @@ let last = 0
 let slow = 0
 let frames = 0
 function frame(ms: number) {
-  const dt = Math.min((ms - last) / 1000, 0.1)
+  const real = Math.min((ms - last) / 1000, 0.1), dt = clock.tick(real)
   last = ms
-  stage.draw(ms / 1000, dt)
-  moveCaret(dt)
+  stage.draw(clock.time, dt)
+  moveCaret(real)
   const i = deck.index
   for (const s of stretch) if (s.page === i) s.step()
   if (i === 1) ring(Math.min(dt, 0.03))
@@ -281,7 +285,7 @@ function frame(ms: number) {
   // If this machine cannot keep up, trade sharpness for smoothness.
   if (door.outside < 0 && document.visibilityState === 'visible') {
     frames++
-    slow += dt
+    slow += real
     if (frames === 45) {
       if (slow / frames > 1 / 40) stage.ease(0.84)
       frames = slow = 0

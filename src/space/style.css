@@ -540,6 +540,11 @@ dd ul {
   transition: opacity 0.2s;
 }
 
+/* Without the scenes there is nothing for the buttons to set off. */
+html:not(.deck) .act {
+  display: none;
+}
+
 /* ---- 10. Experience */
 .experience .copy {
   width: min(100%, 33rem);

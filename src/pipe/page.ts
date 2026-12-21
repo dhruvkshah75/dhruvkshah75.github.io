@@ -48,7 +48,7 @@ export const page = `${nav}
   <section class="page index" id="projects" data-tone="dark" aria-label="Projects">
     <p class="index-lead">${projectsLead}</p>
     <ul class="columns">
-      ${projects.map((p) => `<li><a href="#${p.slug}"><strong>${p.name}</strong><span>${p.summary}</span></a></li>`).join('\n      ')}
+      ${projects.map((p) => `<li style="--n:${p.name.length}"><a href="#${p.slug}"><strong>${p.name}</strong><span>${p.summary}</span></a></li>`).join('\n      ')}
     </ul>
   </section>
 ${projects

@@ -28,7 +28,7 @@ export function poseFor(page: number, aspect: number): Pose {
     Object.assign(p, { word: 1, tilt: 5, sy: 0.1, sunAz: 38, sunEl: -15, north: 5, alt: 38, key: 3.4, dist: 40 * back })
     if (tall) Object.assign(p, { fov: 34, dist: 30 / aspect, pitch: 27, sy: 0.13, tilt: 15, alt: 44, sunAz: 26, sunEl: -17 })
   } else if (page === 1) {
-    Object.assign(p, { y: -20, pitch: 50, dist: 150, fov: 34, sx: 0.2, sy: -0.03, alt: 20, tilt: 0, north: -1, east: 2, sunEl: -40, sunAz: 66, cloud: 0.25, pole: 0 })
+    Object.assign(p, { y: -20, pitch: 50, dist: 150, fov: 34, sx: 0.235, sy: -0.03, alt: 20, tilt: 0, north: -1, east: 2, sunEl: -40, sunAz: 66, cloud: 0.25, pole: 0 })
     if (tall) Object.assign(p, { dist: 205, sx: 0.1, sy: 0.3, pitch: 60, east: -1, north: 4 })
   } else if (page === 2) {
     // Turned by half a module, so three come to rest on each side of the title.

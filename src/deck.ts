@@ -3,6 +3,27 @@
 
 export const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
+/**
+ * The scenes' own clock. For people who ask for less motion it stands still, except for a few
+ * seconds after wake(), which is for things they set off themselves.
+ */
+export const clock = {
+  time: 0,
+  awake: 0,
+  wake() {
+    clock.awake = 5
+  },
+  tick(dt: number) {
+    if (reduced.matches && (clock.awake -= dt) < 0) dt = 0
+    clock.time += dt
+    return dt
+  },
+  /** Plays `step` ahead without showing it, so a scene that will stand still does so mid-action. */
+  skip(step: (time: number, dt: number) => void) {
+    for (let i = 0; i < 80; i++) step((clock.time += 0.04), 0.04)
+  },
+}
+
 interface DeckOptions {
   pages: HTMLElement[]
   /** Plays the scene change. Resolves when it has come to rest. */

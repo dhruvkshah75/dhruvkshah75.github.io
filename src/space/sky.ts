@@ -55,7 +55,6 @@ export function createSky(random: () => number, count: number) {
       uniforms,
       transparent: true,
       depthWrite: false,
-      depthTest: false,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       vertexShader: /* glsl */ `
@@ -110,7 +109,6 @@ export function createSky(random: () => number, count: number) {
       uniforms: { ...uniforms, uPower: { value: 1 }, uTime: { value: 0 } },
       transparent: true,
       depthWrite: false,
-      depthTest: false,
       blending: THREE.AdditiveBlending,
       vertexShader: /* glsl */ `
         uniform vec3 uPole;

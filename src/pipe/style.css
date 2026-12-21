@@ -367,6 +367,15 @@ h3 {
   fill: transparent;
 }
 
+/* Without the scenes: no strings to draw the bars, and nothing for the buttons to set off. */
+html:not(.deck) .stack li + li::before {
+  content: '|';
+  margin: 0 0.5em;
+}
+html:not(.deck) :is(.act, textarea) {
+  display: none;
+}
+
 /* ---- 3. Six names between five pipes */
 .index-lead {
   position: relative;
@@ -394,7 +403,9 @@ h3 {
   .deck .columns {
     display: flex;
     gap: 0;
-    height: 100%;
+    /* The menu keeps its black strip above the coloured column. */
+    height: calc(100% - 4.7rem);
+    margin-top: 4.7rem;
   }
   .deck .columns li {
     flex: 1 1 0;
@@ -407,7 +418,7 @@ h3 {
     position: absolute;
     z-index: 1;
     left: -0.22vw;
-    top: 14vh;
+    top: 6vh;
     bottom: 11vh;
     width: 0.44vw;
     background: #fff;
@@ -434,12 +445,15 @@ h3 {
     font-stretch: 50%;
     line-height: 0.8;
     white-space: nowrap;
-    transition: font-stretch 0.7s var(--slide), left 0.7s var(--slide);
+    transition: font-stretch 0.7s var(--slide), left 0.7s var(--slide), font-size 0.7s var(--slide);
+  }
+  .deck .columns:has(li:is(:hover, :focus-within)) li:not(:hover, :focus-within) strong {
+    font-size: min(9.2vw, 13.6vh);
   }
   .deck .columns span {
     position: absolute;
     left: 14.5vw;
-    top: 15vh;
+    top: 6vh;
     width: 15vw;
     font-size: 1.32rem;
     font-weight: 600;
@@ -453,7 +467,8 @@ h3 {
     color: #000;
   }
   .deck .columns li:is(:hover, :focus-within) strong {
-    font-stretch: 78%;
+    /* Short names can stretch further before they reach the top. */
+    font-stretch: calc(46% + (13 - var(--n)) * 4%);
     left: 7.4vw;
   }
   .deck .columns li:is(:hover, :focus-within) span {

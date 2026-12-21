@@ -18,8 +18,11 @@ export function elastic(el: HTMLElement, { rest = 100, near = 125, far = 78, rea
   el.addEventListener('pointermove', (e) => (x = e.clientX))
   el.addEventListener('pointerleave', () => (over = false))
   return () => {
+    const pull = middle.map((m) => (over ? Math.exp(-(((x - m) / (innerWidth * reach)) ** 2)) : 0))
+    const mean = pull.reduce((a, b) => a + b, 0) / (pull.length || 1)
     chars.forEach((c, i) => {
-      const want = over ? far + (near - far) * Math.exp(-(((x - middle[i]) / (innerWidth * reach)) ** 2)) : rest
+      // What one letter gains the others give up between them.
+      const want = over ? Math.max(far, Math.min(near, rest + (pull[i] - mean) * (near - far))) : rest
       if (Math.abs(want - width[i]) < 0.3) return
       width[i] += (want - width[i]) * 0.16
       c.style.fontStretch = `${width[i].toFixed(1)}%`
