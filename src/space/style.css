@@ -17,9 +17,9 @@
   --line: #8ea0c8;
   --accent: #1c4fd0;
 }
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-aspect-ratio: 0.85) {
   :root {
-    font-size: clamp(11px, min(3.9vw, 1.83vh), 19px);
+    font-size: clamp(11px, min(3.9vw, 1.83vh), 25px);
     --pad: 1.4rem;
   }
 }
@@ -259,11 +259,10 @@ h3 {
 .deck .page.is-on :is(a, button, .copy, .title, .notes, .facts, .name, .role, .intro, .layer) {
   pointer-events: auto;
 }
-/* Words wait for the scene to settle; anime.js brings them in. */
+/* Words wait for the scene to settle. */
 .deck :is(.rise, .char) {
   opacity: 0;
 }
-.deck .role .char,
 .still :is(.rise, .char) {
   opacity: 1;
 }
@@ -303,14 +302,20 @@ h3 {
 .deck .role {
   position: absolute;
   left: var(--pad);
-  bottom: 3.6rem;
+  bottom: 4.1rem;
   font-stretch: 100%;
   cursor: default;
+  /* The marker of the About page, drawn along under the pointer */
+  background: linear-gradient(rgb(72 140 226 / 0.62) 0 0) 0 90% / 0 0.17em no-repeat;
+  transition: background-size 0.45s cubic-bezier(0.3, 0, 0.1, 1);
+}
+.deck .role:hover {
+  background-size: 100% 0.17em;
 }
 .deck .intro {
   position: absolute;
   left: 58%;
-  bottom: 3.7rem;
+  bottom: 4.2rem;
   width: 25rem;
 }
 .tagline {
@@ -655,11 +660,15 @@ html:not(.deck) .strip {
 .notes h3 {
   font-size: 1.24rem;
 }
-/* A marker runs along the heading for as long as the machine acts it out. */
+/* The heading of what the machine is acting out is marked. */
 .notes h3 span {
   padding: 0 0.1em;
   margin-left: -0.1em;
-  background: linear-gradient(var(--ink), var(--ink)) 0 86% / calc(var(--done, 0) * 100%) 0.52em no-repeat;
+  background: linear-gradient(var(--ink), var(--ink)) 0 86% / 0 0.52em no-repeat;
+  transition: background-size 0.5s cubic-bezier(0.3, 0, 0.1, 1);
+}
+.notes .is-lit h3 span {
+  background-size: 100% 0.52em;
 }
 .notes p {
   margin-top: 0.3rem;
@@ -821,7 +830,7 @@ html:not(.deck) .strip {
 @media (min-aspect-ratio: 0.85) {
   .deck .contact {
     align-content: start;
-    padding-top: 8rem;
+    padding-top: 6rem;
   }
 }
 .contact h2 {
@@ -1168,6 +1177,12 @@ html:not(.deck) .strip {
 }
 
 /* Short windows give up their margins first. */
+/* An upright tablet: the introduction needs fewer lines than on a phone. */
+@media (min-width: 700px) and (max-aspect-ratio: 0.85) {
+  .deck .role {
+    bottom: 8.2rem;
+  }
+}
 @media (max-height: 660px) and (min-aspect-ratio: 0.85) {
   .page {
     padding: 4rem var(--pad) 1.6rem;

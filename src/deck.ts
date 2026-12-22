@@ -13,9 +13,10 @@ export const clock = {
   wake() {
     clock.awake = 5
   },
-  tick(dt: number) {
+  /** `flow` is how fast time passes for what moves by itself: 0 while a page rests. */
+  tick(dt: number, flow = 1) {
     if (reduced.matches && (clock.awake -= dt) < 0) dt = 0
-    clock.time += dt
+    clock.time += dt * flow
     return dt
   },
   /** Plays `step` ahead without showing it, so a scene that will stand still does so mid-action. */
@@ -25,18 +26,28 @@ export const clock = {
 }
 
 /**
- * Watches the time between frames and calls `lighten` when a machine cannot keep up. A gap of a
- * quarter of a second is a covered window, not a slow machine, so it only starts the count again.
+ * Watches the time between frames. It asks for less when most of them come late, and for more again once all has gone
+ * well for a while; after each relapse it waits longer before it tries. A gap of a quarter of a second is a covered
+ * window, not a slow machine, so it only starts the count again. `due` is how far apart frames are meant to be.
  */
-export function pace(lighten: () => void) {
-  let frames = 0
-  let total = 0
-  return (gap: number) => {
-    if (gap > 0.25) frames = total = 0
-    else if ((total += gap) && ++frames === 50) {
-      if (total / frames > 1 / 50) lighten()
-      frames = total = 0
+export function pace(ease: (less: boolean) => void) {
+  let frames = 0, late = 0, good = 0, wait = 6, tried = false
+  return (gap: number, due = 0) => {
+    if (gap > 0.25) return void (frames = late = 0)
+    good += gap
+    if (gap > Math.max(1 / 47, due * 1.35)) late++
+    if (++frames < 40) return
+    if (late > 24) {
+      ease(true)
+      if (tried) wait = Math.min(wait * 2, 300)
+      tried = false
+      good = 0
+    } else if (good > wait) {
+      ease(false)
+      tried = true
+      good = 0
     }
+    frames = late = 0
   }
 }
 

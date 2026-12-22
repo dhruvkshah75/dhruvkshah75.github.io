@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import { createGlow, squeeze } from './glow.ts'
 
 // Draws the scene in one of two ways, or both at once: lit, as a camera would see it, or drafted, as an
 // architect would. Both come from the same models and the same camera, so one can turn into the other
@@ -118,18 +118,46 @@ export interface Real {
 }
 
 export function createDraft(renderer: THREE.WebGLRenderer) {
-  const lit = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })
-  const sheet = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, count: 2 })
+  const lit = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
+  const sheet = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, count: 2 })
   sheet.textures[0].type = THREE.UnsignedByteType
   /** Marks the one thing that is shown as it really is in the middle of the drawing. */
-  const mask = new THREE.WebGLRenderTarget(1, 1, { samples: 4, depthBuffer: false })
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.22, 0.5, 1.15)
+  const mask = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  const glow = createGlow(renderer)
+  // Once the picture rests, every frame is drawn a fraction of a dot to one side, without edge smoothing, and added to the
+  // ones before. That is cheaper than a single smoothed frame, and after a few of them far finer.
+  const single = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
+  const sum = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
+  const adding = { tFrom: { value: lit.texture }, uShare: { value: 1 } }
+  const adder = new FullScreenQuad(
+    new THREE.ShaderMaterial({
+      uniforms: adding, depthTest: false, depthWrite: false, transparent: true,
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
+      fragmentShader: `uniform sampler2D tFrom; uniform float uShare; varying vec2 vUv;\n${squeeze}\nvoid main() { gl_FragColor = vec4(squeeze(min(texture2D(tFrom, vUv).rgb, 400.)), uShare); }`,
+    }),
+  )
+  function add(from: THREE.WebGLRenderTarget, share: number) {
+    adding.tFrom.value = from.texture
+    adding.uShare.value = share
+    const auto = renderer.autoClear
+    renderer.autoClear = false
+    renderer.setRenderTarget(sum)
+    adder.render(renderer)
+    renderer.autoClear = auto
+  }
+  /** After a change of size there is no frame yet to begin with. */
+  let blank = true
+  /** Where the last picture on the move was drawn. */
+  let latest = lit
 
   const uniforms = {
     tLit: { value: lit.texture },
     tFlat: { value: sheet.textures[0] },
     tForm: { value: sheet.textures[1] },
     tMask: { value: mask.texture },
+    tGlow: { value: glow.texture },
+    uGlow: { value: 0 },
+    uSqueezed: { value: 0 },
     uReal: { value: 0 },
     toneMappingExposure: { value: 1 },
     uPlan: { value: 0 },
@@ -148,8 +176,9 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
       fragmentShader: /* glsl */ `
         #include <tonemapping_pars_fragment>
         ${toSRGB}
-        uniform sampler2D tLit, tFlat, tForm, tMask;
-        uniform float uPlan, uPx, uFade, uReal;
+        ${squeeze}
+        uniform sampler2D tLit, tFlat, tForm, tMask, tGlow;
+        uniform float uPlan, uPx, uFade, uReal, uGlow, uSqueezed;
         uniform vec2 uSize, uPaper;
         uniform vec3 uLight;
         varying vec2 vUv;
@@ -159,6 +188,16 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
         vec3 paperAt(vec2 uv) {
           vec3 c = mix(vec3(.905, .910, .890), vec3(.800, .870, .945), smoothstep(.05, 1., uv.y));
           return mix(c, vec3(.975, .925, .860), .62 * exp(-dot((uv - vec2(.80, .42)) * vec2(1.25, 1.7), (uv - vec2(.80, .42)) * vec2(1.25, 1.7)) * 3.2));
+        }
+
+        vec3 near(vec2 px) { vec3 c = texture2D(tLit, vUv + px / uSize).rgb; return uSqueezed > .5 ? c : squeeze(min(c, 400.)); }
+        /** The lit picture, a little sharper: the more there is still room for contrast, the more. */
+        vec3 crisp() {
+          vec3 c = near(vec2(0.)), a = near(vec2(0., 1.)), b = near(vec2(0., -1.)), d = near(vec2(-1., 0.)), e = near(vec2(1., 0.));
+          float lc = bright(c), la = bright(a), lb = bright(b), ld = bright(d), le = bright(e);
+          float low = min(lc, min(min(la, lb), min(ld, le))), high = max(lc, max(max(la, lb), max(ld, le)));
+          float w = -sqrt(clamp(min(low, 1. - high) / max(high, 1e-4), 0., 1.)) * .155;
+          return release(clamp((c + (a + b + d + e) * w) / (1. + 4. * w), 0., .9975));
         }
 
         vec4 form(vec2 px) { return texture2D(tForm, vUv + px / uSize); }
@@ -184,7 +223,7 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
           float cut = uReal > 0. ? texture2D(tMask, vUv).a * uReal : 0.;
           vec2 ink = uPlan > 0. ? lines() : vec2(0.);
           if (paper < 1. || cut > 0.) {
-            real = toSRGB(ACESFilmicToneMapping(texture2D(tLit, vUv).rgb * uFade));
+            real = toSRGB(ACESFilmicToneMapping((crisp() + texture2D(tGlow, vUv).rgb * uGlow) * uFade));
             // Ahead of the paper the drawing already shows, as lines of light on the real thing.
             float ahead = uPlan <= 0. ? 0. : smoothstep(front + .20, front, s) * step(front, s);
             real = mix(real, real * .55, ahead * .7) + vec3(.42, .72, 1.) * max(ink.x * .9, ink.y) * ahead;
@@ -244,17 +283,24 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
       lit.setSize(width, height)
       sheet.setSize(width, height)
       mask.setSize(width, height)
-      // Glow has no detail to lose, so it is worked out at half size.
-      bloom.setSize(width / 2, height / 2)
+      single.setSize(width, height)
+      sum.setSize(width, height)
+      glow.setSize(width, height)
+      blank = true
       uniforms.uSize.value.set(width, height)
       uniforms.uPx.value = px
       scale = height
     },
+    /** Gives back the memory that only the other look needs. It is taken again when it is called for. */
+    free(paper: boolean) {
+      for (const t of paper ? [single, sum] : [sheet, mask]) t.dispose()
+    },
     /**
      * `sky` is what only a camera can see, `notes` what only the draughtsman adds. `focus` is the distance to what is being drawn. `real` is the
-     * one thing in the drawing to show as it really is, and `how` much of it.
+     * one thing in the drawing to show as it really is, and `how` much of it. `resting` counts the frames since the lit picture came to
+     * rest; `rough` leaves the edges of a moving one as they are.
      */
-    render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, plan: number, sky: THREE.Object3D[], notes: THREE.Object3D, focus: number, real: Real | null = null, how = 0) {
+    render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, plan: number, sky: THREE.Object3D[], notes: THREE.Object3D, focus: number, real: Real | null = null, how = 0, resting = 0, rough = false) {
       uniforms.uPlan.value = plan
       uniforms.uReal.value = real ? how : 0
       if (real && how > 0) {
@@ -294,15 +340,29 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
         target.scissorTest = half
         target.scissor.set(x0, 0, Math.max(1, x1 - x0), h)
       }
-      if (plan < 1) {
-        renderer.setRenderTarget(lit)
+      const still = resting > 0 && plan === 0 && !blank
+      uniforms.uGlow.value = plan < 1 ? 0.132 : 0
+      uniforms.uSqueezed.value = still ? 1 : 0
+      uniforms.tLit.value = still ? sum.texture : lit.texture
+      if (still) {
+        // Begin with the last frame that was seen, so that nothing is seen of the change
+        if (resting === 1) add(latest, 1)
+        renderer.setRenderTarget(single)
         renderer.render(scene, camera)
-        bloom.render(renderer, lit, lit, 0, false)
+        add(single, 1 / (resting + 1))
+        glow.render(sum.texture, w, h, true)
+      } else if (plan < 1) {
+        latest = rough && plan === 0 ? single : lit
+        uniforms.tLit.value = latest.texture
+        renderer.setRenderTarget(latest)
+        renderer.render(scene, camera)
+        glow.render(latest.texture, w, h, false)
+        blank = false
       }
       if (plan > 0) {
         const was = sky.map((o) => o.visible)
         for (const o of sky) o.visible = false
-        notes.visible = true
+        notes.visible = notes.scale.x > 0.01
         scene.traverseVisible((o) => {
           const mesh = o as THREE.Mesh, src = mesh.material as THREE.Material
           if (!src) return

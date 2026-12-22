@@ -8,8 +8,8 @@ export const EARTH_R = 300
 
 const quadVertex = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`
 
-/** Works a texture out once, on the graphics card. */
-export function bake(renderer: THREE.WebGLRenderer, size: number, tile: boolean, fragmentShader: string, uniforms = {}, type: THREE.TextureDataType = THREE.UnsignedByteType) {
+/** Works a texture out once, on the graphics card. `anisotropy` keeps ground that is seen at a flat angle sharp, and is expensive. */
+export function bake(renderer: THREE.WebGLRenderer, size: number, tile: boolean, fragmentShader: string, uniforms = {}, type: THREE.TextureDataType = THREE.UnsignedByteType, anisotropy = 8) {
   const target = new THREE.WebGLRenderTarget(size, size, {
     type,
     depthBuffer: false,
@@ -17,7 +17,7 @@ export function bake(renderer: THREE.WebGLRenderer, size: number, tile: boolean,
     minFilter: THREE.LinearMipmapLinearFilter,
     wrapS: tile ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping,
     wrapT: tile ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping,
-    anisotropy: 8,
+    anisotropy,
   })
   const quad = new FullScreenQuad(new THREE.ShaderMaterial({ vertexShader: quadVertex, fragmentShader: `varying vec2 vUv;\n${noise}\n${fragmentShader}`, uniforms }))
   renderer.setRenderTarget(target)
@@ -66,7 +66,7 @@ const backdropShader = /* glsl */ `
 uniform vec3 uCam, uSun;
 uniform mat3 uGeo;
 uniform sampler2D tLand, tCloud;
-uniform float uTime, uCover, uDay;
+uniform float uTime, uCover, uDay, uShake;
 varying vec3 vDir;
 const float ATM = 1.021, H = .0025, SUN = 4.2;
 const vec3 TAU = vec3(.052, .120, .285) * 1.15; // Rayleigh, straight up
@@ -102,7 +102,7 @@ void main() {
     float mid = hit ? t1 : -b;
     float phaseR = .0597 * (1. + mie * mie);
     float phaseM = .0796 * (1. - .62) / pow(1.62 - 1.58 * mie, 1.5) * 4.;
-    float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+    float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + uShake);
     const float N = 9.;
     for (float i = 0.; i < N; i++) {
       // Steps crowd together where the air is thickest.
@@ -243,6 +243,8 @@ export function createEarth(renderer: THREE.WebGLRenderer, size: number) {
     uTime: { value: 0 },
     uCover: { value: 1 },
     uDay: { value: 1 },
+    /** Moves the grain of the air about, for pictures that are added up. */
+    uShake: { value: 0 },
     tLand: { value: bake(renderer, size, false, landShader, { tMap: { value: map } }) },
     tCloud: { value: bake(renderer, size, true, cloudShader) },
     uUnproject: { value: new THREE.Matrix4() },
