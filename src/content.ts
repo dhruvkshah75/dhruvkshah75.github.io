@@ -74,7 +74,7 @@ export const projects: Project[] = [
     topics: ['deep learning', 'image compression', 'hyperprior', 'range coding'],
     links: [
       { label: 'Source code', href: 'https://github.com/dhruvkshah75/LatentZip' },
-      { label: 'Live demo', href: 'https://dhruvkshah75.github.io/LatentZip/demo/' },
+      { label: 'Live demo', href: 'https://latentzip.vercel.app' },
     ],
   },
   {
