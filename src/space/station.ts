@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { seeded } from '../random.ts'
-import type { OnPaper, Real } from './draft.ts'
+import type { OnPaper } from './draft.ts'
 import { SANS, display } from './gear/gear.ts'
-import { Kit, bar, onRing, pipe, put, shell, sweep, type Materials } from './kit.ts'
+import { tinted } from './batch.ts'
+import { Kit, bar, onRing, pipe, put, shell, sidesFor, sweep, type Materials } from './kit.ts'
 import { LIVERY } from './livery.ts'
 import { occlude } from './occlude.ts'
 import { blanketTextures, foilNormal, hullTextures, ribNormal, solarTexture } from './textures.ts'
@@ -48,7 +49,7 @@ export function stationMaterials(renderer: THREE.WebGLRenderer) {
 }
 export type StationMaterials = ReturnType<typeof stationMaterials>
 
-const cylinder = (r0: number, r1: number, h: number, sides = 20) => new THREE.CylinderGeometry(r0, r1, h, sides)
+const cylinder = (r0: number, r1: number, h: number, sides = 99) => new THREE.CylinderGeometry(r0, r1, h, Math.min(sides, sidesFor(Math.max(r0, r1))))
 /** A place on the ring: `a` degrees along the module, `r` from the hub, `y` up. */
 const ring = (a: number, r: number, y: number, rx = 0, ry = 0, rz = 0) => onRing(RING_R, a * deg, r, y, rx, ry, rz)
 const point = (a: number, r: number, y: number) => new THREE.Vector3().setFromMatrixPosition(ring(a, r, y))
@@ -310,6 +311,12 @@ function buildDoor(s: 1 | -1) {
   return kit
 }
 const hinge = (s: number) => [RING_R + s * Math.cos(HINGE * deg) * SHUT, Math.sin(HINGE * deg) * SHUT]
+const hangs = new THREE.Matrix4(), step = new THREE.Matrix4()
+/** Where half `s` of door `k` is on its module, swung open by `t`. */
+const hung = (k: number, s: number, t: number) => {
+  const [r, y] = hinge(s)
+  return hangs.makeTranslation(0, 0, -RING_R).multiply(step.makeRotationY((-BAY + (BAY / DOORS) * (2 * k + 1)) * deg)).multiply(step.makeTranslation(0, y, r)).multiply(step.makeRotationX(s * t * 1.95))
+}
 
 /** What a draughtsman adds: centre lines, the axis letters at their ends, joints and the overall size. */
 function buildNotes() {
@@ -359,17 +366,31 @@ export function createStation(renderer: THREE.WebGLRenderer, materials: StationM
   // Two hulls, used in turn, each with its own project's equipment and colours on top.
   const hulls = [buildHull(materials, 21), buildHull(materials, 58)]
   for (const h of hulls) occlude(renderer, h)
+  // Every module has four doors in two halves. Shut, all of them are one piece; only a bay that opens has them on their hinges.
+  const halves = ([1, -1] as const).map((s) => {
+    const half = buildDoor(s).build(materials), [r, y] = hinge(s)
+    for (const o of half.children) (o as THREE.Mesh).geometry.translate(0, -y, -(r - RING_R))
+    return { half, s }
+  })
+  const closed = new Kit()
+  for (const { half, s } of halves) for (let k = 0; k < DOORS; k++) for (const o of half.children) closed.add(o.name, (o as THREE.Mesh).geometry, 1, hung(k, s, 0), true)
+  const lid = closed.build(materials)
   const modules = Array.from({ length: MODULES }, (_, i) => {
     const angle = (i / MODULES) * Math.PI * 2
-    const own = { ...materials, paint: materials.paint.clone(), led: materials.led.clone() }
-    own.paint.color.set(LIVERY[i])
-    own.led.color.set(LIVERY[i]).multiplyScalar(2.2)
+    const livery = new THREE.Color(LIVERY[i])
+    const own = { ...materials, paint: tinted(materials.paint, livery), led: tinted(materials.led, livery.clone().multiplyScalar(2.2)) }
     const root = new THREE.Group()
     const kit = new Kit()
     EQUIPMENT[i](kit)
     const equipment = kit.build(own)
     occlude(renderer, equipment, 0.6, 24)
-    root.add(hulls[i % 2].clone(), equipment)
+    const shut = lid.clone(), leaves = halves.flatMap(({ half, s }) => Array.from({ length: DOORS }, (_, k) => {
+      const node = half.clone()
+      node.matrixAutoUpdate = false
+      node.visible = false
+      return { node, k, s }
+    }))
+    root.add(hulls[i % 2].clone(), equipment, shut, ...leaves.map((l) => l.node))
     root.traverse((o) => {
       if (o instanceof THREE.Mesh && (o.name === 'paint' || o.name === 'led')) o.material = own[o.name as 'paint' | 'led']
       if (o instanceof THREE.Mesh && o.name === 'glass') o.castShadow = false
@@ -377,64 +398,23 @@ export function createStation(renderer: THREE.WebGLRenderer, materials: StationM
     root.rotation.y = angle
     root.position.set(Math.sin(angle) * RING_R, 0, Math.cos(angle) * RING_R)
     group.add(root)
-    return { root, angle, materials: own }
+    return { root, angle, shut, leaves }
   })
 
-  // All the bay doors of the ring at once: every door is one instance of the same two halves.
-  const doors = ([1, -1] as const).flatMap((s) =>
-    buildDoor(s).build(materials).children.map((o) => {
-      const part = o as THREE.Mesh, [r, y] = hinge(s)
-      part.geometry.translate(0, -y, -(r - RING_R))
-      const mesh = new THREE.InstancedMesh(part.geometry, part.material, MODULES * DOORS)
-      mesh.castShadow = mesh.receiveShadow = true
-      mesh.frustumCulled = false
-      if (part.name === 'paint') for (let i = 0; i < mesh.count; i++) mesh.setColorAt(i, new THREE.Color(LIVERY[Math.floor(i / DOORS)]))
-      group.add(mesh)
-      return { mesh, s, r, y }
-    }),
-  )
   const notes = buildNotes()
   group.add(notes)
-  const m = new THREE.Matrix4(), turn = new THREE.Matrix4(), away = new THREE.Matrix4().makeTranslation(0, 0, -RING_R)
-  let first = 0
-  /** Puts the doors where their modules are. `open` holds how far each module's bay is open, 0 to 1. */
-  function hang(open: ArrayLike<number>) {
-    modules.forEach(({ root }, i) => {
-      root.updateMatrix()
-      // The doors of the module in front come first in the list, so they can be drawn without the others.
-      const place = (i - first + MODULES) % MODULES
-      for (let k = 0; k < DOORS; k++) {
-        // One after the other, from the middle out
-        const late = Math.abs(k - 1.5) * 0.16
-        const t = THREE.MathUtils.smootherstep(open[i], late, late + 0.68)
-        const a = (-BAY + (BAY / DOORS) * (2 * k + 1)) * deg
-        for (const d of doors) {
-          m.copy(root.matrix).multiply(away).multiply(turn.makeRotationY(a)).multiply(turn.makeTranslation(0, d.y, d.r)).multiply(turn.makeRotationX(d.s * t * 1.95))
-          d.mesh.setMatrixAt(place * DOORS + k, m)
-        }
-      }
-    })
-    for (const d of doors) d.mesh.instanceMatrix.needsUpdate = true
+  /** Hangs the doors of module `i`: 0 is shut, 1 is open. */
+  function hang(i: number, open: number) {
+    const { shut, leaves } = modules[i]
+    shut.visible = open === 0
+    for (const { node, k, s } of leaves) {
+      node.visible = open > 0
+      // One after the other, from the middle out
+      const late = Math.abs(k - 1.5) * 0.16
+      if (open > 0) node.matrix.copy(hung(k, s, THREE.MathUtils.smootherstep(open, late, late + 0.68)))
+    }
   }
-  const tint = new THREE.Color()
   return {
     group, modules, hang, notes,
-    /** Module `i` on its own: what it is made of, and a way to leave out the doors of the others. */
-    alone(i: number): Real {
-      if (first !== i) {
-        first = i
-        for (const { mesh } of doors)
-          if (mesh.instanceColor) {
-            for (let k = 0; k < mesh.count; k++) mesh.setColorAt(k, tint.set(LIVERY[(Math.floor(k / DOORS) + first) % MODULES]))
-            mesh.instanceColor.needsUpdate = true
-          }
-      }
-      return {
-        parts: [modules[i].root, ...doors.map((d) => d.mesh)],
-        only(on) {
-          for (const { mesh } of doors) mesh.count = on ? DOORS : MODULES * DOORS
-        },
-      }
-    },
   }
 }

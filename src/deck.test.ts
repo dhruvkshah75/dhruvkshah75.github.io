@@ -3,10 +3,10 @@ import { test } from 'node:test'
 
 // deck.ts looks at the browser as it loads
 Object.assign(globalThis, { matchMedia: () => ({ matches: false }) })
-const { pace, pusher } = await import('./deck.ts')
+const { pace, pusher, refreshes } = await import('./deck.ts')
 
 /** How often less and how often more was asked for. */
-const feed = (gaps: number[], due?: number) => {
+const feed = (gaps: number[], due = 1 / 60) => {
   let less = 0, more = 0
   const step = pace((l) => (l ? less++ : more++))
   for (const g of gaps) step(g, due)
@@ -23,7 +23,7 @@ test('a few long frames are not a slow machine', () => {
 })
 
 test('frames that are meant to be further apart are not late', () => {
-  assert.equal(feed(Array(200).fill(1 / 30), 0.03)[0], 0)
+  assert.equal(feed(Array(200).fill(1 / 30), 1 / 30)[0], 0)
 })
 
 test('what was given up is tried again after a while', () => {
@@ -34,6 +34,13 @@ test('what was given up is tried again after a while', () => {
 
 test('a covered window, where frames come once a second, is not taken for a slow machine', () => {
   assert.equal(feed(Array(400).fill(0).map((_, i) => (i % 4 ? 0.017 : 1)))[0], 0)
+})
+
+test('no screen is given more than some sixty pictures a second, always in step with it', () => {
+  const rates = (every: number) => [60, 75, 90, 120, 144, 165, 240].map((hz) => Math.round(hz / refreshes(every, 1000 / hz)))
+  assert.deepEqual(rates(16), [60, 75, 45, 60, 48, 55, 60])
+  assert.deepEqual(rates(32), [30, 25, 30, 30, 29, 28, 30])
+  for (const beat of [6.8, 6.94, 7.1]) assert.equal(refreshes(16, beat), 3, 'a beat that was not measured quite exactly')
 })
 
 /** Feeds [time, delta] pairs and returns the turns made. A turn locks the wheel for `lock` ms, as travel does. */

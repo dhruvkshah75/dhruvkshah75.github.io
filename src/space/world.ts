@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { seeded } from '../random.ts'
+import { createBatches } from './batch.ts'
 import { createDraft } from './draft.ts'
 import { createEarth, EARTH_R } from './earth.ts'
 import { cfast } from './gear/cfast.ts'
@@ -87,6 +88,7 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean, tight = s
   const renderer = new THREE.WebGLRenderer({ canvas })
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace // draft.ts does the final conversion itself
   renderer.shadowMap.enabled = true
+  renderer.debug.checkShaderErrors = import.meta.env.DEV // asking for every one of them takes time
   renderer.setClearColor(0, 1)
   const draft = createDraft(renderer)
 
@@ -177,6 +179,8 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean, tight = s
   // Light reaches everything, also when only one part of the scene is being drawn.
   for (const l of [key, rim, fill]) l.layers.enableAll()
 
+  const batches = createBatches(scene)
+
   const center = new THREE.Vector3()
   const target = new THREE.Vector3()
   const geo = new THREE.Matrix4()
@@ -194,15 +198,17 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean, tight = s
   let called = -1, contact = false
   /** The module that shows as real in the middle of the drawing, and how far it does. */
   let real = 0, reality = 0
-  /** Has the page come to rest? Then it is always drawn with every dot the screen has; only a picture on the move may do with fewer. */
-  let settled = false, brisk = 1, ratio = 1
-  /** On the drawing board there are more dots than the screen has, `fine` of them for every one, for finer lines. */
-  const FINE = tight ? 1.25 : 1.7
-  let fine = FINE
+  /** Has the page come to rest? Only then a drawing gets its extra dots, and a very fine screen all of its own. */
+  let settled = false, onPaper = false, ratio = 1
+  /** On the drawing board there are more dots than the screen has, so many for every one, for finer lines. */
+  const FINE = tight ? 1 : 1.7
   /** The camera without the shift that finer pictures need: what is pinned to the scene must not shake with it. */
   const view = new THREE.Matrix4()
   let width = 1
   let height = 1
+  let had = ''
+  /** The machine that is the only thing moving. */
+  let alive: (typeof gears)[number] | null = null
   let frames = 0
 
   function resize() {
@@ -212,13 +218,19 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean, tight = s
     // them, which tablets and phones are short of.
     const upTo = (dots: number, most: number) => Math.min(devicePixelRatio, most, Math.sqrt(dots / (width * height)))
     const moving = Math.max(upTo(tight ? 1.6e6 : 3.7e6, 1.5), Math.min(devicePixelRatio, 1))
-    ratio = !settled ? moving * brisk : pose.plan === 1 ? Math.max(moving, Math.min(devicePixelRatio * fine, 2, Math.sqrt((tight ? 2.6e6 : 6e6) / (width * height)))) : Math.max(moving, upTo(4e6, 2))
+    ratio = !settled ? moving : pose.plan === 1 ? Math.max(moving, Math.min(devicePixelRatio * FINE, 2, Math.sqrt((tight ? 4e6 : 6e6) / (width * height)))) : Math.max(moving, upTo(4e6, 2))
+    camera.aspect = width / height
+    // Giving the canvas a size empties it, also when it is the one it has.
+    const fine = settled && pose.plan === 1, size = [width, height, ratio, fine].join()
+    if (size === had) return
+    had = size
     renderer.setPixelRatio(ratio)
     renderer.setSize(width, height, false)
+    // Exactly the dots there are: at a crooked ratio the picture would be stretched by one, and lose its edge.
+    renderer.setViewport(0, 0, canvas.width / ratio, canvas.height / ratio)
     const px = renderer.getPixelRatio()
     sky.uniforms.uPx.value = px
-    draft.setSize(canvas.width, canvas.height, px, px >= devicePixelRatio * 1.4 ? 0 : 2)
-    camera.aspect = width / height
+    draft.setSize(canvas.width, canvas.height, px, fine)
   }
 
   const sphere = (az: number, el: number, out: THREE.Vector3) =>
@@ -245,6 +257,7 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean, tight = s
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
     }
     earth.uniforms.uShake.value = resting * 0.618
+    earth.uniforms.uSteps.value = resting ? 9 : 5
 
     // Earth
     const tilt = p.tilt * rad, swing = -p.swing * rad
@@ -311,8 +324,8 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean, tight = s
     })
     if (hovered >= 0 && hovered === real) reality = damp(reality, 1, 6, dt)
     else if ((reality = damp(reality, 0, 11, dt)) < 0.03 && hovered >= 0) real = hovered
-    const alone = p.plan > 0 && reality > 0.02 ? station.alone(real) : null
-    station.hang(open)
+    const front = station.modules[real].root, alone = p.plan > 0 && reality > 0.02 ? { parts: [front, ...batches.meshes], only: (on: boolean) => batches.sync(on ? front : null) } : null
+    open.forEach((o, i) => station.hang(i, o))
     // The axes belong to the drawing of the whole ring, not to the one of a single module.
     station.notes.scale.setScalar(Math.max(1e-3, 1 - p.clear * 1.6))
     // Letters stand upright whichever way the ring is turned.
@@ -357,9 +370,19 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean, tight = s
     draft.uniforms.uPaper.value.set(-p.spin * 9, 0)
     if (!draw) return
     draft.uniforms.uFade.value = p.light
-    // On the move a shadow may be one picture late: nobody sees it, and it saves drawing the station twice every time.
-    renderer.shadowMap.autoUpdate = !resting && (settled || ++frames % 2 === 0)
-    draft.render(scene, camera, p.plan, [sky.stars, moon.mesh], station.notes, dist, alone, reality, resting, brisk < 1)
+    // On the move only the big parts throw shadows, and those may be one picture late. Once all is still, everything does.
+    renderer.shadowMap.autoUpdate = resting ? resting === 1 : !!alone || ++frames % 2 === 0
+    for (const b of batches.meshes) b.castShadow = b.userData.casts && (resting > 0 || !!alone || !b.userData.small)
+    // On a project's own page nothing but its machine moves any more.
+    const gear = settled && p.plan === 1 && p.clear === 1 ? gears.find((g) => g.root.visible) : null
+    if (gear && gear === alive) for (const o of [gear.root, lamp]) o.updateMatrixWorld()
+    else {
+      scene.updateMatrixWorld()
+      batches.sync()
+    }
+    alive = gear ?? null
+    const act = gear ? { root: gear.root, parts: [gear.root, ...batches.meshes], only: (on: boolean) => batches.sync(on ? gear.root : null), room: around(gear.root.parent!) } : null
+    draft.render(scene, camera, p.plan, [sky.stars, moon.mesh], station.notes, dist, alone, reality, resting, act)
   }
 
   // Where the pointer meets the plane of the ring tells which module it is over.
@@ -378,6 +401,13 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean, tight = s
     return hovered
   }
 
+  /** The part of the window a module and all that goes on above it take up, as shares: left, right, top and bottom. */
+  function around(module: THREE.Object3D) {
+    const all = [[-6.7, 6, 0], [6.7, 6, 0], [-6.7, -1.3, 2.6], [6.7, -1.3, 2.6]].map(([x, y, z]) => toScreen(module.localToWorld(at.set(x, y, z))))
+    const x = all.map((p) => p.x / width), y = all.map((p) => p.y / height)
+    return [Math.min(...x) - 0.015, Math.max(...x) + 0.015, Math.min(...y) - 0.015, Math.max(...y) + 0.015]
+  }
+
   /** Screen position, in CSS pixels, of a point in the scene. */
   const screen = new THREE.Vector3()
   function toScreen(point: THREE.Vector3) {
@@ -389,8 +419,9 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean, tight = s
     pose, renderer, scene, camera, station, satellite, gears, letters, materials, pointer, sky, draft, earth, center, geo,
     resize, update, hover, toScreen,
     set settled(on: boolean) {
-      if (on === settled) return
+      if (on === settled && onPaper === (pose.plan === 1)) return
       settled = on
+      onPaper = pose.plan === 1
       resize()
       // What only the other kind of page needs would sit in memory for nothing.
       if (on) draft.free(pose.plan === 1)
@@ -398,27 +429,25 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean, tight = s
     set called(i: number) { called = i },
     set contact(on: boolean) { contact = on },
     ships, visitor,
-    /** Draws everything there is once, both ways, wherever it is, so that every shader, shape and texture is ready. */
-    warm() {
-      const was: [THREE.Object3D, boolean, boolean][] = []
-      scene.traverse((o) => {
-        was.push([o, o.visible, o.frustumCulled])
-        o.visible = true
-        o.frustumCulled = false
-      })
-      renderer.compile(scene, camera)
-      draft.render(scene, camera, 0.5, [], station.notes, 40)
-      for (const [o, visible, culled] of was) Object.assign(o, { visible, frustumCulled: culled })
+    /** Has the shaders of everything built, for the lit look or the one on paper, without waiting for them. */
+    prepare(paper: boolean) {
+      scene.traverse((o) => void ((o as THREE.Mesh).material && o.layers.mask && draft.prepare(o, paper, scene, camera)))
     },
-    /**
-     * For machines that cannot keep up, and back again when they can: a picture on the move gets coarser, and a drawing gives
-     * up its extra dots. A page at rest always has every dot of the screen.
-     */
-    ease(less: boolean) {
-      const was = brisk + fine
-      if (!settled) brisk = less ? Math.max(0.7, brisk - 0.15) : Math.min(1, brisk + 0.15)
-      else if (pose.plan === 1) fine = less ? Math.max(1, fine * 0.84) : Math.min(FINE, fine / 0.84)
-      if (brisk + fine !== was) resize()
+    /** The same a little at a time, down to the last question three.js has about each shader, so that no page has to wait for one. */
+    prepareSlowly(paper: boolean) {
+      const all: THREE.Object3D[] = [], asked = new Set<THREE.WebGLProgram>()
+      scene.traverse((o) => void ((o as THREE.Mesh).material && o.layers.mask && all.push(o)))
+      const step = () => {
+        for (const o of all.splice(0, 4)) draft.prepare(o, paper, scene, camera)
+        const left = renderer.info.programs!.filter((p) => !asked.has(p)), done = left.find((p) => (p as unknown as { isReady(): boolean }).isReady())
+        if (done) {
+          asked.add(done)
+          done.getUniforms()
+          done.getAttributes()
+        }
+        if (all.length || left.length) setTimeout(step, 25)
+      }
+      step()
     },
   }
 }

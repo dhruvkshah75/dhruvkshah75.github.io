@@ -26,16 +26,16 @@ export const clock = {
 }
 
 /**
- * Watches the time between frames. It asks for less when most of them come late, and for more again once all has gone
- * well for a while; after each relapse it waits longer before it tries. A gap of a quarter of a second is a covered
- * window, not a slow machine, so it only starts the count again. `due` is how far apart frames are meant to be.
+ * Watches the time between pictures, which are meant to come `due` seconds apart. It asks for fewer when most of them come
+ * late, and for more again once all has gone well for a while; after each relapse it waits longer before it tries. A gap
+ * of a quarter of a second is a covered window, not a slow machine, so it only starts the count again.
  */
 export function pace(ease: (less: boolean) => void) {
   let frames = 0, late = 0, good = 0, wait = 6, tried = false
-  return (gap: number, due = 0) => {
+  return (gap: number, due: number) => {
     if (gap > 0.25) return void (frames = late = 0)
     good += gap
-    if (gap > Math.max(1 / 47, due * 1.35)) late++
+    if (gap > due * 1.35) late++
     if (++frames < 40) return
     if (late > 24) {
       ease(true)
@@ -50,6 +50,9 @@ export function pace(ease: (less: boolean) => void) {
     frames = late = 0
   }
 }
+
+/** How many refreshes of a screen one picture stays up, if it should last about `every` ms. `beat` is the time from one refresh to the next. */
+export const refreshes = (every: number, beat: number) => Math.max(1, Math.ceil(every / beat - 0.22))
 
 /** How much wheel movement, in pixels, amounts to one deliberate push. */
 const PUSH = 150

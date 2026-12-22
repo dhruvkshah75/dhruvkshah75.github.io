@@ -12,4 +12,6 @@ export default defineConfig({
     },
   ],
   build: { target: 'es2022', chunkSizeWarningLimit: 900 },
+  // Not part of the site: tools, pictures and other working copies
+  server: { watch: { ignored: ['**/.tools/**', '**/.claude/**'] } },
 })
