@@ -27,6 +27,49 @@ export function wrapUV(g: THREE.BufferGeometry, around: number, along: number) {
   return g
 }
 
+/** How many sides a round part needs to stay within a sixth of a dot of a true circle, as close as any page comes to it. */
+export const sidesFor = (r: number) => Math.min(72, Math.max(6, Math.ceil(Math.PI / Math.acos(1 - 0.002 / Math.max(r, 0.004)))))
+
+/**
+ * Puts corners that are the same in every respect together. The graphics card then works each of them out once instead of
+ * once for every face around it, and that is most of the work these models are.
+ */
+export function weld(g: THREE.BufferGeometry) {
+  const all = Object.entries(g.attributes) as [string, THREE.BufferAttribute][], count = all[0][1].count, index = g.index!
+  const fields = all.map(([, a]) => {
+    const values = a.array as Float32Array
+    for (let i = 0; i < values.length; i++) values[i] += 0 // no minus zeros
+    return { bits: new Int32Array(values.buffer, values.byteOffset, values.length), n: a.itemSize }
+  })
+  let size = 1024
+  while (size < count * 2) size *= 2
+  const table = new Int32Array(size).fill(-1), to = new Uint32Array(count), kept = new Uint32Array(count)
+  let n = 0
+  const same = (i: number, j: number) => {
+    for (const { bits, n } of fields) for (let k = 0; k < n; k++) if (bits[i * n + k] !== bits[j * n + k]) return false
+    return true
+  }
+  for (let i = 0; i < count; i++) {
+    let h = 0
+    for (const { bits, n } of fields) for (let k = 0; k < n; k++) h = Math.imul(h ^ bits[i * n + k], 0x9e3779b1) ^ (h >>> 13)
+    let at = (h ^ (h >>> 16)) & (size - 1)
+    while (table[at] >= 0 && !same(i, kept[table[at]])) at = (at + 1) & (size - 1)
+    if (table[at] < 0) {
+      table[at] = n
+      kept[n++] = i
+    }
+    to[i] = table[at]
+  }
+  for (const [name, a] of all) {
+    const values = new Float32Array(n * a.itemSize)
+    for (let i = 0; i < n; i++) for (let k = 0; k < a.itemSize; k++) values[i * a.itemSize + k] = a.array[kept[i] * a.itemSize + k]
+    g.setAttribute(name, new THREE.BufferAttribute(values, a.itemSize))
+  }
+  const faces = n > 65535 ? new Uint32Array(index.count) : new Uint16Array(index.count)
+  for (let i = 0; i < faces.length; i++) faces[i] = to[index.array[i]]
+  return g.setIndex(new THREE.BufferAttribute(faces, 1))
+}
+
 type Outline = number[][]
 
 /**
@@ -95,18 +138,19 @@ const up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1)
 export class Kit {
   private parts = new Map<string, THREE.BufferGeometry[]>()
 
-  /** Adds a finished geometry. `tone` multiplies the material's colour. */
-  add(material: string, geometry: THREE.BufferGeometry, tone: number | string = 1, matrix?: THREE.Matrix4) {
+  /** Adds a finished geometry. `tone` multiplies the material's colour, unless it has been stained before. */
+  add(material: string, geometry: THREE.BufferGeometry, tone: number | string = 1, matrix?: THREE.Matrix4, stained = false) {
     const g = geometry.clone()
-    // Corners that are shared stay shared, so the graphics card works each one out only once.
-    if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i))
-    for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name)
+    if (!g.index) g.setIndex(new THREE.BufferAttribute(Uint32Array.from({ length: g.attributes.position.count }, (_, i) => i), 1))
+    for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', ...(stained ? ['color'] : [])].includes(name)) g.deleteAttribute(name)
     if (matrix) g.applyMatrix4(matrix)
     if (typeof tone === 'number') tones.setRGB(tone, tone, tone)
     else tones.set(tone)
-    const color = new Float32Array(g.attributes.position.count * 3)
-    for (let i = 0; i < color.length; i += 3) tones.toArray(color, i)
-    g.setAttribute('color', new THREE.BufferAttribute(color, 3))
+    if (!stained) {
+      const color = new Float32Array(g.attributes.position.count * 3)
+      for (let i = 0; i < color.length; i += 3) tones.toArray(color, i)
+      g.setAttribute('color', new THREE.BufferAttribute(color, 3))
+    }
     const list = this.parts.get(material)
     if (list) list.push(g)
     else this.parts.set(material, [g])
@@ -127,7 +171,7 @@ export class Kit {
   build(materials: Materials, shadows = true) {
     const group = new THREE.Group()
     for (const [name, list] of this.parts) {
-      const mesh = new THREE.Mesh(mergeGeometries(list), materials[name])
+      const mesh = new THREE.Mesh(weld(mergeGeometries(list)), materials[name])
       mesh.name = name
       mesh.castShadow = mesh.receiveShadow = shadows && !(materials[name] instanceof THREE.MeshBasicMaterial)
       group.add(mesh)

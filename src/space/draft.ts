@@ -39,20 +39,27 @@ function onPaper(o: THREE.Object3D, src: THREE.Material & { color?: THREE.Color;
     polygonOffsetFactor: src.polygonOffsetFactor,
     transparent: !solid,
     ...(solid ? { blending: THREE.NoBlending } : { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }),
-    defines: { ...(map && { [given?.lines ? 'LINES' : given?.shape ? 'SHAPE' : 'MAP']: '' }), ...(solid && { SOLID: '' }), ...(relief && { RELIEF: given.relief!.toFixed(2) }), WASH: (given?.wash ?? 0).toFixed(2), TONE: given?.color ? '(.80 + .20 * vTone / max(max(vTone.r, vTone.g), max(vTone.b, .35)))' : 'vTone', ...(o instanceof THREE.Points && { DOTS: '' }) },
-    uniforms: { uColor: { value: color }, uMap: { value: map ?? null }, uRelief: { value: relief || null }, uAlpha: { value: 1 }, uSize: { value: src.size ?? 1 }, uFocus: { value: 1 }, uScale: { value: 1 } },
+    defines: { ...(map && { [given?.lines ? 'LINES' : given?.shape ? 'SHAPE' : 'MAP']: '' }), ...(solid && { SOLID: '' }), ...(relief && { RELIEF: '' }), ...(o instanceof THREE.Points && { DOTS: '' }) },
+    uniforms: { uColor: { value: color }, uMap: { value: map ?? null }, uRelief: { value: relief || null }, uInk: { value: given?.relief ?? 0 }, uWash: { value: given?.wash ?? 0 }, uStain: { value: given?.color ? 1 : 0 }, uAlpha: { value: 1 }, uSize: { value: src.size ?? 1 }, uFocus: { value: 1 }, uScale: { value: 1 } },
     vertexShader: /* glsl */ `
       uniform float uSize, uScale;
       out vec3 vN, vTone;
       out vec2 vAt;
+      #include <batching_pars_vertex>
       void main() {
-        vec4 p = vec4(position, 1.);
-        vec3 n = normal;
+        mat4 own = mat4(1.);
         #ifdef USE_INSTANCING
-          p = instanceMatrix * p;
-          n = mat3(instanceMatrix) * n;
+          own = instanceMatrix;
         #endif
+        #ifdef USE_BATCHING
+          own = getBatchingMatrix(getIndirectIndex(gl_DrawID));
+        #endif
+        vec4 p = own * vec4(position, 1.);
+        vec3 n = mat3(own) * normal;
         vTone = vec3(1.);
+        #ifdef USE_BATCHING_COLOR
+          vTone *= getBatchingColor(getIndirectIndex(gl_DrawID)).rgb;
+        #endif
         #ifdef USE_COLOR
           vTone *= color;
         #endif
@@ -64,10 +71,7 @@ function onPaper(o: THREE.Object3D, src: THREE.Material & { color?: THREE.Color;
         vec4 mv = modelViewMatrix * p;
         gl_Position = projectionMatrix * mv;
         // What has been put away is only made very small. Its outline would still leave a dot, so it is left out.
-        mat4 whole = modelMatrix;
-        #ifdef USE_INSTANCING
-          whole = whole * instanceMatrix;
-        #endif
+        mat4 whole = modelMatrix * own;
         if (max(length(whole[0].xyz), max(length(whole[1].xyz), length(whole[2].xyz))) < .02) gl_Position = vec4(0., 0., 2., 1.);
         #ifdef DOTS
           gl_PointSize = uSize * uScale / -mv.z;
@@ -76,7 +80,7 @@ function onPaper(o: THREE.Object3D, src: THREE.Material & { color?: THREE.Color;
     fragmentShader: /* glsl */ `
       uniform vec3 uColor;
       uniform sampler2D uMap, uRelief;
-      uniform float uAlpha, uFocus;
+      uniform float uAlpha, uFocus, uInk, uWash, uStain;
       in vec3 vN, vTone;
       in vec2 vAt;
       layout(location = 0) out vec4 oFlat;
@@ -84,7 +88,7 @@ function onPaper(o: THREE.Object3D, src: THREE.Material & { color?: THREE.Color;
       ${toSRGB}
       void main() {
         // The stain on a part only shows as a hint of tone, unless its colour means something.
-        vec4 c = vec4(uColor * TONE, uAlpha);
+        vec4 c = vec4(uColor * mix(vTone, .80 + .20 * vTone / max(max(vTone.r, vTone.g), max(vTone.b, .35)), uStain), uAlpha);
         #ifdef MAP
           c *= texture(uMap, vAt);
         #endif
@@ -95,14 +99,14 @@ function onPaper(o: THREE.Object3D, src: THREE.Material & { color?: THREE.Color;
         #ifdef SHAPE
           c.a *= texture(uMap, vAt).a;
         #endif
-        c.rgb = mix(toSRGB(clamp(c.rgb, 0., 1.)), vec3(1.), WASH);
+        c.rgb = mix(toSRGB(clamp(c.rgb, 0., 1.)), vec3(1.), uWash);
         #ifdef LINES
           c.rgb = mix(c.rgb, vec3(.075, .175, .42), smoothstep(.10, .38, dot(texture(uMap, vAt).rgb, vec3(.333))) * .42);
         #endif
         #ifdef RELIEF
           // Wherever the surface is not level there is a seam, a rivet or a rib: ink it.
           float cut = length(texture(uRelief, vAt, -.7).xy * 2. - 1.);
-          c.rgb = mix(c.rgb, vec3(.12, .24, .52), smoothstep(.12, .50, cut) * RELIEF);
+          c.rgb = mix(c.rgb, vec3(.12, .24, .52), smoothstep(.12, .50, cut) * uInk);
         #endif
         #ifdef SOLID
           vec3 n = normalize(gl_FrontFacing ? vN : -vN);
@@ -123,16 +127,29 @@ export interface Real {
   only(on: boolean): void
 }
 
+/** What goes on moving in a drawing that stands still otherwise. `only` hides whatever shares its meshes. */
+export interface Act {
+  root: THREE.Object3D
+  parts: THREE.Object3D[]
+  /** Shows it alone, or all the rest without it. */
+  only(on: boolean): void
+  /** Where it stays, as shares of the window: left, right, top and bottom. */
+  room: number[]
+}
+
 export function createDraft(renderer: THREE.WebGLRenderer) {
   const lit = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
   const sheet = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, count: 2 })
   sheet.textures[0].type = THREE.UnsignedByteType
+  // While only a machine moves, everything else is drawn once and kept: the sheet without the machine, and the finished page.
+  const base = sheet.clone(), page = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  /** The machine that was left out of what is kept. */
+  let kept: THREE.Object3D | null = null, wasReal = false
   /** Marks the one thing that is shown as it really is in the middle of the drawing. */
   const mask = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
   const glow = createGlow(renderer)
-  // Once the picture rests, every frame is drawn a fraction of a dot to one side, without edge smoothing, and added to the
-  // ones before. That is cheaper than a single smoothed frame, and after a few of them far finer.
-  const single = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
+  // Once the picture rests, every frame is drawn a fraction of a dot to one side and added to the ones before. After a few of
+  // them the picture is far finer than any smoothing could make it.
   const sum = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false })
   const adding = { tFrom: { value: lit.texture }, uShare: { value: 1 } }
   const adder = new FullScreenQuad(
@@ -151,10 +168,8 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
     adder.render(renderer)
     renderer.autoClear = auto
   }
-  /** After a change of size there is no frame yet to begin with. */
-  let blank = true
-  /** Where the last picture on the move was drawn. */
-  let latest = lit
+  /** After a change of size there is nothing on the screen. */
+  let blank = true, turn = 0, added = 0
 
   const uniforms = {
     tLit: { value: lit.texture },
@@ -197,6 +212,21 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
         }
 
         vec3 near(vec2 px) { vec3 c = texture2D(tLit, vUv + px / uSize).rgb; return uSqueezed > .5 ? c : squeeze(min(c, 400.)); }
+        /** A picture on the move has one sample for every dot. The steps in it are smoothed along the edge they belong to, and only there. */
+        vec3 smoothed() {
+          vec3 c = near(vec2(0.)), a = near(vec2(-.5, .5)), b = near(vec2(.5)), d = near(vec2(-.5)), e = near(vec2(.5, -.5));
+          float lc = bright(c), la = bright(a), lb = bright(b), ld = bright(d), le = bright(e);
+          float low = min(min(la, lb), min(ld, le)), high = max(max(la, lb), max(ld, le));
+          // No edge runs through here: a surface, or something as small as a rivet. That is made crisper instead.
+          if (high - low < max(.04, high * .16)) return release(clamp(c + (c - (a + b + d + e) * .25) * .55, 0., .9975));
+          low = min(low, lc);
+          high = max(high, lc);
+          vec2 way = vec2(ld + le - la - lb, la + ld - lb - le);
+          way = clamp(way / (min(abs(way.x), abs(way.y)) + max((la + lb + ld + le) * .03, .008)), -8., 8.);
+          vec3 inner = .5 * (near(way * -.1667) + near(way * .1667)), wide = .5 * inner + .25 * (near(way * -.5) + near(way * .5));
+          float l = bright(wide);
+          return release(l < low || l > high ? inner : wide);
+        }
         /** The lit picture, a little sharper: the more there is still room for contrast, the more. */
         vec3 crisp() {
           vec3 c = near(vec2(0.)), a = near(vec2(0., 1.)), b = near(vec2(0., -1.)), d = near(vec2(-1., 0.)), e = near(vec2(1., 0.));
@@ -229,7 +259,7 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
           float cut = uReal > 0. ? texture2D(tMask, vUv).a * uReal : 0.;
           vec2 ink = uPlan > 0. ? lines() : vec2(0.);
           if (paper < 1. || cut > 0.) {
-            real = toSRGB(ACESFilmicToneMapping((crisp() + texture2D(tGlow, vUv).rgb * uGlow) * uFade));
+            real = toSRGB(ACESFilmicToneMapping(((uSqueezed > .5 || uPlan >= 1. ? crisp() : smoothed()) + texture2D(tGlow, vUv).rgb * uGlow) * uFade));
             // Ahead of the paper the drawing already shows, as lines of light on the real thing.
             float ahead = uPlan <= 0. ? 0. : smoothstep(front + .20, front, s) * step(front, s);
             real = mix(real, real * .55, ahead * .7) + vec3(.42, .72, 1.) * max(ink.x * .9, ink.y) * ahead;
@@ -277,43 +307,81 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
   )
 
   const white = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })
-  const stand = new WeakMap<THREE.Material, THREE.ShaderMaterial>()
+  /** Copies a part of one target, with its depth, to another one or to the screen. */
+  function copy(from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget | null, x0: number, y0: number, x1: number, y1: number) {
+    const gl = renderer.getContext() as WebGL2RenderingContext, { state } = renderer
+    const buffer = (t: THREE.WebGLRenderTarget) => (renderer.properties.get(t) as { __webglFramebuffer: WebGLFramebuffer }).__webglFramebuffer
+    renderer.setRenderTarget(to)
+    state.setScissorTest(false)
+    state.bindFramebuffer(gl.READ_FRAMEBUFFER, buffer(from))
+    state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to && buffer(to))
+    const all = from.textures.map((_, i) => gl.COLOR_ATTACHMENT0 + i)
+    all.forEach((one, i) => {
+      gl.readBuffer(one)
+      if (to) gl.drawBuffers(all.map((a) => (a === one ? a : gl.NONE)))
+      gl.blitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, gl.COLOR_BUFFER_BIT | (to && !i ? gl.DEPTH_BUFFER_BIT : 0), gl.NEAREST)
+    })
+    gl.readBuffer(all[0])
+    if (to) gl.drawBuffers(all)
+    state.bindFramebuffer(gl.READ_FRAMEBUFFER, null)
+  }
+
+  /** One for each way of drawing a material: single meshes, instances and batches. Shared, they would be prepared anew all the time. */
+  const stands = Array.from({ length: 3 }, () => new WeakMap<THREE.Material, THREE.ShaderMaterial>())
+  /** What `o` is drawn with on paper. */
+  function standFor(o: THREE.Object3D, src: THREE.Material) {
+    const stand = stands[o instanceof THREE.BatchedMesh ? 2 : o instanceof THREE.InstancedMesh ? 1 : 0]
+    let m = stand.get(src)
+    if (!m) stand.set(src, (m = (src.userData.onPaper as THREE.ShaderMaterial | undefined) ?? onPaper(o, src)))
+    return m
+  }
   const swapped: [THREE.Mesh, THREE.Material][] = []
   let scale = 1
 
   return {
     uniforms,
-    /** `samples` smooths edges. Drawn with more dots than the screen has, they need none. */
-    setSize(width: number, height: number, px: number, samples: number) {
-      for (const t of [lit, sheet, mask]) t.samples = samples
+    /** Fine ink lines need their edges smoothed, unless there are more dots than the screen has anyway. */
+    setSize(width: number, height: number, px: number, fine: boolean) {
+      for (const t of [sheet, mask]) t.samples = fine ? 0 : 2
       lit.setSize(width, height)
       sheet.setSize(width, height)
       mask.setSize(width, height)
-      single.setSize(width, height)
+      base.setSize(width, height)
+      page.setSize(width, height)
+      kept = null
       sum.setSize(width, height)
       glow.setSize(width, height)
       blank = true
+      added = 0
       uniforms.uSize.value.set(width, height)
       uniforms.uPx.value = px
       scale = height
     },
+    /** Has the shader of `o` built, for one look or the other, without waiting for it. */
+    prepare(o: THREE.Object3D, paper: boolean, scene: THREE.Scene, camera: THREE.Camera) {
+      const mesh = o as THREE.Mesh, src = mesh.material as THREE.Material
+      if (paper) mesh.material = standFor(o, src)
+      renderer.compile(o, camera, scene)
+      mesh.material = src
+    },
     /** Gives back the memory that only the other look needs. It is taken again when it is called for. */
     free(paper: boolean) {
-      for (const t of paper ? [single, sum] : [sheet, mask]) t.dispose()
+      for (const t of paper ? [sum] : [sheet, mask, base, page]) t.dispose()
+      kept = null
     },
     /**
      * `sky` is what only a camera can see, `notes` what only the draughtsman adds. `focus` is the distance to what is being drawn. `real` is the
      * one thing in the drawing to show as it really is, and `how` much of it. `resting` counts the frames since the lit picture came to
-     * rest; `rough` leaves the edges of a moving one as they are.
+     * rest. `act` is there while nothing but a machine moves.
      */
-    render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, plan: number, sky: THREE.Object3D[], notes: THREE.Object3D, focus: number, real: Real | null = null, how = 0, resting = 0, rough = false) {
+    render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, plan: number, sky: THREE.Object3D[], notes: THREE.Object3D, focus: number, real: Real | null = null, how = 0, resting = 0, act: Act | null = null) {
       uniforms.uPlan.value = plan
       uniforms.uReal.value = real ? how : 0
       if (real && how > 0) {
         const all: THREE.Object3D[] = []
         for (const part of real.parts)
           part.traverseVisible((o) => {
-            if (!(o as THREE.Mesh).material) return
+            if (!(o as THREE.Mesh).material || !o.layers.mask) return
             all.push(o)
             o.layers.enable(1)
           })
@@ -339,41 +407,15 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
         camera.layers.mask = seen
         for (const o of all) o.layers.disable(1)
       }
-      // While the paper is on its way each look is only drawn on its own side of the edge.
-      const front = -0.03 + 1.25 * plan, half = plan > 0 && plan < 1, w = lit.width, h = lit.height
-      const from = half ? Math.max(0, Math.floor(((front - 0.07) / 0.94) * w)) : 0, to = half ? Math.min(w, Math.ceil(((front + 0.21) / 0.94) * w)) : w
-      for (const [target, x0, x1] of [[lit, from, w], [sheet, 0, to]] as const) {
-        target.scissorTest = half
-        target.scissor.set(x0, 0, Math.max(1, x1 - x0), h)
-      }
-      const still = resting > 0 && plan === 0 && !blank
-      uniforms.uGlow.value = plan < 1 ? 0.132 : 0
-      uniforms.uSqueezed.value = still ? 1 : 0
-      uniforms.tLit.value = still ? sum.texture : lit.texture
-      if (still) {
-        // Begin with the last frame that was seen, so that nothing is seen of the change
-        if (resting === 1) add(latest, 1)
-        renderer.setRenderTarget(single)
-        renderer.render(scene, camera)
-        add(single, 1 / (resting + 1))
-        glow.render(sum.texture, w, h, true)
-      } else if (plan < 1) {
-        latest = rough && plan === 0 ? single : lit
-        uniforms.tLit.value = latest.texture
-        renderer.setRenderTarget(latest)
-        renderer.render(scene, camera)
-        glow.render(latest.texture, w, h, false)
-        blank = false
-      }
-      if (plan > 0) {
+      /** Draws what the camera sees as an architect would. */
+      const ink = (target: THREE.WebGLRenderTarget) => {
         const was = sky.map((o) => o.visible)
         for (const o of sky) o.visible = false
         notes.visible = notes.scale.x > 0.01
         scene.traverseVisible((o) => {
           const mesh = o as THREE.Mesh, src = mesh.material as THREE.Material
-          if (!src) return
-          let m = stand.get(src)
-          if (!m) stand.set(src, (m = (src.userData.onPaper as THREE.ShaderMaterial | undefined) ?? onPaper(o, src)))
+          if (!src || !o.layers.test(camera.layers)) return
+          const m = standFor(o, src)
           if (!src.userData.onPaper) {
             m.uniforms.uAlpha.value = src.opacity
             m.uniforms.uFocus.value = focus
@@ -384,7 +426,7 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
         })
         const { shadowMap } = renderer, auto = shadowMap.autoUpdate
         shadowMap.autoUpdate = false
-        renderer.setRenderTarget(sheet)
+        renderer.setRenderTarget(target)
         renderer.setClearAlpha(0)
         renderer.render(scene, camera)
         shadowMap.autoUpdate = auto
@@ -392,6 +434,73 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
         swapped.length = 0
         notes.visible = false
         sky.forEach((o, i) => (o.visible = was[i]))
+      }
+      // While the paper is on its way each look is only drawn on its own side of the edge.
+      const front = -0.03 + 1.25 * plan, half = plan > 0 && plan < 1, w = lit.width, h = lit.height
+      const from = half ? Math.max(0, Math.floor(((front - 0.07) / 0.94) * w)) : 0, to = half ? Math.min(w, Math.ceil(((front + 0.21) / 0.94) * w)) : w
+      for (const [target, x0, x1] of [[lit, from, w], [sheet, 0, to]] as const) {
+        target.scissorTest = half
+        target.scissor.set(x0, 0, Math.max(1, x1 - x0), h)
+      }
+      if (plan < 1) {
+        const still = resting > 0 && plan === 0
+        renderer.setRenderTarget(lit)
+        renderer.render(scene, camera)
+        // The first one takes the place of whatever was there before.
+        if (still) add(lit, 1 / ++added)
+        else added = 0
+        // The first few alone are still rougher than what is on show, and after that not every step has to be seen.
+        if (still && added % 4 && !blank) return
+        const fine = added >= 4, from = fine ? sum : lit
+        uniforms.tLit.value = from.texture
+        uniforms.uSqueezed.value = fine ? 1 : 0
+        // The glow is soft enough to be one picture late.
+        if (fine || blank || ++turn % 2) glow.render(from.texture, w, h, fine)
+        blank = false
+      } else {
+        uniforms.tLit.value = lit.texture
+        uniforms.uSqueezed.value = 0
+      }
+      uniforms.uGlow.value = plan < 1 ? 0.132 : 0
+      if (kept !== act?.root) kept = null
+      if (plan > 0 && !act) ink(sheet)
+      if (act) {
+        const isReal = !!real && how > 0, whole = !kept || isReal || wasReal, { room, root, parts, only } = act
+        const x0 = whole ? 0 : Math.max(0, Math.floor(room[0] * w)), x1 = whole ? w : Math.min(w, Math.ceil(room[1] * w))
+        const y0 = whole ? 0 : Math.max(0, Math.floor((1 - room[3]) * h)), y1 = whole ? h : Math.min(h, Math.ceil((1 - room[2]) * h))
+        if (!kept) {
+          root.visible = false
+          only(false)
+          ink(base)
+          root.visible = true
+        }
+        renderer.initRenderTarget(sheet)
+        copy(base, sheet, x0, y0, x1, y1)
+        for (const t of [sheet, page]) {
+          t.scissorTest = true
+          t.scissor.set(x0, y0, x1 - x0, y1 - y0)
+        }
+        const all: THREE.Object3D[] = [], seen = camera.layers.mask, auto = renderer.autoClear
+        for (const p of parts)
+          p.traverseVisible((o) => {
+            if (!(o as THREE.Mesh).material || !o.layers.mask) return
+            all.push(o)
+            o.layers.enable(1)
+          })
+        only(true)
+        camera.layers.set(1)
+        renderer.autoClear = false
+        ink(sheet)
+        camera.layers.mask = seen
+        for (const o of all) o.layers.disable(1)
+        renderer.setRenderTarget(page)
+        quad.render(renderer)
+        renderer.autoClear = auto
+        sheet.scissorTest = false
+        copy(page, null, 0, 0, w, h)
+        kept = root
+        wasReal = isReal
+        return
       }
       renderer.setRenderTarget(null)
       quad.render(renderer)

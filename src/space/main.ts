@@ -1,9 +1,8 @@
 import '@fontsource-variable/hubot-sans/wdth.css'
 import './style.css'
-import { createTimeline, splitText, type Timeline } from 'animejs'
+import { createTimeline, engine, splitText, type Timeline } from 'animejs'
 import * as THREE from 'three'
-import { clock, createDeck, pace, reduced } from '../deck.ts'
-import { near } from './gear/gear.ts'
+import { clock, createDeck, pace, reduced, refreshes } from '../deck.ts'
 import { FIRST_PROJECT, modelView, placeOf, poseFor } from './poses.ts'
 import { createWorld, type Pose, type World } from './world.ts'
 
@@ -52,6 +51,8 @@ function framed(page: number) {
 
 // ---- Moving between pages. Every move is one anime.js timeline over the numbers in `pose`.
 
+// It moves on once for every picture, not by a clock of its own.
+engine.useDefaultMainLoop = false
 let playing: Timeline | null = null
 let stale = false
 const CAMERA = ['x', 'y', 'z', 'yaw', 'pitch', 'view', 'fov', 'sx', 'sy', 'spin'] as const
@@ -117,6 +118,7 @@ function travel(to: number, from: number, instant: boolean) {
   html.style.setProperty('--dir', to > from ? '-1' : '1')
   showKey(to)
   playing?.cancel()
+  playing = null
   if (instant) {
     Object.assign(pose, target)
     return Promise.resolve()
@@ -218,6 +220,7 @@ function show(page: HTMLElement) {
 }
 
 const next = $('.next'), nextName = $('.next-name'), index = $$('.index a')
+let opened = false
 const deck = createDeck({
   pages,
   travel,
@@ -225,7 +228,12 @@ const deck = createDeck({
     if (stale) Object.assign(pose, framed(i))
     stale = false
     const machine = world.gears[i - FIRST_PROJECT]
+    settledAt = -1
     if (machine) play(0, points[i].length)
+    if (!opened) setTimeout(() => world.prepareSlowly(!inInk), 200)
+    opened = true
+    settledAt = performance.now()
+    if (i === 1 || i === 2) lead.forEach((l, k) => l.appear(350 + k * 90))
     // Still scenes stand still in the middle of what they do, not before it.
     if (reduced.matches) clock.skip((time, dt) => world.update(time, dt, false))
     show(page)
@@ -251,6 +259,8 @@ function play(k: number, more = 1) {
   turns = reduced.matches && clock.awake <= 0 ? 0 : more
   stir()
   machine.play(k)
+  // The first one waits until its note has been laid down.
+  drawPin(settledAt < 0 ? 900 : 100)
   points[deck.index].forEach((li, i) => li.classList.toggle('is-lit', i === k))
 }
 for (const list of points)
@@ -298,57 +308,73 @@ const leaders = document.createElementNS(NS, 'svg')
 leaders.setAttribute('class', 'leaders')
 leaders.setAttribute('aria-hidden', 'true')
 document.body.append(leaders)
+/** Lets a line run from its words to its point; what stands at the end of it comes last. */
+function drawIn(path: Element, ends: Element[], delay: number) {
+  if (reduced.matches) return
+  path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 650, delay, easing: 'cubic-bezier(.2, .8, .3, 1)', fill: 'backwards' })
+  for (const e of ends) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: delay + 480, fill: 'backwards' })
+}
 const leader = () => {
   const path = document.createElementNS(NS, 'path'), end = document.createElementNS(NS, 'rect')
   path.setAttribute('pathLength', '1')
   end.setAttribute('width', '7')
   end.setAttribute('height', '7')
-  end.style.opacity = '0'
   leaders.append(path, end)
   return {
-    /** From the side of `el` to a point on screen; `drawn` is how much of the line is there. */
-    draw(el: Element, to: { x: number; y: number }, drawn: number, hot: boolean) {
+    appear: (delay: number) => drawIn(path, [end], delay),
+    /** From the side of `el` to a point on screen. */
+    draw(el: Element, to: { x: number; y: number }, hot: boolean) {
+      end.style.display = ''
       const box = el.getBoundingClientRect(), left = box.left + box.width / 2 < to.x
-      const x = left ? box.right + 10 : box.left - 10, y = box.top + box.height / 2, knee = x + (left ? 1 : -1) * Math.min(46, Math.abs(to.x - x) * 0.4)
+      // The words may still be on their way up to their place.
+      const way = new DOMMatrix(getComputedStyle(el.closest('.rise')!).transform).m42
+      const x = left ? box.right + 10 : box.left - 10, y = box.top + box.height / 2 - way, knee = x + (left ? 1 : -1) * Math.min(46, Math.abs(to.x - x) * 0.4)
       path.setAttribute('d', `M${x} ${y}H${knee}L${to.x} ${to.y}`)
-      path.style.strokeDashoffset = String(1 - drawn)
       end.setAttribute('x', String(to.x - 3.5))
       end.setAttribute('y', String(to.y - 3.5))
-      end.style.opacity = drawn > 0.98 ? '1' : '0'
       for (const e of [path, end]) e.classList.toggle('is-hot', hot)
     },
     hide() {
       path.setAttribute('d', '')
-      end.style.opacity = '0'
+      end.style.display = 'none'
     },
   }
 }
 const lead = Array.from({ length: 6 }, leader)
 
-const pin = document.createElementNS(NS, 'g')
-pin.setAttribute('class', 'pin')
-pin.innerHTML = '<path class="is-hot" pathLength="1"/><rect x="-11" y="-11" width="22" height="22"/><text y="4.8"></text>'
-leaders.append(pin)
-const pinAt = new THREE.Vector3(), pinWant = new THREE.Vector3()
+// The line from a note to the machine follows it all the time. So it is two bars and a sign that are only moved, never painted again.
+const pin = document.createElement('div')
+pin.className = 'pin'
+pin.setAttribute('aria-hidden', 'true')
+pin.innerHTML = '<i><b></b></i><i><b></b></i><span></span>'
+leaders.after(pin)
+const bars = $$('i', pin), sign = $('span', pin)
+const pinAt = new THREE.Vector3(), pinWant = new THREE.Vector3(), start = { x: 0, y: 0 }
 function pinNote(front: number, dt: number) {
-  const li = points[deck.index][point], root = world.station.modules[front].root
+  const root = world.station.modules[front].root
   root.localToWorld(pinWant.copy(world.gears[front].mark(point)))
   // Within one act the end of the line follows what is going on; a new act draws a new line.
   if (spent < 0.05) pinAt.copy(pinWant)
   else pinAt.lerp(pinWant, 1 - Math.exp(-9 * dt))
-  const box = li.getBoundingClientRect(), to = world.toScreen(pinAt)
-  const drawn = reduced.matches ? 1 : 1 - (1 - Math.min(Math.max(Math.min(spent - 0.1, since - 0.9) / 0.55, 0), 1)) ** 3
-  const rem = parseFloat(getComputedStyle(html).fontSize), x = box.left - rem * 0.95, y = box.top + rem * 1.75
-  const knee = Math.max(x - 60, to.x + (x - to.x) * 0.35)
-  const path = $('path', pin)
-  path.setAttribute('d', `M${x} ${y}H${knee}L${to.x} ${to.y}`)
-  path.style.strokeDashoffset = String(1 - drawn)
+  // A note slides out when its turn comes. After that it stays where it is.
+  if (spent < 1.2 || pinned !== deck.index) {
+    const box = points[deck.index][point].getBoundingClientRect(), rem = parseFloat(getComputedStyle(html).fontSize)
+    Object.assign(start, { x: box.left - rem * 0.95, y: box.top + rem * 1.75 })
+  }
+  const to = world.toScreen(pinAt), knee = Math.max(start.x - 60, to.x + (start.x - to.x) * 0.35)
+  bars.forEach((bar, i) => {
+    const [x, dx, dy] = i ? [knee, to.x - knee, to.y - start.y] : [start.x, knee - start.x, 0]
+    bar.style.transform = `translate(${x}px, ${start.y}px) rotate(${Math.atan2(dy, dx)}rad) scaleX(${Math.hypot(dx, dy)})`
+  })
+  sign.style.transform = `translate(${to.x}px, ${to.y}px)`
+}
+/** Lets the line run out to the machine, once. */
+function drawPin(delay: number) {
+  sign.textContent = String(point + 1)
   pin.style.setProperty('--ink', getComputedStyle(pages[deck.index]).getPropertyValue('--ink'))
-  $('rect', pin).setAttribute('transform', `translate(${to.x} ${to.y})`)
-  const text = $('text', pin)
-  text.setAttribute('transform', `translate(${to.x} ${to.y})`)
-  text.textContent = String(point + 1)
-  for (const q of ['rect', 'text']) $(q, pin).style.opacity = drawn > 0.97 ? '1' : '0'
+  if (reduced.matches) return
+  bars.forEach((bar, i) => bar.firstElementChild!.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: i ? 420 : 160, delay: delay + i * 150, easing: i ? 'cubic-bezier(.2, .8, .3, 1)' : 'linear', fill: 'backwards' }))
+  sign.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: delay + 480, fill: 'backwards' })
 }
 
 /** Is the pointer on the drawing of the machine, and not on the words around it? */
@@ -357,12 +383,10 @@ function onDrawing(front: number) {
   const a = world.toScreen(root.localToWorld(v.set(-6.3, 5.2, 0))), b = world.toScreen(root.localToWorld(v.set(6.3, -1.2, 2.4)))
   return x > Math.min(a.x, b.x) && x < Math.max(a.x, b.x) && y > a.y && y < b.y && !$('.is-on').querySelector('.title:hover, .notes li:hover, .facts:hover')
 }
-let since = 0
-const drawnAt = (i: number) => (1 - Math.min(Math.max((since - 0.35 - i * 0.09) / 0.8, 0), 1)) ** 3
 function pinParts(over: number) {
   labels.forEach((a, i) => {
     a.classList.toggle('is-hot', i === over)
-    if (!tall()) lead[i].draw($('strong', a), world.toScreen(world.station.modules[i].root.getWorldPosition(v)), 1 - drawnAt(i), i === over)
+    if (!tall()) lead[i].draw($('strong', a), world.toScreen(world.station.modules[i].root.getWorldPosition(v)), i === over)
   })
   $('.labels').classList.toggle('is-choosing', over >= 0)
 }
@@ -383,7 +407,7 @@ function pinLayers() {
     const p = world.toScreen(world.satellite.edge(i))
     // The words keep still while their section moves.
     if (!el.style.top || pinned !== 1) el.style.top = `${p.y - $('dt', el).offsetHeight / 2}px`
-    lead[i].draw($('dt', el), p, 1 - drawnAt(i), i === layer)
+    lead[i].draw($('dt', el), p, i === layer)
   })
 }
 
@@ -476,6 +500,10 @@ function layout() {
 }
 addEventListener('resize', layout)
 document.addEventListener('visibilitychange', () => document.hidden || stir(50))
+// While someone works in another window, a machine waits.
+let away = false
+addEventListener('blur', () => (away = true))
+for (const type of ['focus', 'pointermove', 'pointerdown', 'keydown', 'wheel']) addEventListener(type, () => away && ((away = false), stir(50)), { passive: true })
 
 /** The line under the way to the next page fills as you scroll. */
 let pulling = false
@@ -490,62 +518,91 @@ for (const type of ['wheel', 'touchmove']) addEventListener(type, () => pulling 
 // ---- Drawing. The scene is only drawn while it changes: during a move, while a machine is at work, and for a moment after
 // something was pointed at. A few last pictures are added up into one fine one, and then nothing runs at all.
 
-let running = false, until = 0, rested = 0, flow = 1
+/** Milliseconds from one refresh of this screen to the next. Fast screens need not show something new every time. */
+let beat = 1000 / 60
+{
+  const gaps: number[] = []
+  let before = 0
+  requestAnimationFrame(function look(ms) {
+    if (before) gaps.push(ms - before)
+    before = ms
+    if (gaps.length < 24) requestAnimationFrame(look)
+    else beat = Math.min(Math.max(gaps.sort((a, b) => a - b)[6], 4), 1000 / 50)
+  })
+}
+/** A computer that cannot keep up gets fewer pictures, never coarser ones: so many refreshes more for each. */
+const keeper = () => {
+  let extra = 0
+  const watch = pace((less) => (extra = Math.min(Math.max(extra + (less ? 1 : -1), 0), 2)))
+  return { watch, get extra() { return extra } }
+}
+const onTheMove = keeper(), atWork = keeper()
+
+let running = false, until = 0, rested = 0, flow = 1, last = 0, pinned = -1, due = 0
+/** When the page on show opened, or -1 while it is being laid out. */
+let settledAt = 0
 /** Something is about to change: draw for at least so many milliseconds. */
-function stir(ms = 800) {
+function stir(ms = 700) {
   until = Math.max(until, performance.now() + ms)
   if (running) return
   running = true
   last = performance.now() - 16
-  world.renderer.setAnimationLoop(frame)
+  due = 0
+  requestAnimationFrame(frame)
 }
 
-let last = 0
-let pinned = -1
-// What a machine cannot keep up with on the move says nothing about a page at rest, and the other way round.
-const atRest = pace((less) => world.ease(less)), onTheMove = pace((less) => world.ease(less))
 function frame(ms: number) {
-  const at = deck.index, settled = !!pages[at]?.classList.contains('is-on')
-  const front = at - FIRST_PROJECT, machine = world.gears[front], acting = settled && !!machine && turns > 0
-  // A move gets up to some seventy pictures a second, also on screens that ask for twice as many. Thirty do for a machine at work.
-  const due = acting && ms > until ? 31 : 12.5
-  if (ms - last < due) return
-  const gap = (ms - last) / 1000
+  if (ms - last < due - beat / 2) return void requestAnimationFrame(frame)
+  const gap = (ms - last) / 1000, at = deck.index, settled = !!pages[at]?.classList.contains('is-on')
   last = ms
-  // What sways or turns by itself winds down once a page has opened.
-  flow = settled && !acting ? near(flow, 0, 3.5, gap) : 1
+  if (playing) engine.update(ms)
+  const front = at - FIRST_PROJECT, machine = world.gears[front], acting = settled && !!machine && turns > 0 && !away
+  // The words come in just before a move has quite come to its end.
+  const gone = playing ? playing.progress : 1, moving = !settled || gone < 1
+  // What sways or turns by itself winds down toward the end of a move, so that all of it stands still together.
+  flow = acting ? 1 : moving ? 1 - THREE.MathUtils.smoothstep(gone, 0.6, 0.94) : THREE.MathUtils.damp(flow, 0, 7, gap)
   const dt = clock.tick(Math.min(gap, 0.1), flow)
-  since = settled ? since + (reduced.matches ? 1 : dt) : 0
-  const busy = !settled || acting || ms < until || since < 2.2 || (flow > 0.02 && !reduced.matches) || (at === pages.length - 1 && since < 4)
+  // The swarm goes on finding its places for a while.
+  const finding = at === pages.length - 1 && ms - settledAt < 3500, busy = moving || acting || ms < until || finding || (flow > 0.02 && !reduced.matches)
   rested = busy ? 0 : rested + 1
+  // Up to sixty pictures a second on the move and thirty for a machine at work, in step with the screen.
+  const calm = rested > 0 || (!moving && (acting || finding) && ms > until), keep = calm ? atWork : onTheMove
+  if (busy && ms > 3000 && due) keep.watch(gap, due / 1000)
+  due = (refreshes(calm ? 32 : 16, beat) + keep.extra) * beat
+
   // On the drawing of the ring one piece turns real; on a project's own page the machine does.
   const over = machine ? world.hover(false, settled && mouse && on >= 0 ? front : -1) : world.hover(mouse && settled && at === 2, settled && at === 2 ? named : -1)
   html.style.cursor = over >= 0 ? 'pointer' : ''
   if (acting) act(dt)
   // Before drawing: a change of resolution empties the canvas.
-  world.settled = settled
-  if (acting) atRest(gap, due / 1000)
-  else if (!settled && ms > 3000) onTheMove(gap)
+  world.settled = settled && gone === 1
   world.update(clock.time, rested ? 0 : dt, true, rested)
   ink()
 
-  if (at === 0 && (settled || pinned !== 0)) pinHero()
+  if (at === 0 && pinned !== 0) pinHero()
   if (at === 2 && settled) pinParts(over)
   else if (at === 1 && settled) pinLayers()
   else for (const l of lead) l.hide()
   const pointing = settled && !!machine && !tall()
   pin.style.display = pointing ? '' : 'none'
   if (pointing) pinNote(front, dt)
-  if (settled) pinned = at
-  if (rested >= (pose.plan === 1 ? 1 : 16)) {
+  if (settled && gone === 1) pinned = at
+
+  // On a fine screen half as many are as fine.
+  if (rested >= (pose.plan === 1 ? 1 : devicePixelRatio > 1.4 ? 8 : 16)) {
     running = false
-    world.renderer.setAnimationLoop(null)
+    return
   }
+  // Sleep through the refreshes in between instead of waking up for each of them.
+  const sleep = due - beat - (performance.now() - ms) + 1
+  if (sleep > 3) setTimeout(requestAnimationFrame, sleep, frame)
+  else requestAnimationFrame(frame)
 }
 
 layout()
-// Every shader is built before the curtain goes up, so no page has to stop and wait for one.
-world.warm()
+// First whatever the look of the first page needs. The other look has time until that page is open.
+const inInk = placeOf(Math.max(pages.findIndex((p) => `#${p.id}` === location.hash), 0)) === 'paper'
+world.prepare(inInk)
 deck.start()
 if (reduced.matches) html.classList.add('still')
-if (import.meta.env.DEV) Object.assign(window, { world, deck })
+if (import.meta.env.DEV) Object.assign(window, { world, deck, THREE })
