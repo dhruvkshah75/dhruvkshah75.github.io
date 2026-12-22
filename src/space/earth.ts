@@ -66,7 +66,7 @@ const backdropShader = /* glsl */ `
 uniform vec3 uCam, uSun;
 uniform mat3 uGeo;
 uniform sampler2D tLand, tCloud;
-uniform float uTime, uCover, uDay, uShake, uSteps;
+uniform float uTime, uCover, uDay, uShake;
 varying vec3 vDir;
 const float ATM = 1.021, H = .0025, SUN = 4.2;
 const vec3 TAU = vec3(.052, .120, .285) * 1.15; // Rayleigh, straight up
@@ -103,7 +103,7 @@ void main() {
     float phaseR = .0597 * (1. + mie * mie);
     float phaseM = .0796 * (1. - .62) / pow(1.62 - 1.58 * mie, 1.5) * 4.;
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + uShake);
-    float N = uSteps;
+    const float N = 9.;
     for (float i = 0.; i < N; i++) {
       // Steps crowd together where the air is thickest.
       float u = hit ? (i + jitter) / N - 1. : (i + jitter) / N * 2. - 1.;
@@ -178,7 +178,8 @@ void main() {
     float light = dot(seen, vec3(.2126, .7152, .0722));
     seen = mix(vec3(light), seen, 1.16) * vec3(.86, .98, 1.10) / (1. + light * .9);
   }
-  gl_FragColor = vec4(max(seen, 0.), 1.);
+  // No hardware here: see draft.ts
+  gl_FragColor = vec4(max(seen, 0.), 0.);
 }`
 
 /** The same Earth as a map: watercolour washes, inked coasts, contour lines and a grid of latitude and longitude. */
@@ -245,8 +246,6 @@ export function createEarth(renderer: THREE.WebGLRenderer, size: number) {
     uDay: { value: 1 },
     /** Moves the grain of the air about, for pictures that are added up. */
     uShake: { value: 0 },
-    /** Through the air in so many steps */
-    uSteps: { value: 9 },
     tLand: { value: bake(renderer, size, false, landShader, { tMap: { value: map } }) },
     tCloud: { value: bake(renderer, size, true, cloudShader) },
     uUnproject: { value: new THREE.Matrix4() },

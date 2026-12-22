@@ -72,7 +72,7 @@ void main() {
   // Moon dust throws light back rather evenly, so the far ground does not fade as a ball would.
   vec3 col = vec3(1., .975, .94) * albedo * light / (light + look + .12) * 6.2;
   col += vec3(.020, .032, .058) * albedo * 4. * max(bump.y, 0.);
-  gl_FragColor = vec4(col * uDay, 1.);
+  gl_FragColor = vec4(col * uDay, 0.);
 }`
 
 export function createMoon(renderer: THREE.WebGLRenderer, size: number) {
