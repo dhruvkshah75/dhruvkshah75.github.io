@@ -4,14 +4,13 @@ import { createTimeline, splitText, stagger, waapi, type Timeline } from 'animej
 import * as THREE from 'three'
 import { clock, createDeck, pace, reduced } from '../deck.ts'
 import { elastic } from '../elastic.ts'
-import { about, projects } from '../content.ts'
-import { FIRST_PROJECT, PAGES, placeOf, poseFor, type Place } from './poses.ts'
-import { EARTH_R } from './earth.ts'
-import { project } from './map.ts'
-import { createWorld, POLE, rest, type Pose, type World } from './world.ts'
+import { CONTACT, EXPERIENCE, FIRST_PROJECT, modelView, placeOf, poseFor } from './poses.ts'
+import { createWorld, type Pose, type World } from './world.ts'
 
 const $ = <T extends Element = HTMLElement>(q: string, from: ParentNode = document) => from.querySelector<T>(q)!
-const pages = [...document.querySelectorAll<HTMLElement>('.page')]
+const $$ = <T extends Element = HTMLElement>(q: string, from: ParentNode = document) => [...from.querySelectorAll<T>(q)]
+const html = document.documentElement
+const pages = $$('.page')
 const canvas = document.createElement('canvas')
 canvas.className = 'scene'
 canvas.setAttribute('aria-hidden', 'true')
@@ -24,244 +23,283 @@ try {
   world = createWorld(canvas, Math.min(innerWidth, innerHeight) < 600)
 } catch (error) {
   // No WebGL: the page still reads top to bottom as a plain document.
-  document.documentElement.classList.remove('js')
+  html.classList.remove('js')
   canvas.remove()
   throw error
 }
 const { pose, pointer } = world
-// Every shader is built before the curtain goes up, so no page has to stop and wait for one.
-world.renderer.compile(world.scene, world.camera)
 const aspect = () => innerWidth / innerHeight
 const tall = () => aspect() < 0.85
 
-// ---- Moving between pages
-
-const next = $('.next')
+// ---- Moving between pages. Every move is one anime.js timeline over the numbers in `pose`.
 
 let playing: Timeline | null = null
 let stale = false
-const only = (from: Partial<Pose>, keys: (keyof Pose)[]) => Object.fromEntries(keys.map((k) => [k, from[k]]))
+const CAMERA = ['x', 'y', 'z', 'yaw', 'pitch', 'view', 'fov', 'sx', 'sy', 'spin'] as const
+const SKY = ['tilt', 'swing', 'turn', 'east', 'north', 'day', 'cloud', 'sunAz', 'sunEl', 'key', 'rim', 'fill', 'stars'] as const
+/** Things that arrive and leave on their own time rather than with the camera. */
+const GUESTS = ['word', 'satellite', 'open', 'ships', 'swarm', 'station'] as const
+const MACHINES = ['n0', 'n1', 'n2', 'n3', 'n4', 'n5'] as const
+const pick = (from: Pose, keys: readonly (keyof Pose)[]) => Object.fromEntries(keys.map((k) => [k, from[k]])) as Partial<Pose>
 
-/** How each place empties, and the state each one starts from when it fills again. */
-const leaving: Record<Place, Partial<Pose>> = {
-  orbit: { dist: 360, word: 0, earth: 0, warp: 1.3, pole: 0 },
-  hole: { holeZoom: 0.06 },
-  record: { recordSize: 0.02, stars: 0 },
-  pole: { trail: 0, earth: 0, warp: 1.3, pole: 0 },
-}
-const arriving: Record<Place, Partial<Pose>> = {
-  orbit: { dist: 360, word: 0, earth: 0, warp: 1.3, pole: 0 },
-  hole: { holeZoom: 14, hole: 0 },
-  record: { recordSize: 0.02, stars: 0 },
-  pole: { trail: 0, earth: 0, pole: 0, stars: 0 },
+/** Flies the camera, backing away in the middle so you see where you are going. */
+function fly(tl: Timeline, to: Pose, at: number, time: number, back = 1.12) {
+  // Turn the ring whichever way is shorter.
+  pose.spin -= Math.round((pose.spin - to.spin) / 360) * 360
+  const { view, ...rest } = pick(to, CAMERA)
+  tl.add(pose, { ...rest, duration: time, ease: 'inOut(3)' }, at)
+  tl.add(pose, { view: [{ to: Math.max(view!, pose.view) * back, duration: time * 0.45, ease: 'inOut(2)' }, { to: view!, duration: time * 0.55, ease: 'inOut(3)' }] }, at)
 }
 
-let speed = 1
-const play = () => (playing = createTimeline({ playbackRate: speed }))
+/** Moves the planet. Over a great distance it should shrink or grow at an even pace, so its height goes by the power of five. */
+function drift(tl: Timeline, to: Pose, at: number, time: number) {
+  tl.add(pose, { ...pick(to, SKY), duration: time, ease: 'inOut(3)' }, at)
+  const far = to.alt / pose.alt
+  tl.add(pose, { alt: to.alt, duration: time, ease: far > 5 ? 'in(5)' : far < 0.2 ? 'out(5)' : 'inOut(3)' }, at)
+}
+
+/** What the last page showed goes first; what the next one shows comes in as the camera slows down. */
+function swap(tl: Timeline, to: Pose, arrive: number) {
+  for (const k of GUESTS) {
+    if (to[k] < pose[k]) tl.add(pose, { [k]: to[k], duration: 1100, ease: 'in(1.8)' }, 0)
+    else if (to[k] > pose[k]) tl.add(pose, { [k]: to[k], duration: 1900, ease: 'out(3)' }, arrive)
+  }
+  if (to.dock !== pose.dock) tl.add(pose, { dock: to.dock, duration: to.dock ? 1100 : 2400, ease: to.dock ? 'in(2)' : 'inOut(2)' }, to.dock ? 0 : arrive - 900)
+  // While the ring is together it makes no difference which module is in front, so that can change unseen.
+  // From one project to the next the coming module takes its place on the ring first, then the ring turns.
+  if (to.clear > pose.clear) Object.assign(pose, pick(to, MACHINES))
+  else if (to.clear < pose.clear) tl.call(() => Object.assign(pose, pick(to, MACHINES)), 1950)
+  else {
+    const going = MACHINES.filter((k) => pose[k] > to[k]), coming = MACHINES.filter((k) => to[k] > pose[k])
+    if (coming.length) tl.add(pose, { ...pick(to, coming), duration: 1100, ease: 'out(3)' }, 0)
+    if (going.length) tl.add(pose, { ...pick(to, going), duration: 1200, ease: 'in(2)' }, arrive)
+  }
+  if (to.apart !== pose.apart || to.clear !== pose.clear) tl.add(pose, { ...pick(to, ['apart', 'clear']), duration: 1900, ease: 'inOut(2)' }, to.clear > pose.clear ? arrive - 1100 : 0)
+}
 
 function travel(to: number, from: number, instant: boolean) {
   const target = poseFor(to, aspect())
-  next.style.setProperty('--at', String(to / PAGES.length))
+  html.style.setProperty('--dir', to > from ? '-1' : '1')
   playing?.cancel()
-  speed = 1
   if (instant) {
     Object.assign(pose, target)
     return Promise.resolve()
   }
-  return new Promise<void>((settled) => {
-    // By nine tenths of the way the ease has all but stopped; the words may come in then.
-    const finish = (tl: Timeline) => tl.call(() => settled(), tl.duration * 0.9)
-    if (from < 0 && to === 0) finish(opening(play(), target))
-    else if (from >= 0 && placeOf(to) === placeOf(from)) finish(glide(play(), target, from >= FIRST_PROJECT && to >= FIRST_PROJECT ? 1400 : 1600))
-    else {
-      const begin = arriving[placeOf(to)]
-      const arrive = () => {
-        Object.assign(pose, target, begin)
-        finish(play().add(pose, { ...only(target, Object.keys(begin) as (keyof Pose)[]), duration: 1300, ease: 'out(3)' }))
-      }
-      if (from < 0) arrive()
-      else play().add(pose, { ...leaving[placeOf(from)], duration: 850, ease: 'in(2.6)' }).call(arrive, 850)
-    }
-  })
+  const tl = (playing = createTimeline())
+  if (from < 0) arrive(tl, to, target)
+  else if (target.plan > pose.plan) draw(tl, target)
+  else if (target.plan < pose.plan) build(tl, target)
+  else {
+    // To the Moon and back takes longer than round the ring.
+    const time = placeOf(to) === placeOf(from) ? 2800 : 4300, ring = target.clear > 0.5 && pose.clear > 0.5
+    fly(tl, target, 0, time, ring ? 1.42 : time > 3000 ? 1.3 : 1.14)
+    drift(tl, target, 0, time)
+    if (target.moon !== pose.moon) tl.add(pose, { moon: target.moon, duration: 2900, ease: target.moon ? 'out(2.6)' : 'in(2.2)' }, target.moon ? time - 2900 : 0)
+    swap(tl, target, time - 1300)
+  }
+  // By the last tenth the ease has all but stopped; the words may come in then.
+  return new Promise<void>((settled) => tl.call(() => settled(), tl.duration * 0.93))
 }
 
-/** A long exposure of the night sky, then sunrise, then the ring closes around the name. */
-function opening(tl: Timeline, target: Pose) {
-  Object.assign(pose, target, { word: 0, apart: 2.1, dist: target.dist * 1.75, pitch: target.pitch + 20, spin: -95, trail: 1.9, turn: 0.5, sunEl: -44, earth: 0, key: 0, rim: 0, fill: 0, pole: 0 })
+/** Night, then sunrise, then the ring closes around the name. Any other page simply fades up. */
+function arrive(tl: Timeline, to: number, target: Pose) {
+  if (to !== 0) {
+    Object.assign(pose, target, { light: 0 })
+    return tl.add(pose, { light: 1, duration: 1400, ease: 'out(2)' })
+  }
+  Object.assign(pose, target, { word: 0, apart: 2.1, view: target.view * 1.75, pitch: target.pitch + 20, spin: -95, sunEl: -26, sunAz: 40 })
   return tl
-    .add(pose, { earth: 1, pole: 1.6, duration: 900, ease: 'out(2)' }, 0)
-    .add(pose, { trail: 0, turn: rest.turn, duration: 2500, ease: 'inOut(3)' }, 0)
-    .add(pose, { ...only(target, ['sunEl', 'key', 'rim', 'fill']), duration: 2700, ease: 'inOut(2)' }, 350)
-    .add(pose, { ...only(target, ['dist', 'pitch', 'spin']), duration: 3300, ease: 'inOut(3)' }, 0)
-    .add(pose, { apart: 0, duration: 1450, ease: 'in(2.6)' }, 1350)
-    .add(pose, { word: 1, duration: 1500, ease: 'out(3)' }, 2050)
-    .add(pose, { pole: 1, duration: 600 }, 2900)
+    .add(pose, { sunEl: target.sunEl, sunAz: target.sunAz, duration: 3800, ease: 'inOut(2)' }, 100)
+    .add(pose, { view: target.view, pitch: target.pitch, spin: target.spin, duration: 4000, ease: 'inOut(3)' }, 0)
+    .add(pose, { apart: 0, duration: 1700, ease: 'in(2.6)' }, 1650)
+    .add(pose, { word: 1, duration: 1800, ease: 'out(3)' }, 2500)
 }
 
-function glide(tl: Timeline, target: Pose, time: number) {
-  const { word, apart, ...camera } = target
-  // Turn the ring whichever way is shorter.
-  pose.spin -= Math.round((pose.spin - camera.spin) / 360) * 360
-  tl.add(pose, { ...camera, duration: time, ease: 'inOut(3)' }, 0)
-  if (word < pose.word) tl.add(pose, { word, duration: 1000, ease: 'in(1.8)' }, 0)
-  else if (word > pose.word) tl.add(pose, { word, duration: 1300, ease: 'out(3)' }, time - 800)
-  if (apart > pose.apart) tl.add(pose, { apart, duration: 1300, ease: 'outBack(1.6)' }, time - 900)
-  else if (apart < pose.apart) tl.add(pose, { apart, duration: 900, ease: 'inOut(2)' }, 0)
-  return tl
+/** Real to drawing: a sheet of paper is pulled across the scene, and the ring comes apart on it. */
+function draw(tl: Timeline, target: Pose) {
+  const start = pose.clear > 0.5 ? 0 : 2000
+  if (start) {
+    // First back to the whole station, so that you see what is being drawn.
+    const whole = { ...modelView(aspect()), spin: target.spin }
+    fly(tl, whole, 0, start)
+    drift(tl, whole, 0, start)
+    swap(tl, whole, start)
+    if (pose.moon) tl.add(pose, { moon: 0, duration: 1500, ease: 'in(2)' }, 0)
+  } else swap(tl, target, 1500)
+  tl.add(pose, { plan: 1, duration: 2300, ease: 'inOut(1.7)' }, start ? start - 500 : 500)
+  tl.add(pose, { ...pick(target, CAMERA), duration: 2300, ease: 'inOut(3)' }, start ? start + 900 : 0)
+  tl.add(pose, { ...pick(target, SKY), alt: target.alt, duration: 2300, ease: 'inOut(3)' }, start ? start + 900 : 0)
+  if (start) tl.add(pose, { apart: target.apart, duration: 1500, ease: 'inOut(2.4)' }, start + 1500)
+}
+
+/** Drawing to real: the paper is drawn away while the camera goes in. */
+function build(tl: Timeline, target: Pose) {
+  tl.add(pose, { plan: 0, duration: 2300, ease: 'inOut(1.7)' }, 0)
+  if (target.moon) tl.add(pose, { moon: 1, duration: 1800, ease: 'out(2)' }, 0)
+  fly(tl, target, 700, 2700, 1)
+  drift(tl, target, target.moon ? 0 : 700, 2700)
+  swap(tl, target, 2300)
 }
 
 // ---- Text
 
-// Everything but the headings simply comes into focus, top to bottom.
-for (const page of pages) {
-  const parts = page.querySelectorAll<HTMLElement>('.copy > :not(h2, .points), .points > li, .role, .intro, .star-note, .labels a, .meaning, .end > .links')
-  parts.forEach((el, i) => {
-    el.classList.add('rise')
-    el.style.setProperty('--i', String(i))
-  })
-}
+// Headings unfold letter by letter, like a panel opening; everything else follows line by line.
+const titles = new Map($$('h2, .closing').map((h) => [h, splitText(h, { words: { class: 'word' }, chars: { class: 'char' }, accessible: true }).chars as HTMLElement[]]))
+const lines = new Map(pages.map((p) => [p, $$('.copy > :not(h2), .who > .lead, .points > li, .sheet > :is(.links, .facts, .number), .role, .intro, .layer, .labels li, .strip, .end > .links', p)]))
+for (const list of lines.values()) for (const el of list) el.classList.add('rise')
 
-const titles = new Map<HTMLElement, HTMLElement[]>()
-for (const h of document.querySelectorAll<HTMLElement>('h2, .closing')) titles.set(h, splitText(h, { words: { class: 'word' }, chars: { class: 'star' }, accessible: true }).chars)
-
-function shown(page: HTMLElement) {
+function show(page: HTMLElement) {
   if (reduced.matches) return
-  // Headings come out like stars: here and there, then all of them.
-  for (const [h, chars] of titles)
-    if (page.contains(h)) waapi.animate(chars, { opacity: [0, 1], filter: ['blur(6px)', 'blur(0px)'], duration: 520, delay: stagger([0, 460], { from: 'random' }), ease: 'out(2)' })
+  const heading = [...titles].find(([h]) => page.contains(h))
+  if (heading) waapi.animate(heading[1], { transform: ['scaleX(0)', 'scaleX(1)'], opacity: [0, 1], duration: 620, delay: stagger(26), ease: 'out(3)' })
+  waapi.animate(lines.get(page)!, { transform: ['translateY(1.1rem)', 'translateY(0)'], opacity: [0, 1], duration: 760, delay: stagger(85, { start: heading ? 240 : 0 }), ease: 'out(3)' })
 }
 
+const next = $('.next'), nextName = $('.next-name'), index = $$('.index a')
 const deck = createDeck({
   pages,
   travel,
   shown(page, i) {
     if (stale) Object.assign(pose, poseFor(i, aspect()))
     stale = false
+    html.classList.add('opened')
     const machine = world.gears[i - FIRST_PROJECT]
-    if (reduced.matches && machine) clock.skip(machine.update)
-    shown(page)
-    next.setAttribute('aria-label', i < pages.length - 1 ? 'Next page' : 'Back to the start')
-  },
-  hurry: () => {
-    speed = 3.2
-    if (playing) playing.speed = speed
+    if (machine) play(0)
+    // Still scenes stand still in the middle of what they do, not before it.
+    if (reduced.matches) clock.skip((time, dt) => world.update(time, dt, false))
+    show(page)
+    const last = i === pages.length - 1
+    nextName.textContent = last ? 'Back to the start' : index[i + 1].textContent
+    next.setAttribute('aria-label', last ? 'Back to the start' : `Next: ${nextName.textContent}`)
+    next.classList.toggle('is-back', last)
   },
 })
 
 const stretchRole = elastic($('.role'))
 
+// ---- A project's points: the machine acts out one after the other, and the bar above each shows how far it is.
+
+const points = pages.map((p) => $$('.points li', p))
+let point = 0, spent = 0, held = -1
+function play(k: number) {
+  const machine = world.gears[deck.index - FIRST_PROJECT]
+  if (!machine) return
+  point = k
+  spent = 0
+  machine.play(k)
+  points[deck.index].forEach((li, i) => {
+    li.classList.toggle('is-lit', i === k)
+    li.style.setProperty('--done', '0')
+  })
+}
+for (const list of points)
+  list.forEach((li, i) => {
+    const hold = () => {
+      held = i
+      if (point !== i) play(i)
+    }
+    li.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && hold())
+    li.addEventListener('pointerleave', () => (held = -1))
+    li.addEventListener('focusin', hold)
+    li.addEventListener('focusout', () => (held = -1))
+    li.addEventListener('click', () => {
+      clock.wake()
+      play(i)
+    })
+  })
+function act(dt: number) {
+  const { seconds } = world.gears[deck.index - FIRST_PROJECT]
+  if ((spent += dt) > seconds[point]) play(held >= 0 ? held : (point + 1) % seconds.length)
+  points[deck.index][point].style.setProperty('--done', (spent / seconds[point]).toFixed(3))
+}
+
 // ---- Things pinned to the scene
 
 const v = new THREE.Vector3()
 const name = $('.name')
-const starNote = $('.star-note')
-const labels = [...document.querySelectorAll<HTMLAnchorElement>('.labels a')]
+const labels = $$<HTMLAnchorElement>('.labels a')
 
 function pinHero() {
   const box = new THREE.Box3().setFromObject(world.letters.group)
   const a = world.toScreen(v.set(box.min.x, box.max.y, 0)), b = world.toScreen(v.set(box.max.x, box.min.y, 0))
   Object.assign(name.style, { left: `${a.x}px`, top: `${a.y}px`, width: `${b.x - a.x}px`, height: `${b.y - a.y}px` })
-  const p = world.toScreen(v.copy(POLE).multiplyScalar(300).add(world.camera.position))
-  starNote.style.translate = `${p.x}px ${p.y}px`
 }
 
-// Phones get the six names as a plain list under the ring instead.
-function pinLabels() {
-  if (tall()) return
-  const hub = world.toScreen(v.set(0, 0, 0))
-  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
-  labels.forEach((a, i) => {
-    const p = world.toScreen(world.station.modules[i].root.getWorldPosition(v))
-    const dx = p.x - hub.x, dy = p.y - hub.y, d = Math.hypot(dx, dy)
-    a.classList.toggle('is-left', dx < 0)
-    const edge = rem * 15 + 14
-    const x = Math.min(Math.max(p.x + (dx / d) * rem * 7.4, dx < 0 ? edge : 0), innerWidth - (dx < 0 ? 0 : edge))
-    a.style.translate = `${x}px ${p.y + (dy / d) * rem * 7.6}px`
-  })
-}
-
-// A leader line runs from one point at a time to the part of the machine that shows it.
-const lead = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-lead.setAttribute('class', 'lead-line')
-lead.setAttribute('aria-hidden', 'true')
-lead.innerHTML = '<path pathLength="1"/><circle r="3.5"/>'
-document.body.append(lead)
-const line = $('path', lead), dot = $('circle', lead)
-const wide = matchMedia('(min-width: 900px) and (min-aspect-ratio: 1.15)')
-const points = pages.map((p) => [...p.querySelectorAll<HTMLElement>('.points li')])
-for (const h of document.querySelectorAll('.points h3')) h.innerHTML = `<span>${h.innerHTML}</span>`
-let lit = 0
-let since = 0
-let held = -1
-for (const list of points)
-  list.forEach((li, i) => {
-    li.addEventListener('pointerenter', () => (held = i))
-    li.addEventListener('pointerleave', () => (held = -1))
-  })
-
-function pinLead(machine: number, dt: number) {
-  const list = points[deck.index]
-  since += dt
-  if (held >= 0 ? held !== lit : since > 4.6) {
-    lit = held >= 0 ? held : (lit + 1) % list.length
-    since = 0
+/** Lines from words to the thing they are about, drawn over the scene. */
+const NS = 'http://www.w3.org/2000/svg'
+const leaders = document.createElementNS(NS, 'svg')
+leaders.setAttribute('class', 'leaders')
+leaders.setAttribute('aria-hidden', 'true')
+document.body.append(leaders)
+const leader = () => {
+  const path = document.createElementNS(NS, 'path'), end = document.createElementNS(NS, 'rect')
+  path.setAttribute('pathLength', '1')
+  end.setAttribute('width', '7')
+  end.setAttribute('height', '7')
+  end.style.opacity = '0'
+  leaders.append(path, end)
+  return {
+    /** From the side of `el` to a point on screen; `drawn` is how much of the line is there. */
+    draw(el: Element, to: { x: number; y: number }, drawn: number, hot: boolean) {
+      const box = el.getBoundingClientRect(), left = box.left + box.width / 2 < to.x
+      const x = left ? box.right + 10 : box.left - 10, y = box.top + Math.min(box.height / 2, 14), knee = x + (left ? 1 : -1) * Math.min(46, Math.abs(to.x - x) * 0.4)
+      path.setAttribute('d', `M${x} ${y}H${knee}L${to.x} ${to.y}`)
+      path.style.strokeDashoffset = String(1 - drawn)
+      end.setAttribute('x', String(to.x - 3.5))
+      end.setAttribute('y', String(to.y - 3.5))
+      end.style.opacity = drawn > 0.98 ? '1' : '0'
+      for (const e of [path, end]) e.classList.toggle('is-hot', hot)
+    },
+    hide() {
+      path.setAttribute('d', '')
+      end.style.opacity = '0'
+    },
   }
-  list.forEach((li, i) => li.classList.toggle('is-lit', i === lit))
-  const li = list[lit], word = $('h3 span', li).getBoundingClientRect(), column = li.getBoundingClientRect()
-  const p = world.toScreen(world.station.modules[machine].root.localToWorld(v.copy(world.gears[machine].anchors[lit])))
-  const right = p.x > column.right
-  const x = right ? word.right + 14 : column.left - 14, y = word.top + word.height / 2
-  line.setAttribute('d', `M${x} ${y}H${right ? Math.max(column.right + 10, x + 20) : x - 34}L${p.x} ${p.y}`)
-  const drawn = Math.min(Math.max(since / 0.7, 0), 1)
-  line.style.strokeDashoffset = String((1 - drawn) ** 3)
-  dot.setAttribute('cx', String(p.x))
-  dot.setAttribute('cy', String(p.y))
-  dot.style.opacity = drawn === 1 ? '1' : '0'
 }
-
-// The footer's sky: rings of the site's own words turning around the pole star
-const words = [
-  about.lead,
-  projects.map((p) => p.name).join('   '),
-  about.stack.flatMap((s) => s.items).join('   '),
-  'distributed systems   backend architecture   developer tools',
-  projects.flatMap((p) => p.topics).slice(0, 14).join('   '),
-  'operating systems   algorithms   database systems   distributed systems',
-]
-const rings = document.createElement('div')
-rings.className = 'rings'
-rings.setAttribute('aria-hidden', 'true')
-rings.innerHTML = `<svg viewBox="-1000 -1000 2000 2000">${words
-  .map((text, i) => {
-    const r = 430 + i * 104, size = 25 + i * 2.5, around = 2 * Math.PI * r
-    const line = `${text}   `.repeat(Math.max(1, Math.round(around / ((text.length + 3) * size * 0.56))))
-    return `<g style="--k:${i}"><path id="ring${i}" d="M0 ${-r}A${r} ${r} 0 1 1 -.1 ${-r}"/><text font-size="${size}"><textPath href="#ring${i}" textLength="${(around * 0.995).toFixed(0)}" xml:space="preserve">${line}</textPath></text></g>`
+const lead = Array.from({ length: 6 }, leader)
+let since = 0
+const drawnAt = (i: number) => (1 - Math.min(Math.max((since - 0.35 - i * 0.09) / 0.8, 0), 1)) ** 3
+function pinParts(over: number) {
+  labels.forEach((a, i) => {
+    a.classList.toggle('is-hot', i === over)
+    if (!tall()) lead[i].draw($('strong', a), world.toScreen(world.station.modules[i].root.getWorldPosition(v)), 1 - drawnAt(i), i === over)
   })
-  .join('')}</svg>`
-pages.at(-1)!.prepend(rings)
-
-function pinRings() {
-  const p = world.toScreen(v.copy(POLE).multiplyScalar(300).add(world.camera.position))
-  pages.at(-1)!.style.setProperty('--pole-x', `${p.x}px`)
-  pages.at(-1)!.style.setProperty('--pole', `${p.y}px`)
+  $('.labels').classList.toggle('is-choosing', over >= 0)
 }
 
-// Home, on the night side
-const goa = document.createElement('p')
-goa.className = 'place-mark rise'
-goa.textContent = 'Goa'
-$('#about').append(goa)
-const [gx, gz] = project([73.85, 15.45])
-const goaOnMap = new THREE.Vector3(gx, Math.sqrt(1 - gx * gx - gz * gz), gz)
-function pinGoa() {
-  v.copy(goaOnMap).applyMatrix4(back.copy(world.geo).invert()).multiplyScalar(EARTH_R).add(world.center)
-  const p = world.toScreen(v)
-  goa.style.translate = `${p.x}px ${p.y}px`
+// The stack, beside the satellite's decks
+const layers = $$('.layer')
+let layer = -1
+layers.forEach((el, i) => {
+  for (const type of ['pointerenter', 'focus']) el.addEventListener(type, () => (layer = i))
+  for (const type of ['pointerleave', 'blur']) el.addEventListener(type, () => (layer = -1))
+})
+function pinLayers() {
+  world.satellite.pulled = layer
+  for (const l of lead.slice(layers.length)) l.hide()
+  layers.forEach((el, i) => {
+    el.classList.toggle('is-hot', i === layer)
+    if (tall()) return
+    const p = world.toScreen(world.satellite.edge(i))
+    // The words keep still while their deck moves.
+    if (!el.style.top || pinned !== 1) el.style.top = `${p.y + (i === 3 ? 12 : -14)}px`
+    lead[i].draw($('dt', el), p, 1 - drawnAt(i), i === layer)
+  })
 }
-const back = new THREE.Matrix4()
+
+// The ship you are reading about lets go of its port for a moment; pointing at a way to get in touch docks the visitor.
+$$('.job').forEach((el, i) => {
+  el.addEventListener('pointerenter', () => ((world.called = i), el.classList.add('is-hot')))
+  el.addEventListener('pointerleave', () => ((world.called = -1), el.classList.remove('is-hot')))
+})
+for (const a of $$('.contact .link')) {
+  for (const type of ['pointerenter', 'focus']) a.addEventListener(type, () => (world.contact = true))
+  for (const type of ['pointerleave', 'blur']) a.addEventListener(type, () => (world.contact = false))
+}
 
 // ---- Input
 
+let mouse = false
 addEventListener('pointermove', (e) => {
   pointer.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2)
   pointer.on = true
@@ -273,30 +311,38 @@ const letGo = (e: PointerEvent) => {
 addEventListener('pointerup', letGo)
 addEventListener('pointercancel', letGo)
 document.addEventListener('pointerleave', letGo)
-let mouse = false
 
 document.addEventListener('click', (e) => {
   const on = e.target as Element
-  const machine = world.gears[deck.index - FIRST_PROJECT]
   if (on.closest('.next')) deck.index === pages.length - 1 ? deck.go(0) : deck.step(1)
-  else if (on.closest('.act')) {
-    clock.wake()
-    machine.act()
-  }
-  else if (on.closest('a, button, .copy')) return
-  else if (machine) machine.act()
+  else if (on.closest('a, button, .sheet, .copy') || deck.busy) return
+  else if (world.gears[deck.index - FIRST_PROJECT]) play((point + 1) % points[deck.index].length)
   else if (deck.index === 2) {
     const i = world.hover(true)
     if (i >= 0) deck.go(FIRST_PROJECT + i)
   }
 })
-for (const [i, a] of labels.entries()) {
-  a.addEventListener('focus', () => (focused = i))
-  a.addEventListener('blur', () => (focused = -1))
-}
-let focused = -1
+/** A label under the pointer or in focus stands for its module. */
+let named = -1
+labels.forEach((a, i) => {
+  for (const type of ['pointerenter', 'focus']) a.addEventListener(type, () => (named = i))
+  for (const type of ['pointerleave', 'blur']) a.addEventListener(type, () => (named = -1))
+})
 
 // ---- Every frame
+
+/** What stays on screen all the time turns from white to ink exactly where the edge of the paper passes it. */
+const chrome = [$('.brand'), ...$$('.top nav a'), $('.index'), next].map((el) => ({ el, at: 0, paper: false }))
+const themeColor = $<HTMLMetaElement>('meta[name=theme-color]')
+function ink() {
+  const front = -0.03 + 1.25 * pose.plan
+  for (const c of chrome) {
+    const paper = pose.plan > 0 && c.at < front
+    if (paper !== c.paper) c.el.classList.toggle('is-paper', (c.paper = paper))
+  }
+  const color = pose.plan > 0.5 ? '#cddff0' : '#000000'
+  if (themeColor.content !== color) themeColor.content = color
+}
 
 function layout() {
   world.resize()
@@ -304,6 +350,10 @@ function layout() {
   // Mid-move, the new framing waits until the move is over.
   stale = !pages[deck.index]?.classList.contains('is-on')
   if (!stale) Object.assign(pose, poseFor(deck.index, aspect()))
+  for (const c of chrome) {
+    const b = c.el.getBoundingClientRect()
+    c.at = ((b.left + b.width / 2) / innerWidth) * 0.94 + (1 - (b.top + b.height / 2) / innerHeight) * 0.06
+  }
   pinned = -1
 }
 addEventListener('resize', layout)
@@ -315,42 +365,31 @@ const keepPace = pace(() => world.ease(0.84))
 function frame(ms: number) {
   const gap = (ms - last) / 1000, dt = clock.tick(Math.min(gap, 0.1))
   last = ms
-  const page = pages[deck.index]
-  const settled = !!page?.classList.contains('is-on')
-  const hovering = mouse && settled && (deck.index === 0 || deck.index === 2)
-  const over = world.hover(hovering, focused)
-  document.documentElement.style.cursor = over >= 0 && deck.index === 2 ? 'pointer' : ''
-  if (deck.index === 0 && settled) {
-    // While the pointer is on the name, the sky turns around its star.
-    const awake = mouse && name.matches(':hover')
-    pose.trail += ((awake ? 0.85 : 0) - pose.trail) * (1 - Math.exp(-dt * (awake ? 1.6 : 3)))
-    pose.turn += ((awake ? 0.16 : rest.turn) - pose.turn) * (1 - Math.exp(-dt * 2))
-    stretchRole()
-  }
+  const at = deck.index, settled = !!pages[at]?.classList.contains('is-on')
+  since = settled ? since + (reduced.matches ? 1 : dt) : 0
+  const over = world.hover(mouse && settled && at === 2, settled && at === 2 ? named : -1)
+  html.style.cursor = over >= 0 ? 'pointer' : ''
+  world.focusing = settled && ((mouse && at === 0 && name.matches(':hover')) || (at === 1 && layer >= 0) || ((at === EXPERIENCE || at === CONTACT) && !!document.querySelector('.job:hover, .contact .link:hover')))
+  if (at === 0 && settled) stretchRole()
+  if (settled && world.gears[at - FIRST_PROJECT]) act(dt)
+  world.nudge = deck.pull
+  next.style.setProperty('--pull', Math.max(0, deck.pull).toFixed(3))
   world.update(clock.time, dt)
+  ink()
 
-  if (deck.index === 0 && (settled || pinned !== 0)) pinHero()
-  if (deck.index === 2) {
-    pinLabels()
-    labels.forEach((a, i) => a.classList.toggle('is-hot', i === over))
-  }
-  if (deck.index === 1) pinGoa()
-  if (deck.index === 11) pinRings()
-  const machine = deck.index - FIRST_PROJECT
-  const drawn = settled && !!world.gears[machine] && wide.matches
-  lead.style.visibility = drawn ? '' : 'hidden'
-  if (drawn) pinLead(machine, dt)
-  else {
-    lit = 0
-    since = -0.9 // let the text arrive first
-  }
-  if (settled) pinned = deck.index
+  if (at === 0 && (settled || pinned !== 0)) pinHero()
+  if (at === 2 && settled) pinParts(over)
+  else if (at === 1 && settled) pinLayers()
+  else for (const l of lead) l.hide()
+  if (settled) pinned = at
 
   if (settled) keepPace(gap)
 }
 
 layout()
+// Every shader is built before the curtain goes up, so no page has to stop and wait for one.
+world.warm()
 deck.start()
-if (reduced.matches) document.documentElement.classList.add('still')
+if (reduced.matches) html.classList.add('still')
 world.renderer.setAnimationLoop(frame)
 if (import.meta.env.DEV) Object.assign(window, { world, deck })

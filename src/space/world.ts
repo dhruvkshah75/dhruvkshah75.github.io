@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { seeded } from '../random.ts'
+import { createDraft } from './draft.ts'
 import { createEarth, EARTH_R } from './earth.ts'
 import { cfast } from './gear/cfast.ts'
 import { gamesync } from './gear/gamesync.ts'
@@ -8,36 +8,54 @@ import { groundtruth } from './gear/groundtruth.ts'
 import { latentzip } from './gear/latentzip.ts'
 import { oxidrop } from './gear/oxidrop.ts'
 import { taskflow } from './gear/taskflow.ts'
-import { createHole } from './hole.ts'
+import { createMoon } from './moon.ts'
 import { nameLetters } from './name.ts'
-import { createRecord } from './record.ts'
-import { createSky, POLE } from './sky.ts'
+import { createSatellite } from './satellite.ts'
+import { createShip } from './ship.ts'
+import { createSky } from './sky.ts'
+import { createSwarm } from './swarm.ts'
+import { LIVERY } from './livery.ts'
 import { createStation, MODULES, RING_R, stationMaterials } from './station.ts'
 
 const rad = Math.PI / 180
-const mix = THREE.MathUtils.lerp
 const damp = THREE.MathUtils.damp
 
 /** Everything that differs between pages. Angles are in degrees. */
+/** Where the satellite of the About page flies, seen from the station. */
+export const SATELLITE = [18, -1.8, -40] as const
+/** Height of the docking ports above the ring's middle line. */
+const NODE = 0.86
+
 export const rest = {
-  // Camera: circles (x, y, z) at a distance. sx and sy put that point off-centre on screen.
-  x: 0, y: 0, z: 0, yaw: 0, pitch: 11.5, dist: 40, fov: 24, sx: 0, sy: 0,
+  // Camera: circles (x, y, z) at whatever distance makes `view` units there fill the height of the window.
+  // So a narrower fov flattens the perspective without changing the framing. sx and sy put the point off-centre.
+  x: 0, y: 0, z: 0, yaw: 0, pitch: 11.5, view: 17, fov: 24, sx: 0, sy: 0,
   // Earth: height above it, how far the horizon is raised, which part of the map is below.
-  alt: 34, tilt: 9, east: 0, north: -4, earth: 1, cloud: 1, lights: 1,
-  // Light: where the sun stands behind the Earth, and the light on the station itself.
-  sunAz: 62, sunEl: -12, keyAz: 68, keyEl: 18, key: 2.9, rim: 1.6, fill: 0.55,
+  // `swing` carries it round to one side and `turn` spins it under us.
+  alt: 34, tilt: 9.5, swing: 0, turn: 0, east: 0, north: -4, cloud: 1,
+  // How brightly the Earth is exposed. It is always the backdrop, never the brightest thing in the picture.
+  day: 0.6,
+  // The sun lights everything: which way it stands (0 is behind the Earth, 90 to the right), how high, how strong.
+  sunAz: 122, sunEl: 32, key: 3.4, rim: 0.7, fill: 0.8,
   // Station: turn, how far it has come apart, and how far the others make room for the module in front.
   spin: 0, apart: 0, clear: 0, station: 1,
   // How much each module is the one in front, with its machine out.
   n0: 0, n1: 0, n2: 0, n3: 0, n4: 0, n5: 0,
   // The name: 1 is assembled, 0 is scattered.
   word: 0,
-  // Sky
-  trail: 0, turn: 0.004, warp: 0, stars: 1, pole: 1,
-  // The black hole: strength, how small it looks, and how far we stand above its disk.
-  hole: 0, holeZoom: 1, holeTilt: 7.5,
-  // The golden record: strength and size.
-  record: 0, recordSize: 3.4,
+  stars: 1,
+  // Everything lit, for fading through black.
+  light: 1,
+  // The Moon under the station instead of the Earth.
+  moon: 0,
+  // The satellite: 1 while it is near, and how far it has been taken apart.
+  satellite: 0, open: 0,
+  // The two ships docked for the Experience page, and how far off the visiting capsule still is.
+  ships: 0, dock: 1,
+  // The swarm: 1 when it has formed up.
+  swarm: 0,
+  // The drawing: 0 is the real thing, 1 is ink on paper.
+  plan: 0,
 }
 export type Pose = typeof rest
 
@@ -48,24 +66,22 @@ const DRIFT = [
 ]
 
 export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', outputBufferType: THREE.HalfFloatType } as THREE.WebGLRendererParameters)
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' })
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace // draft.ts does the final conversion itself
   renderer.shadowMap.enabled = true
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.24, 0.55, 1.1)
-  // Glow has no detail to lose, so it is worked out at half size.
-  const setBloomSize = bloom.setSize.bind(bloom)
-  bloom.setSize = (w, h) => setBloomSize(w / 2, h / 2)
-  renderer.setEffects([bloom])
+  renderer.setClearColor(0, 1)
+  const draft = createDraft(renderer)
 
   const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(24, 1, 0.5, 400)
+  const camera = new THREE.PerspectiveCamera(24, 1, 0.5, 900)
   const pose: Pose = { ...rest }
 
   const earth = createEarth(renderer, small ? 1024 : 2048)
   const sky = createSky(seeded(7), small ? 3600 : 6500)
-  scene.add(earth.mesh, sky.stars, sky.pole)
+  const moon = createMoon(renderer, small ? 1024 : 2048)
+  scene.add(earth.mesh, sky.stars, moon.mesh)
 
-  // What polished metal sees: black sky, a bright limb, the glow of the ground.
+  // What polished metal sees: a black sky with the sun in it, and the bright blue day below.
   const surroundings = new THREE.Scene()
   surroundings.add(
     new THREE.Mesh(
@@ -76,12 +92,13 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
         fragmentShader: `varying vec3 vP;
           void main() {
             vec3 d = normalize(vP);
-            float east = .5 + .5 * dot(normalize(d.xz + 1e-4), normalize(vec2(.9, -.2)));
-            float limb = exp(-pow((d.y + .22) / .07, 2.));
-            vec3 c = vec3(.010, .012, .018) + limb * mix(vec3(.06, .09, .16), vec3(2.6, 2.3, 2.), east * east * east);
-            c += smoothstep(-.2, -.8, d.y) * vec3(.11, .075, .05);
-            c += vec3(9., 8., 6.6) * smoothstep(.93, .985, dot(d, normalize(vec3(.85, .42, .34))));
-            c += vec3(.35, .42, .55) * smoothstep(.75, 1., dot(d, normalize(vec3(-.6, .75, .3))));
+            float down = smoothstep(-.18, -.30, d.y);
+            float cloud = smoothstep(-.1, .5, sin(d.x * 9. + sin(d.z * 7.) * 1.6) * sin(d.z * 11. + d.x * 3.));
+            vec3 c = vec3(.012, .014, .020);
+            c = mix(c, mix(vec3(.10, .26, .60), vec3(.95, 1.05, 1.2), cloud * .55), down);
+            c += exp(-pow((d.y + .23) / .05, 2.)) * vec3(.45, .85, 1.6);
+            c += vec3(11., 10., 8.8) * smoothstep(.95, .985, dot(d, normalize(vec3(.68, .64, .36))));
+            c += vec3(.5, .55, .65) * smoothstep(.72, 1., dot(d, normalize(vec3(-.6, .75, .3))));
             gl_FragColor = vec4(c, 1.);
           }`,
       }),
@@ -93,34 +110,49 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
   pmrem.dispose()
 
   const materials = stationMaterials()
-  const station = createStation(materials)
+  const station = createStation(renderer, materials)
   scene.add(station.group)
 
   const lamp = new THREE.PointLight(0xffffff, 0, 8, 1.8)
+  lamp.layers.enableAll()
   scene.add(lamp)
   // One machine per project, folded away inside its module until that module is in front.
   const gears = [taskflow, latentzip, oxidrop, gamesync, groundtruth, cfast].map((build, i) => {
-    const gear = build(materials, lamp)
+    const gear = build(materials, new THREE.Color(LIVERY[i]), lamp)
     gear.root.visible = false
     station.modules[i].root.add(gear.root)
     return gear
   })
 
+  const satellite = createSatellite(renderer, materials)
+  satellite.root.position.set(...SATELLITE)
+  scene.add(satellite.root)
+
+  // Two ships that have docked for good, and one that is only visiting
+  const ships = ([['GenQuery', '#8fcaff', 1], ['BITS Pilani', '#ffb46b', -1]] as const).map(([name, color, side]) => {
+    const ship = createShip(renderer, materials, name, color, side < 0)
+    scene.add(ship.root)
+    return { ...ship, side, up: 0 }
+  })
+  const visitor = createShip(renderer, materials, 'hello', '#7fd39a')
+  scene.add(visitor.root)
+  const drift = { at: new THREE.Vector2(), v: new THREE.Vector2(), gap: 1 }
+  const swarm = createSwarm(materials, small ? 700 : 1150)
+  scene.add(swarm.group)
+
   const letters = nameLetters()
   scene.add(letters.group)
 
-  const hole = createHole(earth.uniforms.tCloud.value)
-  const record = createRecord(small ? 1024 : 2048)
-  scene.add(hole.mesh, record.mesh)
-
-  const key = new THREE.DirectionalLight(0xfff1de, 4)
+  const key = new THREE.DirectionalLight(0xfff4e6, 4)
   key.castShadow = true
   key.shadow.mapSize.setScalar(small ? 1024 : 2048)
   Object.assign(key.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 90 })
   key.shadow.normalBias = 0.03
-  const rim = new THREE.DirectionalLight(0xffb37a, 1)
-  const fill = new THREE.HemisphereLight(0x2c3c58, 0x5a4636, 1)
+  const rim = new THREE.DirectionalLight(0x9cc4ff, 1)
+  const fill = new THREE.HemisphereLight(0x1c2636, 0x6f9fe0, 1)
   scene.add(key, key.target, rim, fill)
+  // Light reaches everything, also when only one part of the scene is being drawn.
+  for (const l of [key, rim, fill]) l.layers.enableAll()
 
   const center = new THREE.Vector3()
   const target = new THREE.Vector3()
@@ -130,8 +162,19 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
   /** Pointer, -1 to 1, and the eased copy the camera follows. */
   const pointer = Object.assign(new THREE.Vector2(), { on: false })
   const eased = new THREE.Vector2()
+  const up = new THREE.Vector3(0, 1, 0)
+  const at = new THREE.Vector3(), turned3 = new THREE.Vector3()
+  const turned = new THREE.Euler(), facing = new THREE.Quaternion()
   const lift = new Float32Array(MODULES)
+  const open = new Float32Array(MODULES)
   let hovered = -1
+  /** 0 to 1: how much the camera is exposing for the thing under the pointer. */
+  let focus = 0, focusing = false
+  let nudge = 0, given = 0
+  /** Which docked ship is being pointed at, and whether the visitor should make contact. */
+  let called = -1, contact = false
+  /** The module that shows as real in the middle of the drawing, and how far it does. */
+  let real = 0, reality = 0
   let scale = 1
   let width = 1
   let height = 1
@@ -141,21 +184,26 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
     height = canvas.clientHeight
     renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.75 : 1.5) * scale)
     renderer.setSize(width, height, false)
-    renderer.getDrawingBufferSize(sky.uniforms.uSize.value)
+    const px = renderer.getPixelRatio()
+    sky.uniforms.uPx.value = px
+    draft.setSize(canvas.width, canvas.height, px)
     camera.aspect = width / height
   }
 
   const sphere = (az: number, el: number, out: THREE.Vector3) =>
     out.set(Math.sin(az * rad) * Math.cos(el * rad), Math.sin(el * rad), -Math.cos(az * rad) * Math.cos(el * rad))
 
-  function update(time: number, dt: number) {
+  function update(time: number, dt: number, draw = true) {
     const p = pose
+    focus = damp(focus, focusing ? 1 : 0, 3, dt)
+    given = damp(given, nudge, 12, dt)
     eased.set(damp(eased.x, pointer.x, 3, dt), damp(eased.y, pointer.y, 3, dt))
 
     // Camera
     const yaw = (p.yaw + eased.x * 2.2) * rad, pitch = (p.pitch - eased.y * 1.4) * rad
     target.set(p.x, p.y, p.z)
-    camera.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(p.dist).add(target)
+    const dist = (p.view * (1 + Math.abs(given) * 0.07)) / 2 / Math.tan((p.fov * rad) / 2)
+    camera.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist).add(target)
     camera.up.set(0, 1, 0)
     camera.lookAt(target)
     camera.fov = p.fov
@@ -163,41 +211,36 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
     camera.updateMatrixWorld()
 
     // Earth
-    const tilt = p.tilt * rad
-    center.set(0, -Math.cos(tilt), -Math.sin(tilt)).multiplyScalar(EARTH_R + p.alt)
-    geo.makeRotationX(-p.north * rad).multiply(step.makeRotationZ(-p.east * rad)).multiply(step.makeRotationX(tilt))
+    const tilt = p.tilt * rad, swing = -p.swing * rad
+    center.set(0, -Math.cos(tilt), -Math.sin(tilt)).applyAxisAngle(up, swing).multiplyScalar(EARTH_R + p.alt)
+    geo.makeRotationX(-p.north * rad).multiply(step.makeRotationZ(-p.east * rad)).multiply(step.makeRotationY(p.turn * rad)).multiply(step.makeRotationX(-tilt)).multiply(step.makeRotationY(-swing))
     earth.uniforms.uGeo.value.setFromMatrix4(geo)
     earth.uniforms.uTime.value = time
-    earth.uniforms.uFade.value = p.earth
     earth.uniforms.uCover.value = p.cloud
-    earth.uniforms.uLights.value = p.lights
-    earth.mesh.visible = p.earth > 0.002
-    sphere(p.sunAz + eased.x * 7, p.sunEl + eased.y * 2.5, earth.uniforms.uSun.value)
+    // Point at something and the exposure follows it: the Earth steps back.
+    earth.uniforms.uDay.value = p.day * (1 - 0.42 * focus)
+    const sun = sphere(p.sunAz + eased.x * 9, p.sunEl + eased.y * 4, earth.uniforms.uSun.value)
     earth.update(camera, center)
 
     // Sky
     toEarth.copy(center).sub(camera.position)
     const far = toEarth.length()
-    sky.uniforms.uEarth.value.set(toEarth.x / far, toEarth.y / far, toEarth.z / far, p.earth > 0.3 ? Math.sqrt(1 - (EARTH_R / far) ** 2) : 2)
-    sky.uniforms.uSpin.value += p.turn * dt
-    sky.uniforms.uTrail.value = p.trail
-    sky.thin()
-    sky.uniforms.uWarp.value = p.warp
+    const overMoon = p.moon > 0.5
+    moon.mesh.visible = p.moon > 0.01
+    sky.uniforms.uEarth.value.set(toEarth.x / far, toEarth.y / far, toEarth.z / far, Math.sqrt(1 - (EARTH_R / far) ** 2))
+    if (moon.mesh.visible) moon.update(camera, sun, time, p.moon)
+    if (overMoon) moon.edge(camera, sky.uniforms.uEarth.value)
     sky.uniforms.uGain.value = p.stars
-    camera.getWorldDirection(sky.uniforms.uAhead.value)
-    sky.poleUniforms.uPower.value = p.pole
-    sky.poleUniforms.uTime.value = time
     sky.stars.visible = p.stars > 0.002
 
     // Light
-    sphere(p.keyAz + eased.x * 16, p.keyEl + eased.y * 5, key.position).multiplyScalar(42)
-    key.position.z *= -1 // the station is lit from the viewer's side
-    key.position.add(target)
     key.target.position.copy(target)
-    key.intensity = p.key
-    rim.position.copy(earth.uniforms.uSun.value).setY(0.18)
+    key.position.copy(sun).multiplyScalar(42).add(target)
+    key.intensity = p.key * THREE.MathUtils.smoothstep(p.sunEl, -24, -8)
+    rim.position.set(-sun.x, 0.25, -sun.z)
     rim.intensity = p.rim
-    fill.intensity = p.fill
+    fill.intensity = p.fill * THREE.MathUtils.smoothstep(p.sunEl, -12, 25)
+    scene.environmentIntensity = 0.12 + 0.55 * THREE.MathUtils.smoothstep(p.sunEl, -12, 25)
 
     // Ring
     station.group.visible = p.station > 0.002
@@ -205,43 +248,65 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
     station.modules.forEach(({ root, angle }, i) => {
       lift[i] = damp(lift[i], hovered === i ? 1 : 0, 7, dt)
       const near = p[`n${i}` as 'n0']
-      const d = DRIFT[i], sway = p.apart * 0.022
-      const r = RING_R + p.apart * 5 + p.clear * (1 - near) * 24 + lift[i] * (0.35 + p.apart)
-      root.position.set(Math.sin(angle) * r, p.clear * (1 - near) * 17 + p.apart * d.y * (1 - near * p.clear) + lift[i] * 0.3 + Math.sin(time * 0.5 + i * 2) * sway * 6, Math.cos(angle) * r)
+      const d = DRIFT[i], sway = p.apart * 0.022 * (1 - 0.7 * p.clear)
+      const r = RING_R + p.apart * 5 + p.clear * (1 - near) * 24 + lift[i] * p.plan * 1.2
+      root.position.set(Math.sin(angle) * r, p.clear * (1 - near) * 17 + p.apart * d.y * (1 - near * p.clear) + lift[i] * p.plan * 1.8 + Math.sin(time * 0.5 + i * 2) * sway * 6, Math.cos(angle) * r)
       const roll = p.apart * (1 - near * p.clear * 0.75)
       root.rotation.set(
         d.r[0] * roll + Math.sin(time * 0.31 + i) * sway,
         angle + d.r[1] * roll + Math.sin(time * 0.27 + i * 1.7) * sway,
         d.r[2] * roll + Math.cos(time * 0.23 + i * 2.3) * sway,
       )
-      const gear = gears[i]
-      if (!gear) return
-      const open = THREE.MathUtils.smoothstep(near * p.clear, 0.5, 1)
-      gear.root.visible = open > 0.01
+      // A bay opens as its module comes round to the front, and shuts as it leaves.
+      open[i] = near * p.clear * THREE.MathUtils.smoothstep(Math.cos(angle + p.spin * rad), 0.8, 0.985)
+      const gear = gears[i], out = THREE.MathUtils.smoothstep(open[i], 0.5, 1)
+      gear.root.visible = out > 0.01
       if (!gear.root.visible) return
-      gear.root.position.y = (open - 1) * 1.6
-      gear.root.scale.setScalar(0.6 + 0.4 * open)
+      gear.root.position.y = (out - 1) * 1.6
+      gear.root.scale.setScalar(0.6 + 0.4 * out)
       gear.update(time, dt)
     })
+    if (hovered >= 0 && hovered === real) reality = damp(reality, 1, 6, dt)
+    else if ((reality = damp(reality, 0, 11, dt)) < 0.03 && hovered >= 0) real = hovered
+    const alone = p.plan > 0 && reality > 0.02 ? station.alone(real) : null
+    station.hang(open)
+    // Letters stand upright whichever way the ring is turned.
+    for (const n of station.notes.children) if (n.userData.letter) n.quaternion.setFromEuler(turned.set(-Math.PI / 2 + 0.75, 0, 0)).premultiply(facing.setFromAxisAngle(up, -p.spin * rad))
 
+    satellite.root.visible = p.satellite > 0.02
+    const off = (1 - p.satellite) ** 2
+    satellite.root.position.set(SATELLITE[0] + off * 80, SATELLITE[1] + off * 34, SATELLITE[2] - off * 30)
+    satellite.update(p.open, time, dt)
+    // Two ships at one joint of the ring. The one being read about lets go and floats free a little.
+    const joint = (a: number) => at.set(Math.sin((a + p.spin) * rad) * RING_R, 0, Math.cos((a + p.spin) * rad) * RING_R)
+    ships.forEach((s, i) => {
+      s.root.visible = p.ships > 0.01
+      s.up = damp(s.up, called === i ? 1 : 0, 4, dt)
+      s.root.position.copy(joint(30)).setY(s.side * (NODE + (1 - p.ships) * 9 + s.up * 0.45))
+      s.root.rotation.set(s.side < 0 ? Math.PI : 0, s.side * (0.36 + (1 - p.ships) * 1.6 + s.up * 0.22), 0)
+      s.thrust(called === i && s.up < 0.9 ? 1 : 0, 0)
+    })
+    // The visitor holds just off the port and is steered by the pointer. It closes in when it is called.
+    visitor.root.visible = p.dock < 0.99
+    if (visitor.root.visible) {
+      const want = contact ? 0 : 0.62 + p.dock * 7
+      drift.gap = damp(drift.gap, want, contact ? 3.2 : 2.2, dt)
+      const tx = contact ? 0 : eased.x * 0.5, tz = contact ? 0 : -eased.y * 0.4, ax = (tx - drift.at.x) * 9 - drift.v.x * 4.6, az = (tz - drift.at.y) * 9 - drift.v.y * 4.6
+      drift.v.x += ax * dt
+      drift.v.y += az * dt
+      drift.at.addScaledVector(drift.v, dt)
+      visitor.root.position.copy(joint(90)).add(turned3.set(drift.at.x, NODE + drift.gap + (contact ? 0 : Math.sin(time * 0.8) * 0.05), drift.at.y))
+      visitor.root.rotation.set(drift.v.y * 0.14, 1.5, -drift.v.x * 0.14)
+      visitor.thrust(ax * 0.7, az * 0.7)
+    }
+    swarm.update(p.swarm, Math.min(1, (p.view * camera.aspect) / 21), time, dt, camera, pointer.on ? pointer : null)
     letters.update(p.word, time, dt, camera, pointer.on ? pointer : null)
 
-    hole.mesh.visible = p.hole > 0.002
-    hole.uniforms.uFade.value = p.hole
-    hole.uniforms.uTime.value = time
-    hole.uniforms.uTilt.value = (p.holeTilt + eased.y * 5) * rad
-    hole.uniforms.uRoll.value = -0.2 + eased.x * 0.08
-    const tall = Math.tan(p.fov * 0.5 * rad) * p.holeZoom
-    hole.uniforms.uView.value.set(tall * camera.aspect, tall, p.sx * 2, p.sy * 2)
-
-    record.mesh.visible = p.record > 0.002
-    record.uniforms.uFade.value = p.record
-    record.uniforms.uSun.value.set(0.75 + eased.x * 1.3, 0.55 + eased.y * 1.1, 0.8)
-    record.mesh.scale.setScalar(p.recordSize)
-    record.mesh.position.copy(target)
-    record.mesh.rotation.set(-0.42 - eased.y * 0.32, -0.5 + eased.x * 0.42, 0)
-    record.mesh.rotateZ(-time * 0.35)
-    renderer.render(scene, camera)
+    // The sheet slides along with the ring, as if it were all one long drawing.
+    draft.uniforms.uPaper.value.set(-p.spin * 9 + eased.x * 10, eased.y * 8)
+    if (!draw) return
+    draft.uniforms.uFade.value = p.light
+    draft.render(scene, camera, p.plan, [sky.stars, moon.mesh], station.notes, dist, alone, reality)
   }
 
   // Where the pointer meets the plane of the ring tells which module it is over.
@@ -268,8 +333,25 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
   }
 
   return {
-    pose, renderer, scene, camera, station, gears, letters, hole, record, materials, pointer, sky, earth, center, geo,
+    pose, renderer, scene, camera, station, satellite, gears, letters, materials, pointer, sky, draft, earth, center, geo,
     resize, update, hover, toScreen,
+    set focusing(on: boolean) { focusing = on },
+    set called(i: number) { called = i },
+    set contact(on: boolean) { contact = on },
+    ships, visitor,
+    /** How far a scroll has pulled toward the next page, -1 to 1: the camera gives a little, then springs back. */
+    set nudge(pull: number) { nudge = pull },
+    /** Draws everything there is once, both ways, so that every shader is ready. */
+    warm() {
+      const was: [THREE.Object3D, boolean][] = []
+      scene.traverse((o) => {
+        was.push([o, o.visible])
+        o.visible = true
+      })
+      renderer.compile(scene, camera)
+      draft.render(scene, camera, 0.5, [], station.notes, 40)
+      for (const [o, visible] of was) o.visible = visible
+    },
     /** Draws at a lower resolution, for machines that cannot keep up. */
     ease(by: number) {
       scale = Math.max(0.55, scale * by)
@@ -278,4 +360,3 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
   }
 }
 export type World = ReturnType<typeof createWorld>
-export { POLE, mix }

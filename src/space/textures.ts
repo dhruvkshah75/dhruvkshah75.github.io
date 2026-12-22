@@ -39,6 +39,74 @@ function normals(height: CanvasRenderingContext2D, strength: number) {
 
 type Rect = [x: number, y: number, w: number, h: number]
 
+/** Lays soft random lumps over a picture: small noise, blown up. */
+function lumps(c: CanvasRenderingContext2D, random: () => number, cells: number, alpha: number) {
+  const n = canvas(cells)
+  const img = n.createImageData(cells, cells)
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = random() * 255
+    img.data.set([v, v, v, 255], i)
+  }
+  n.putImageData(img, 0, 0)
+  c.globalAlpha = alpha
+  c.drawImage(n.canvas, 0, 0, c.canvas.width, c.canvas.height)
+  c.globalAlpha = 1
+}
+
+/** Quilted white cloth, the outer layer of real modules: stitched pads, creases, a few printed labels. */
+export function blanketTextures(size = 1024) {
+  const random = seeded(21)
+  const color = canvas(size), height = canvas(size)
+  const px = height.createImageData(size, size), tint = color.createImageData(size, size)
+  const rows = 6, h = size / rows
+  for (let row = 0; row < rows; row++) {
+    const cuts = [0]
+    while (cuts.at(-1)! < size) cuts.push(Math.min(size, cuts.at(-1)! + Math.round(110 + random() * 150)))
+    if (size - cuts.at(-2)! < 70) cuts.splice(-2, 1)
+    for (let k = 0; k < cuts.length - 1; k++) {
+      const x0 = cuts[k], x1 = cuts[k + 1], tone = 222 + random() * 22, warm = random() * 9, sag = random() * 6
+      const y0 = Math.round(row * h), y1 = Math.round((row + 1) * h)
+      for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
+          const u = ((x - x0) / (x1 - x0)) * 2 - 1, v = ((y - y0) / (y1 - y0)) * 2 - 1
+          const puff = (1 - u ** 6) * (1 - v ** 6)
+          const crease = Math.sin(u * 9 + v * 4 + sag) * Math.sin(v * 7 - u * 3 + sag * 2) * (1 - puff * 0.55)
+          const i = (y * size + x) * 4, z = 70 + puff * 118 + crease * 15
+          px.data[i] = px.data[i + 1] = px.data[i + 2] = z
+          const edge = Math.min(1, puff * 3.2)
+          tint.data[i] = tone * (0.72 + 0.28 * edge)
+          tint.data[i + 1] = (tone - warm * 0.4) * (0.72 + 0.28 * edge)
+          tint.data[i + 2] = (tone - warm) * (0.73 + 0.27 * edge)
+          px.data[i + 3] = tint.data[i + 3] = 255
+        }
+    }
+  }
+  height.putImageData(px, 0, 0)
+  color.putImageData(tint, 0, 0)
+  lumps(height, random, 64, 0.2)
+  lumps(height, random, 200, 0.12)
+  lumps(color, random, 24, 0.045)
+  // Printed part numbers and the odd tag
+  for (let i = 0; i < 16; i++) {
+    const x = random() * size * 0.9, y = random() * size * 0.96
+    color.fillStyle = random() < 0.25 ? 'rgba(214,112,38,.9)' : 'rgba(48,52,60,.62)'
+    if (random() < 0.4) color.fillRect(x, y, 16 + random() * 18, 9)
+    else for (let k = 0; k < 3; k++) color.fillRect(x, y + k * 6, 14 + random() * 34, 2.2)
+  }
+  return { map: texture(color, true), normalMap: normals(height, 3.4) }
+}
+
+/** Radiator: white panel with a fine rib every few centimetres. */
+export function ribNormal(size = 256) {
+  const c = canvas(size)
+  for (let x = 0; x < size; x++) {
+    const v = 128 + 110 * Math.max(0, Math.sin((x / size) * Math.PI * 32)) ** 3
+    c.fillStyle = `rgb(${v},${v},${v})`
+    c.fillRect(x, 0, 1, size)
+  }
+  return normals(c, 1.6)
+}
+
 /** Spacecraft skin: plates cut into smaller plates, with seams, rivets, vents and a little wear. */
 export function hullTextures(size = 1024) {
   const random = seeded(11)
@@ -72,7 +140,7 @@ export function hullTextures(size = 1024) {
     rough.fillStyle = grey(112 + random() * 66)
     rough.fillRect(x, y, w, h)
     const kind = random()
-    if (kind < 0.09 && w > 40 && h > 40) {
+    if (kind < 0.03 && w > 40 && h > 40) {
       // Louvred vent
       const n = Math.floor(h / 12)
       for (let i = 1; i < n; i++) {
@@ -130,24 +198,26 @@ export function hullTextures(size = 1024) {
   return { map: texture(color, true), normalMap: normals(height, 2.2), roughnessMap: texture(rough) }
 }
 
-/** Solar blanket: dark cells under a fine white grid, as on the real arrays. */
+/** Solar cells: deep blue with silver lines, no two quite the same shade. */
 export function solarTexture(size = 512) {
   const random = seeded(5)
   const c = canvas(size)
   const n = 8, s = size / n
-  c.fillStyle = '#d9d2c4'
+  c.fillStyle = '#aeb9c6'
   c.fillRect(0, 0, size, size)
   for (let i = 0; i < n * n; i++) {
     const x = (i % n) * s, y = Math.floor(i / n) * s, v = random()
     const g = c.createLinearGradient(x, y, x + s, y + s)
-    g.addColorStop(0, `rgb(${46 + v * 16},${27 + v * 9},${30 + v * 12})`)
-    g.addColorStop(1, `rgb(${27 + v * 10},${19 + v * 8},${34 + v * 14})`)
+    g.addColorStop(0, `rgb(${22 + v * 14},${48 + v * 22},${112 + v * 34})`)
+    g.addColorStop(1, `rgb(${10 + v * 8},${26 + v * 14},${70 + v * 26})`)
     c.fillStyle = g
     c.beginPath()
-    c.roundRect(x + 2.5, y + 2.5, s - 5, s - 5, 7)
+    c.roundRect(x + 1.6, y + 1.6, s - 3.2, s - 3.2, 8)
     c.fill()
-    c.fillStyle = 'rgba(214,196,170,.34)'
-    for (const k of [0.33, 0.66]) c.fillRect(x + 3, y + s * k, s - 6, 1.3)
+    c.fillStyle = 'rgba(190,205,225,.30)'
+    for (const k of [0.25, 0.5, 0.75]) c.fillRect(x + 2, y + s * k, s - 4, 1.2)
+    c.fillStyle = 'rgba(214,170,112,.55)'
+    c.fillRect(x + s * 0.5 - 1, y + 2, 2, s - 4)
   }
   return texture(c, true)
 }

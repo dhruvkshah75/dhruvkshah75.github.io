@@ -3,7 +3,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
-/** How many scene units one repeat of the hull texture covers. */
+/** How many scene units one repeat of the hull textures covers. */
 const TILE = 3.2
 
 /** Lays the texture on flat, looking along whichever axis each face points at. */
@@ -20,33 +20,40 @@ export function flatUV(g: THREE.BufferGeometry) {
   return g
 }
 
-/** A closed outline of [radius, height] pairs carried around the ring from angle a0 to a1. */
-export function sweep(outline: number[][], a0: number, a1: number, steps = 6, origin = 0) {
+type Outline = number[][]
+
+/**
+ * Carries a closed outline of [radius, height] pairs around the ring from angle a0 to a1. The outline
+ * may change on the way: give a function of 0 to 1. `smooth` rounds the corners off in the shading.
+ */
+export function sweep(outline: Outline | ((t: number) => Outline), a0: number, a1: number, steps = 6, origin = 0, smooth = false) {
+  const shape = typeof outline === 'function' ? outline : () => outline
   const pos: number[] = [], nor: number[] = [], uv: number[] = []
-  const at = ([r, y]: number[], a: number) => [r * Math.sin(a), y, r * Math.cos(a) - origin]
-  const quad = (a: number[], b: number[], c: number[], d: number[], n: number[][], t: number[][]) => {
-    for (const k of [0, 1, 2, 0, 2, 3]) pos.push(...[a, b, c, d][k]), nor.push(...n[k]), uv.push(...t[k])
+  const at = (t: number, i: number) => {
+    const o = shape(Math.min(Math.max(t, 0), 1)), a = a0 + (a1 - a0) * t, [r, y] = o[(i + o.length) % o.length]
+    return new THREE.Vector3(r * Math.sin(a), y, r * Math.cos(a) - origin)
   }
-  let run = 0
-  outline.forEach((p, i) => {
-    const q = outline[(i + 1) % outline.length]
-    const l = Math.hypot(q[0] - p[0], q[1] - p[1])
-    const nr = (q[1] - p[1]) / l, ny = -(q[0] - p[0]) / l
-    for (let s = 0; s < steps; s++) {
-      const b0 = a0 + ((a1 - a0) * s) / steps, b1 = a0 + ((a1 - a0) * (s + 1)) / steps
-      const n0 = [nr * Math.sin(b0), ny, nr * Math.cos(b0)], n1 = [nr * Math.sin(b1), ny, nr * Math.cos(b1)]
-      const u0 = (b0 * p[0]) / TILE, u1 = (b1 * p[0]) / TILE, v0 = run / TILE, v1 = (run + l) / TILE
-      quad(at(p, b0), at(p, b1), at(q, b1), at(q, b0), [n0, n1, n1, n0], [[u0, v0], [u1, v0], [u1, v1], [u0, v1]])
+  const sides = shape(0).length, along = new THREE.Vector3(), round = new THREE.Vector3()
+  /** Normal at corner i, as seen from the face between corners f and f + 1. */
+  const normal = (t: number, i: number, f: number) => {
+    along.copy(at(t + 1e-3, i)).sub(at(t - 1e-3, i))
+    if (smooth) round.copy(at(t, i + 1)).sub(at(t, i - 1))
+    else round.copy(at(t, f + 1)).sub(at(t, f))
+    return along.cross(round).normalize()
+  }
+  const first = shape(0), run = [0]
+  for (let i = 0; i < sides; i++) run.push(run[i] + Math.hypot(first[(i + 1) % sides][0] - first[i][0], first[(i + 1) % sides][1] - first[i][1]))
+  for (let s = 0; s < steps; s++)
+    for (let i = 0; i < sides; i++) {
+      const t0 = s / steps, t1 = (s + 1) / steps
+      const corners = [[t0, i], [t1, i], [t1, i + 1], [t0, i + 1]].map(([t, k]) => ({ p: at(t, k), n: normal(t, k, i), u: ((a0 + (a1 - a0) * t) * 12) / TILE, v: run[k] / TILE }))
+      for (const k of [0, 1, 2, 0, 2, 3]) pos.push(...corners[k].p), nor.push(...corners[k].n), uv.push(corners[k].u, corners[k].v)
     }
-    run += l
-  })
   // Flat ends
-  for (const [a, dir] of [[a0, -1], [a1, 1]]) {
-    const n = [dir * Math.cos(a), 0, -dir * Math.sin(a)]
-    for (let i = 1; i < outline.length - 1; i++) {
-      const tri = dir > 0 ? [outline[0], outline[i + 1], outline[i]] : [outline[0], outline[i], outline[i + 1]]
-      for (const p of tri) pos.push(...at(p, a)), nor.push(...n), uv.push(p[0] / TILE, p[1] / TILE)
-    }
+  for (const [t, dir] of [[0, -1], [1, 1]]) {
+    const a = a0 + (a1 - a0) * t, n = [dir * Math.cos(a), 0, -dir * Math.sin(a)], o = shape(t)
+    for (let i = 1; i < sides - 1; i++)
+      for (const k of dir > 0 ? [0, i + 1, i] : [0, i, i + 1]) pos.push(...at(t, k)), nor.push(...n), uv.push(o[k][0] / TILE, o[k][1] / TILE)
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
@@ -56,19 +63,27 @@ export function sweep(outline: number[][], a0: number, a1: number, steps = 6, or
 }
 
 /** Rectangle outline for sweep(), with its corners cut off. */
-export const bar = (r0: number, r1: number, y0: number, y1: number, cut = 0) =>
+export const bar = (r0: number, r1: number, y0: number, y1: number, cut = 0): Outline =>
   cut
     ? [[r0 + cut, y0], [r1 - cut, y0], [r1, y0 + cut], [r1, y1 - cut], [r1 - cut, y1], [r0 + cut, y1], [r0, y1 - cut], [r0, y0 + cut]]
     : [[r0, y0], [r1, y0], [r1, y1], [r0, y1]]
 
 /** Round outline for sweep(). */
-export const pipe = (r: number, y: number, radius: number, sides = 7) =>
+export const pipe = (r: number, y: number, radius: number, sides = 7): Outline =>
   Array.from({ length: sides }, (_, i) => [r + radius * Math.cos((i / sides) * 2 * Math.PI), y + radius * Math.sin((i / sides) * 2 * Math.PI)])
+
+/** A piece of curved shell for sweep(): from angle p0 to p1 around the hull's own axis, 0 pointing outward and 90 up. */
+export const shell = (r: number, y: number, p0: number, p1: number, outer: number, inner: number, n = 6): Outline => {
+  const at = (deg: number, radius: number) => [r + radius * Math.cos((deg * Math.PI) / 180), y + radius * Math.sin((deg * Math.PI) / 180)]
+  const angles = Array.from({ length: n + 1 }, (_, i) => p0 + ((p1 - p0) * i) / n)
+  return [...angles.map((d) => at(d, outer)), ...angles.reverse().map((d) => at(d, inner))]
+}
 
 export type Materials = Record<string, THREE.Material>
 
 const unit = new THREE.BoxGeometry()
 const tones = new THREE.Color()
+const up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1)
 
 export class Kit {
   private parts = new Map<string, THREE.BufferGeometry[]>()
@@ -91,6 +106,13 @@ export class Kit {
 
   box(material: string, size: number[], matrix: THREE.Matrix4, tone: number | string = 1) {
     return this.add(material, flatUV(unit.toNonIndexed().scale(size[0], size[1], size[2])), tone, matrix)
+  }
+
+  /** A rod between two points. */
+  rod(material: string, from: THREE.Vector3, to: THREE.Vector3, radius: number, tone: number | string = 1, sides = 6) {
+    const run = to.clone().sub(from)
+    const g = new THREE.CylinderGeometry(radius, radius, run.length(), sides, 1, true)
+    return this.add(material, g, tone, new THREE.Matrix4().compose(from.clone().addScaledVector(run, 0.5), new THREE.Quaternion().setFromUnitVectors(up, run.normalize()), one))
   }
 
   build(materials: Materials, shadows = true) {

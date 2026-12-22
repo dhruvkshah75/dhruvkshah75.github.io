@@ -1,160 +1,243 @@
 import * as THREE from 'three'
-import { RING_R } from '../station.ts'
-import { Kit, bar, pipe, put, sweep } from '../kit.ts'
-import { ease, onHull, span, type BuildGear } from './gear.ts'
+import { Kit, put } from '../kit.ts'
+import { BUSY, DIM, FAIL, LIGHT, MONO, PASS, SANS, SCREEN, display, prop, span, type BuildGear } from './gear.ts'
 
-const TESTS = 6
-/** How long each sample runs. The fifth fails on every other go, until it is fixed. */
-const BURN = [0.55, 0.8, 0.6, 1.25, 1.0, 1.7]
-const START = 1.5, GAP = 0.62
-const LOOP = START + GAP * TESTS + 5.2
+/** Six samples: what goes in, what should come out, and how the run went. */
+const TESTS = [
+  { in: '3 5', out: '8', ms: 31, mb: 3.4 },
+  { in: '10 4', out: '14', ms: 46, mb: 3.4 },
+  { in: '0 0', out: '0', ms: 15, mb: 3.3 },
+  { in: '9 9', out: '18', ms: 62, mb: 3.6 },
+  { in: '-2 7', out: '5', ms: 31, mb: 3.4 },
+  { in: '1e9 1', out: '1000000001', ms: 93, mb: 4.1 },
+]
+const START = 2.1, GAP = 0.86
+const X = (i: number) => -1.75 + i * 1.42
 
-/** Six engines on a test stand, one for each sample: compile primes them, then each one is fired. */
-export const cfast: BuildGear = (materials, lamp) => {
+/** An engine test stand. Samples are loaded one per engine, then a single command fires them in turn. */
+export const cfast: BuildGear = (materials, color, lamp) => {
   const root = new THREE.Group()
-  const spots = Array.from({ length: TESTS }, (_, i) => (i - (TESTS - 1) / 2) * 8.1)
-  const deg = Math.PI / 180
+  const own = { ...materials, paint: materials.paint.clone() }
+  own.paint.color.copy(color)
+  const accent = `#${color.getHexString()}`
+  let point = 0, clock = 0, run = 0
+  /** Every other run the fifth answer is wrong, as it is before the bug is found. */
+  const wrong = (i: number) => i === 4 && run % 2 === 1
+  const burn = (i: number) => 0.3 + TESTS[i].ms / 130
+  const loadedAt = (i: number) => 1.5 + i * 0.5
+  const firedAt = (i: number) => START + i * GAP
 
-  const stand = new Kit()
-  stand.add('hull', sweep(bar(11.4, 12.6, 0.56, 0.74, 0.04), -24 * deg, 24 * deg, 20, RING_R), 0.75)
-  stand.add('dark', sweep(pipe(12.72, 0.95, 0.06), -23 * deg, 23 * deg, 24, RING_R), 1.6)
-  stand.add('foil', sweep(pipe(12.72, 1.12, 0.045), -23 * deg, 23 * deg, 24, RING_R), 0.9)
-  for (const d of spots) {
-    const p = onHull(d, 0.74), t = d * deg
-    const s = Math.sin(t), c = Math.cos(t)
-    const at = (x: number, y: number, z: number) => put(p.x + x * c + z * s, y, p.z - x * s + z * c, 0, t)
-    stand.box('hull', [1.18, 0.5, 0.9], at(0, 0.98, -0.02), 0.9)
-    stand.box('dark', [1.02, 0.36, 0.06], at(0, 0.98, 0.45), 0.5)
-    for (const x of [-0.52, 0.52]) stand.box('hull', [0.09, 1.25, 0.12], at(x, 1.75, -0.28), 0.7)
-    stand.box('hull', [1.14, 0.09, 0.12], at(0, 2.32, -0.28), 0.7)
-    for (const y of [0.95, 1.12]) stand.box('dark', [0.07, 0.07, 0.4], at(0.4, y, 0.62), 1.4)
+  const stand = new Kit(), mid = (X(0) + X(5)) / 2, BEAM = 1.95
+  stand.box('metal', [8.7, 0.22, 0.8], put(mid, BEAM, 0), 1)
+  stand.box('paint', [8.72, 0.07, 0.82], put(mid, BEAM + 0.12, 0), 1)
+  for (const x of [-1.2, 1.8, 4.6]) stand.box('metal', [0.26, 1.4, 0.5], put(x, 1.2, -0.05), 0.95)
+  for (let i = 0; i < 6; i++) {
+    stand.box('metal', [0.7, 0.24, 0.62], put(X(i), BEAM + 0.26, 0), 1)
+    for (const s of [-1, 1]) stand.box('wire', [0.04, 0.95, 0.04], put(X(i) + s * 0.5, BEAM + 0.62, -0.2))
   }
-  root.add(stand.build(materials))
+  root.add(stand.build(own))
 
-  // One engine: pump, chamber, bell. It points up; +y is where the fire goes.
-  const bell = [[0.13, 0], [0.12, 0.1], [0.17, 0.28], [0.26, 0.55], [0.34, 0.9], [0.385, 1.2]].map(([x, y]) => new THREE.Vector2(x, y))
+  // One engine: pump, chamber, bell
+  const bell = [[0.12, 0], [0.11, 0.09], [0.17, 0.26], [0.27, 0.52], [0.36, 0.84], [0.4, 1.02]].map(([x, y]) => new THREE.Vector2(x, y))
   const engine = new Kit()
-  engine.add('foil', new THREE.LatheGeometry([...bell, ...bell.map((v) => new THREE.Vector2(v.x - 0.02, v.y)).reverse()], 40), 0.8, put(0, 0.62, 0))
-  for (const y of [0.4, 0.75, 1.1]) engine.add('dark', new THREE.TorusGeometry([0.215, 0.305, 0.37][[0.4, 0.75, 1.1].indexOf(y)] + 0.012, 0.014, 6, 40).rotateX(Math.PI / 2), 1.5, put(0, 0.62 + y, 0))
-  engine.add('dark', new THREE.CylinderGeometry(0.16, 0.24, 0.3, 28), 1.4, put(0, 0.5, 0))
-  engine.add('hull', new THREE.CylinderGeometry(0.27, 0.27, 0.26, 28), 0.85, put(0, 0.24, 0))
-  engine.add('dark', new THREE.SphereGeometry(0.15, 20, 14), 1.4, put(-0.34, 0.32, 0.05))
-  engine.add('foil', new THREE.TorusGeometry(0.2, 0.035, 8, 20, Math.PI), 0.8, put(-0.17, 0.42, 0.05))
-  engine.add('hull', new THREE.CylinderGeometry(0.09, 0.09, 0.42, 16), 0.9, put(0.34, 0.3, 0.05))
-
-  const plumeGeometry = new THREE.CylinderGeometry(0.5, 0.34, 1, 28, 24, true).translate(0, 0.5, 0)
-  const lampGeometry = new THREE.CircleGeometry(0.1, 28)
-  const gauge = new THREE.PlaneGeometry(1, 0.055).translate(0.5, 0, 0)
-  const engines = spots.map((d, i) => {
-    const p = onHull(d, 0.74), t = d * deg
+  engine.add('foil', new THREE.LatheGeometry([...bell, ...bell.map((v) => new THREE.Vector2(v.x - 0.025, v.y)).reverse()], 32), 1, put(0, 0.42, 0))
+  for (const [y, r] of [[0.36, 0.215], [0.66, 0.318]]) engine.add('metal', new THREE.TorusGeometry(r, 0.022, 6, 32).rotateX(Math.PI / 2), 1, put(0, 0.42 + y, 0))
+  engine.add('metal', new THREE.CylinderGeometry(0.2, 0.26, 0.3, 24), 1, put(0, 0.28, 0))
+  engine.add('dark', new THREE.SphereGeometry(0.13, 18, 12), 1, put(-0.31, 0.24, 0.05))
+  engine.add('paint', new THREE.CylinderGeometry(0.09, 0.09, 0.36, 14), 1, put(0.31, 0.24, 0.05))
+  const plume = new THREE.CylinderGeometry(0.5, 0.36, 1, 28, 24, true).translate(0, 0.5, 0)
+  const engines = TESTS.map((_, i) => {
     const g = new THREE.Group()
-    g.position.set(p.x, 1.2, p.z)
-    g.rotation.y = t
-    const body = engine.build(materials)
+    g.position.set(X(i), BEAM + 0.34, 0)
     const fire = new THREE.Mesh(
-      plumeGeometry,
+      plume,
       new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
         uniforms: { uT: { value: 0 }, uP: { value: 0 }, uBad: { value: 0 } },
-        vertexShader: `uniform float uT, uP; varying vec2 vUv; varying float vRim;
+        vertexShader: `uniform float uT, uP; varying float vY, vRim;
           void main() {
-            vUv = uv;
             vec3 p = position;
-            float y = p.y;
-            p.xz *= (1. - .62 * y * y + .07 * sin(y * 30. - uT * 14.) * (1. - y)) * (.72 + .28 * uP);
-            p.xz += vec2(sin(y * 9. - uT * 21.), cos(y * 11. - uT * 17.)) * .014 * y;
+            vY = p.y;
+            p.xz *= (1. - .62 * vY * vY + .07 * sin(vY * 30. - uT * 14.) * (1. - vY)) * (.72 + .28 * uP);
+            p.xz += vec2(sin(vY * 9. - uT * 21.), cos(vY * 11. - uT * 17.)) * .014 * vY;
             vec4 mv = modelViewMatrix * vec4(p, 1.);
             vRim = abs(dot(normalize(normalMatrix * vec3(normal.x, 0., normal.z)), normalize(-mv.xyz)));
             gl_Position = projectionMatrix * mv;
           }`,
-        fragmentShader: `uniform float uT, uP, uBad; varying vec2 vUv; varying float vRim;
+        fragmentShader: `uniform float uT, uP, uBad; varying float vY, vRim;
           void main() {
-            float y = vUv.y;
-            float diamonds = .55 + .45 * pow(.5 + .5 * cos(y * 46.), 3.) * (1. - y);
-            float fade = pow(1. - y, 1.7) * smoothstep(0., .04, y);
-            vec3 hot = mix(vec3(.55, .82, 1.5), vec3(1.5, .62, .22), smoothstep(.0, .75, y));
+            float diamonds = .55 + .45 * pow(.5 + .5 * cos(vY * 46.), 3.) * (1. - vY);
+            float fade = pow(1. - vY, 1.7) * smoothstep(0., .04, vY);
+            vec3 hot = mix(vec3(.55, .82, 1.5), vec3(1.5, .62, .22), smoothstep(.0, .75, vY));
             hot = mix(hot, vec3(1.5, .25, .08), uBad);
-            float flick = .88 + .12 * sin(uT * 71. + y * 30.);
-            gl_FragColor = vec4(hot * fade * diamonds * flick * vRim * vRim * 1.9 * uP, 1.);
+            float flick = .88 + .12 * sin(uT * 71. + vY * 30.);
+            gl_FragColor = vec4(hot * fade * diamonds * flick * vRim * vRim * 2.1 * uP, 1.);
           }`,
       }),
     )
-    fire.position.y = 1.78
-    g.add(body, fire)
+    fire.position.y = 1.42
+    g.add(fire)
+    g.add(engine.build(own))
     root.add(g)
-
-    const lamp = new THREE.Mesh(lampGeometry, new THREE.MeshBasicMaterial())
-    const front = new THREE.Vector3(Math.sin(t), 0, Math.cos(t)), right = new THREE.Vector3(Math.cos(t), 0, -Math.sin(t))
-    const face = (x: number, y: number) => new THREE.Vector3(p.x, y, p.z).addScaledVector(right, x).addScaledVector(front, 0.488)
-    lamp.position.copy(face(-0.36, 0.98))
-    lamp.rotation.y = t
-    const bars = [1.05, 0.91].map((y, k) => {
-      const track = new THREE.Mesh(gauge, new THREE.MeshBasicMaterial({ color: 0x1a222c }))
-      const fill = new THREE.Mesh(gauge, new THREE.MeshBasicMaterial({ color: k ? 0x8aa7c4 : 0xe9eef4 }))
-      for (const [m, lift] of [[track, 0], [fill, 0.004]] as const) {
-        m.position.copy(face(-0.18, y)).addScaledVector(front, lift)
-        m.rotation.y = t
-        m.scale.x = 0.62
-        root.add(m)
+    const plate = display(1.24, 0.92, (c, w, h) => {
+      const t = TESTS[i], loaded = point === 1 || clock > loadedAt(i) + 0.75
+      const done = point === 1 && clock > firedAt(i) + burn(i) + 0.1, busy = point === 1 && !done && clock > firedAt(i)
+      const verdict = wrong(i) ? FAIL : PASS
+      c.fillStyle = SCREEN
+      c.fillRect(0, 0, w, h)
+      c.strokeStyle = done ? verdict : busy ? BUSY : '#2a3a56'
+      c.lineWidth = 0.07
+      c.strokeRect(0, 0, w, h)
+      c.textBaseline = 'middle'
+      if (done) {
+        c.fillStyle = verdict
+        c.font = `750 .36px ${SANS}`
+        c.fillText(wrong(i) ? 'WA' : 'AC', 0.12, 0.28)
+        c.fillStyle = LIGHT
+        c.font = `600 .175px ${SANS}`
+        c.fillText(`${t.ms} ms`, 0.13, 0.58)
+        c.fillText(`${t.mb} MB`, 0.13, 0.78)
+      } else if (loaded) {
+        c.font = `500 .15px ${MONO}`
+        for (const [k, label, value] of [[0, 'in', t.in], [1, 'out', t.out]] as const) {
+          c.fillStyle = DIM
+          c.fillText(label, 0.11, 0.24 + k * 0.26)
+          c.fillStyle = LIGHT
+          c.fillText(value, value.length > 6 ? 0.42 : 0.46, 0.24 + k * 0.26, w - 0.5)
+        }
+        c.fillStyle = '#1f2d47'
+        c.fillRect(0.11, 0.7, w - 0.22, 0.1)
+        c.fillStyle = accent
+        if (busy) c.fillRect(0.11, 0.7, (w - 0.22) * Math.min(1, (clock - firedAt(i)) / burn(i)), 0.1)
+      } else {
+        c.fillStyle = '#40557a'
+        c.font = `650 .3px ${SANS}`
+        c.textAlign = 'center'
+        c.fillText(String(i + 1), w / 2, h / 2)
+        c.textAlign = 'left'
       }
-      return fill
-    })
-    root.add(lamp)
-    return { g, fire, lamp, bars, seed: i * 3.1 }
+    }, 170)
+    plate.mesh.position.set(X(i), BEAM - 0.32, 0.62)
+    root.add(plate.mesh)
+    return { g, fire, plate }
   })
 
-  // The compile step: light running along the feed line
-  const charge = new THREE.Mesh(
-    sweep(pipe(12.72, 0.95, 0.068), -23 * deg, 23 * deg, 30, RING_R),
-    new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uAt: { value: 0 } },
-      vertexShader: `varying float vX; void main() { vX = position.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-      fragmentShader: `uniform float uAt; varying float vX; void main() { float d = uAt * 12. - 6. - vX; gl_FragColor = vec4(vec3(.7, 1.25, 1.9) * smoothstep(0., .15, d) * exp(-d * .55), 1.); }`,
-    }),
-  )
-  root.add(charge)
+  // Where the samples come from: the problem page in a browser
+  const PW = 3.1, PH = 3.0, at = new THREE.Vector3(-4.5, 3.5, 0.1)
+  const page = prop(root), pageKit = new Kit()
+  pageKit.box('dark', [PW + 0.14, PH + 0.14, 0.12], put(at.x, at.y, at.z - 0.08), 0.9)
+  pageKit.box('metal', [0.3, 1.1, 0.3], put(at.x, 1.25, -0.1), 1)
+  const web = display(PW, PH, (c, w, h) => {
+    c.fillStyle = SCREEN
+    c.fillRect(0, 0, w, h)
+    c.fillStyle = '#1a2436'
+    c.fillRect(0, 0, w, 0.36)
+    ;['#e0605c', '#f0a02c', '#12a06a'].forEach((ink, i) => ((c.fillStyle = ink), c.fillRect(0.14 + i * 0.2, 0.13, 0.11, 0.11)))
+    c.fillStyle = LIGHT
+    c.textBaseline = 'middle'
+    c.font = `600 .17px ${SANS}`
+    c.fillText('codeforces.com', 0.9, 0.19)
+    c.font = `750 .27px ${SANS}`
+    c.fillText('A. Sum', 0.18, 0.66)
+    c.font = `500 .165px ${SANS}`
+    c.fillStyle = DIM
+    c.fillText('time limit 1 second', 0.18, 0.98)
+    c.fillText('memory limit 256 megabytes', 0.18, 1.2)
+    TESTS.forEach((t, i) => {
+      const x = 0.18 + (i % 2) * 1.42, y = 1.44 + Math.floor(i / 2) * 0.5, sent = clock > loadedAt(i)
+      c.fillStyle = sent ? '#111a2b' : '#1f3357'
+      c.fillRect(x, y, 1.32, 0.42)
+      c.fillStyle = sent ? '#40557a' : LIGHT
+      c.font = `500 .15px ${MONO}`
+      c.fillText(t.in, x + 0.1, y + 0.22)
+    })
+  }, 160)
+  web.mesh.position.copy(at)
+  page.group.add(pageKit.build(own), web.mesh)
 
-  let clock = 0, run = 0
-  const IDLE = new THREE.Color(0.10, 0.12, 0.15), RUNNING = new THREE.Color(1.5, 0.9, 0.3), PASS = new THREE.Color(0.25, 1.5, 0.75), FAIL = new THREE.Color(1.9, 0.2, 0.12)
+  // Where they are run from
+  const term = prop(root), termKit = new Kit()
+  termKit.box('dark', [PW + 0.14, PH + 0.14, 0.12], put(at.x, at.y, at.z - 0.08), 0.9)
+  termKit.box('metal', [0.3, 1.1, 0.3], put(at.x, 1.25, -0.1), 1)
+  const shell = display(PW, PH, (c, w, h) => {
+    c.fillStyle = SCREEN
+    c.fillRect(0, 0, w, h)
+    c.textBaseline = 'middle'
+    c.font = `500 .18px ${MONO}`
+    const cmd = 'cfast test a.cpp'.slice(0, Math.floor(clock * 26))
+    c.fillStyle = '#eef2f8'
+    c.fillText(`$ ${cmd}`, 0.16, 0.3)
+    if (clock > 0.9) (c.fillStyle = DIM), c.fillText(clock > 1.8 ? 'compiled a.cpp' : 'compiling a.cpp', 0.16, 0.62)
+    let passed = 0
+    TESTS.forEach((t, i) => {
+      if (clock < firedAt(i) + burn(i) + 0.1) return
+      const y = 0.96 + i * 0.27, ok = !wrong(i)
+      if (ok) passed++
+      c.fillStyle = DIM
+      c.fillText(String(i + 1), 0.16, y)
+      c.fillStyle = ok ? '#4fd8a0' : '#ff7a72'
+      c.fillText(ok ? 'AC' : 'WA', 0.46, y)
+      c.fillStyle = '#eef2f8'
+      c.textAlign = 'right'
+      c.fillText(`${t.ms} ms`, 1.72, y)
+      c.fillText(`${t.mb} MB`, 2.7, y)
+      c.textAlign = 'left'
+    })
+    if (clock > firedAt(5) + burn(5) + 0.5) (c.fillStyle = passed === 6 ? '#4fd8a0' : '#ff7a72'), c.fillText(`${passed} of 6 passed`, 0.16, h - 0.2)
+  }, 160)
+  shell.mesh.position.copy(at)
+  term.group.add(termKit.build(own), shell.mesh)
+
+  // Samples in flight
+  const card = new THREE.BoxGeometry(0.62, 0.36, 0.05)
+  const cards = TESTS.map(() => {
+    const mesh = new THREE.Mesh(card, new THREE.MeshBasicMaterial({ color: accent }))
+    root.add(mesh)
+    return mesh
+  })
+  const from = new THREE.Vector3(), via = new THREE.Vector3(-2.9, 2.0, 0.8), to = new THREE.Vector3()
+
   return {
     root,
-    anchors: [onHull(spots[1], 1.4, 0.72), new THREE.Vector3(engines[4].g.position.x, 3.2, engines[4].g.position.z)],
-    act() {
+    seconds: [7, 9.5],
+    play(k) {
+      point = k
       clock = 0
-      run++
+      if (k === 1) run++
     },
     update(time, dt) {
       clock += dt
-      if (clock > LOOP) {
-        clock = 0
-        run++
-      }
-      const reset = 1 - span(clock, LOOP - 0.7, LOOP - 0.1)
-      charge.material.uniforms.uAt.value = clock / 1.25
+      page.update(point === 0, dt)
+      term.update(point === 1, dt)
+      web.show(Math.floor(Math.min(clock, 5) * 8))
+      shell.show(`${run} ${Math.floor(Math.min(clock, 8.6) * 24)}`)
+      cards.forEach((c, i) => {
+        const t = (clock - loadedAt(i)) / 0.85
+        c.visible = point === 0 && t > 0 && t < 1
+        from.set(at.x - 0.6 + (i % 2) * 1.42, at.y - 0.15 - Math.floor(i / 2) * 0.5, 0.35)
+        to.set(X(i), BEAM - 0.32, 0.72)
+        c.position.copy(from).lerp(via, span(t, 0, 0.45)).lerp(to, span(t, 0.45, 1))
+        c.position.y += Math.sin(span(t, 0.45, 1) * Math.PI) * 0.5
+        c.rotation.z = Math.sin(t * Math.PI) * -0.25
+      })
       lamp.color.set(0xffb070)
       lamp.intensity = 0
       engines.forEach((e, i) => {
-        const t = clock - START - i * GAP, end = BURN[i]
-        const bad = i === 4 && run % 2 === 0
-        const on = span(t, 0, 0.12) * (1 - span(t, end, end + 0.22))
-        const sputter = bad ? (Math.sin(time * 47) * Math.sin(time * 29) > -0.1 ? 1 : 0.15) : 1
+        const t = clock - firedAt(i), on = point === 1 ? span(t, 0, 0.1) * (1 - span(t, burn(i), burn(i) + 0.16)) : 0
+        const cough = wrong(i) ? (Math.sin(time * 41) * Math.sin(time * 23) > -0.15 ? 1 : 0.2) : 1
         const u = e.fire.material.uniforms
-        u.uT.value = time + e.seed
-        u.uP.value = on * sputter
-        u.uBad.value = bad ? 1 : 0
+        u.uT.value = time + i * 3.1
+        u.uP.value = on * cough
+        u.uBad.value = wrong(i) ? 1 : 0
         e.fire.visible = on > 0.01
-        e.fire.scale.set(1, 3 + BURN[i] * 0.9 + Math.sin(time * 33 + i) * 0.12, 1)
-        e.g.position.y = 1.2 - on * 0.035 + (on > 0.1 ? Math.sin(time * 90 + i) * 0.006 : 0)
-        if (on > lamp.intensity / 9) {
+        e.fire.scale.y = 2.1 + burn(i) * 0.5 + Math.sin(time * 33 + i) * 0.1
+        if (on * 9 > lamp.intensity) {
           lamp.intensity = on * 9
-          root.localToWorld(lamp.position.copy(e.g.position).setY(3.6))
+          root.localToWorld(lamp.position.set(X(i), 4.1, 0.6))
         }
-        const done = t > end + 0.1
-        e.lamp.material.color.copy(IDLE)
-        if (t > 0 && reset > 0.01) e.lamp.material.color.copy(done ? (bad ? FAIL : PASS) : RUNNING)
-        const k = ease(Math.min(Math.max(t / end, 0), 1)) * reset
-        e.bars[0].scale.x = Math.max(0.001, 0.62 * k * (0.25 + (BURN[i] / 1.7) * 0.75))
-        e.bars[1].scale.x = Math.max(0.001, 0.62 * k * (0.4 + ((i * 37) % 50) / 100))
+        e.g.position.x = X(i) + (on > 0.1 ? Math.sin(time * 90 + i) * 0.008 : 0)
+        const state = point === 0 ? (clock > loadedAt(i) + 0.75 ? 'in' : 'no') : t < 0 ? 'in' : t < burn(i) + 0.1 ? Math.floor(t * 30) : `done${run % 2}`
+        e.plate.show(state)
       })
     },
   }

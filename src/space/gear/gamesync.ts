@@ -1,196 +1,233 @@
 import * as THREE from 'three'
 import { seeded } from '../../random.ts'
-import { RING_R } from '../station.ts'
-import { Kit, bar, onRing, put, sweep } from '../kit.ts'
-import { ease, glow, onHull, type BuildGear } from './gear.ts'
+import { Kit, put } from '../kit.ts'
+import { DIM, LIGHT, MONO, PASS, SANS, SCREEN, display, ease, glow, planned, prop, sparks, type BuildGear } from './gear.ts'
 
-const deg = Math.PI / 180
+const COLORS = ['#e0605c', '#2f7fe0', '#12a06a', '#f0a02c']
+/** Each player flies its own loop around the arena. */
+const LOOPS = [{ rx: 3.3, rz: 1.55, x: 0, z: 0, v: 0.5, a: 0 }, { rx: 2.6, rz: 1.1, x: 0.5, z: 0.1, v: -0.62, a: 2 }, { rx: 3.5, rz: 1.75, x: 0, z: 0, v: -0.42, a: 4 }, { rx: 2.1, rz: 1.45, x: -0.7, z: -0.1, v: 0.7, a: 1 }]
+const WALLS = [[0, 0, 1.5, 0.42], [-2.1, 0, 0.4, 0.4], [2.1, 0, 0.4, 0.4]]
+/** The server speaks this often. */
+const TICK = 0.1
 
-/** Still being built: arms weld real frames in place, the planned rest is only a drawing in light. */
-export const gamesync: BuildGear = (materials, flash) => {
+/**
+ * What is solid runs today: the server and its health check. The rest is still a hologram. On the second
+ * point the plan becomes real: players send inputs, one server decides, every screen agrees.
+ */
+export const gamesync: BuildGear = (materials, color) => {
   const root = new THREE.Group()
   const random = seeded(31)
-  const ring = (a: number, r: number, y: number, rx = 0, ry = 0, rz = 0) => onRing(RING_R, a * deg, r, y, rx, ry, rz)
+  const own = { ...materials, paint: materials.paint.clone() }
+  own.paint.color.copy(color)
+  const own2 = { ...own, led: glow(color, 0.5) }
+  const accent = `#${color.getHexString()}`
+  const BOARD = new THREE.Vector3(0, 1.75, 0.55), BW = 8.6, BD = 4.5
 
-  // What stands so far: a deck, four frames, a few plates
-  const built = new Kit()
-  built.add('hull', sweep(bar(11.35, 12.65, 0.56, 0.68, 0.03), -23 * deg, 23 * deg, 20, RING_R), 0.62)
-  const frame = (a: number, tone: number) => {
-    for (const [r, w] of [[11.45, 0.1], [12.55, 0.1]]) built.box('hull', [w, 2.1, w], ring(a, r, 1.7), tone)
-    built.box('hull', [0.1, 0.1, 1.2], ring(a, 12, 2.72), tone)
-    built.box('dark', [0.05, 0.05, 1.42], ring(a, 12, 1.7, 1.02), 1.8)
+  // The server
+  const tower = new THREE.Vector3(0, 0, -2.5), kit = new Kit()
+  kit.box('metal', [2.5, 4.4, 0.9], put(tower.x, 2.3, tower.z), 1)
+  kit.box('paint', [2.52, 0.12, 0.92], put(tower.x, 4.5, tower.z), 1)
+  for (let i = 0; i < 5; i++) kit.box('metal', [2.2, 0.06, 0.04], put(tower.x, 0.6 + i * 0.36, tower.z + 0.46), 0.8)
+  kit.box('wire', [0.05, 0.6, 0.05], put(tower.x + 0.95, 4.8, tower.z))
+  root.add(kit.build(own))
+  const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), glow(PASS, 1.8))
+  beacon.position.set(tower.x + 0.95, 5.12, tower.z)
+  root.add(beacon)
+  let point = 0, clock = 0, beat = 9
+  const score = [0, 0, 0, 0]
+  const panel = display(2.2, 1.75, (c, w, h) => {
+    c.fillStyle = SCREEN
+    c.fillRect(0, 0, w, h)
+    c.textBaseline = 'middle'
+    if (point === 0) {
+      c.fillStyle = '#eef2f8'
+      c.font = `500 .22px ${MONO}`
+      c.fillText('GET /health', 0.18, 0.4)
+      c.globalAlpha = beat < 1.3 ? Math.min(1, beat * 5) : 1
+      c.fillStyle = '#4fd8a0'
+      c.font = `700 .5px ${MONO}`
+      c.fillText('200', 0.17, 0.92)
+      c.font = `700 .3px ${MONO}`
+      c.fillText('OK', 1.25, 0.98)
+      c.globalAlpha = 1
+      c.fillStyle = DIM
+      c.font = `500 .17px ${MONO}`
+      c.fillText('game: planned', 0.18, h - 0.28)
+    } else {
+      c.font = `700 .24px ${SANS}`
+      COLORS.forEach((ink, i) => {
+        const y = 0.32 + i * 0.37
+        c.fillStyle = ink
+        c.fillRect(0.18, y - 0.1, 0.2, 0.2)
+        c.fillStyle = '#eef2f8'
+        c.fillText(`player ${i + 1}`, 0.52, y)
+        c.textAlign = 'right'
+        c.fillText(String(score[i]), w - 0.2, y)
+        c.textAlign = 'left'
+      })
+    }
+  }, 170)
+  panel.mesh.position.set(tower.x, 3.42, tower.z + 0.47)
+  root.add(panel.mesh)
+
+  // What is planned: the arena and a screen for each player
+  const seats = [-5.3, -2.95, 2.95, 5.3].map((x) => new THREE.Vector3(x, 3.75, -1.9)), SW = 2.05, SH = 1.3
+  const dashes = planned([{ at: BOARD, size: [BW, 0.18, BD] }, ...WALLS.map(([x, z, w, d]) => ({ at: new THREE.Vector3(BOARD.x + x, BOARD.y + 0.3, BOARD.z + z), size: [w, 0.4, d] as [number, number, number] })), ...seats.map((at) => ({ at, size: [SW, SH, 0.12] as [number, number, number] }))])
+  root.add(dashes)
+
+  const game = prop(root), field = new Kit()
+  field.box('dark', [BW, 0.16, BD], put(BOARD.x, BOARD.y, BOARD.z), 0.9)
+  for (let i = 1; i < 12; i++) field.box('led', [0.014, 0.01, BD], put(BOARD.x - BW / 2 + (i * BW) / 12, BOARD.y + 0.085, BOARD.z))
+  for (let i = 1; i < 6; i++) field.box('led', [BW, 0.01, 0.014], put(BOARD.x, BOARD.y + 0.085, BOARD.z - BD / 2 + (i * BD) / 6))
+  for (const [x, z, w, d] of WALLS) field.box('paint', [w, 0.42, d], put(BOARD.x + x, BOARD.y + 0.29, BOARD.z + z), 1)
+  for (const s of [-1, 1]) {
+    field.box('metal', [BW + 0.2, 0.3, 0.1], put(BOARD.x, BOARD.y + 0.05, BOARD.z + (s * (BD + 0.1)) / 2), 1)
+    field.box('metal', [0.1, 0.3, BD + 0.2], put(BOARD.x + (s * (BW + 0.1)) / 2, BOARD.y + 0.05, BOARD.z), 1)
   }
-  for (const a of [-20, -13.5, -7, -0.5]) frame(a, 0.86)
-  for (const r of [11.45, 12.55]) for (const y of [1.7, 2.72]) built.add('hull', sweep(bar(r - 0.045, r + 0.045, y - 0.045, y + 0.045), -20 * deg, -0.5 * deg, 10, RING_R), 0.8)
-  for (const [a0, a1, y0, y1] of [[-19.500, -14, 0.75, 1.62], [-19.500, -14, 1.78, 2.64], [-13, -7.500, 0.75, 1.62]]) built.add('hull', sweep(bar(12.5, 12.6, y0, y1, 0.02), a0 * deg, a1 * deg, 4, RING_R), 0.95)
-  built.add('hull', sweep(bar(11.6, 12.4, 2.76, 2.84, 0.02), -19.500 * deg, -14 * deg, 4, RING_R), 0.95)
-  // The health beacon: the one endpoint that answers today
-  const mast = onHull(-23.300, 0.6)
-  built.add('dark', new THREE.CylinderGeometry(0.05, 0.08, 2.9, 12), 1.6, put(mast.x, 2.05, mast.z))
-  built.add('hull', new THREE.CylinderGeometry(0.16, 0.16, 0.1, 20), 0.9, put(mast.x, 3.5, mast.z))
-  root.add(built.build(materials))
-  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.15, 24, 16), glow('#5dffb0', 1))
-  lamp.position.set(mast.x, 3.66, mast.z)
-  root.add(lamp)
-  const pings = Array.from({ length: 3 }, () => {
-    const p = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 96), glow('#7dffc4', 1, { transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }))
-    p.position.copy(lamp.position)
-    p.rotation.x = -Math.PI / 2 + 0.25
-    root.add(p)
-    return { mesh: p, t: 9 }
+  seats.forEach((p) => {
+    field.box('dark', [SW + 0.14, SH + 0.14, 0.12], put(p.x, p.y, p.z - 0.08), 0.7)
+    field.box('wire', [0.05, p.y - SH / 2 - 1.2, 0.05], put(p.x, (p.y - SH / 2 + 1.2) / 2, p.z - 0.1))
+  })
+  game.group.add(field.build(own2))
+  const ship = new THREE.ConeGeometry(0.2, 0.62, 4).rotateY(Math.PI / 4).scale(1, 1, 0.55).rotateX(Math.PI / 2)
+  const ships = COLORS.map((ink) => {
+    const mesh = new THREE.Mesh(ship, glow(ink, 1.35))
+    game.group.add(mesh)
+    return { mesh, at: new THREE.Vector3(), last: new THREE.Vector3(), out: 0, wait: 0.6 + random() * 1.5 }
+  })
+  const bullets = Array.from({ length: 10 }, () => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.34), glow('#ffffff', 2.2))
+    game.group.add(mesh)
+    return { mesh, from: new THREE.Vector3(), to: new THREE.Vector3(), t: 2, by: 0, on: 0 }
+  })
+  const hits = sparks(80, 0.12)
+  game.group.add(hits.points)
+  /** The state as the server last sent it. Every screen draws this and nothing else. */
+  const drawState = (c: CanvasRenderingContext2D, w: number, h: number, me: number) => {
+    c.fillStyle = SCREEN
+    c.fillRect(0, 0, w, h)
+    const k = w / BW, x = (v: number) => w / 2 + (v - BOARD.x) * k, y = (v: number) => h / 2 + (v - BOARD.z) * k * 1.12
+    c.fillStyle = accent
+    for (const [wx, wz, ww, wd] of WALLS) c.fillRect(x(BOARD.x + wx - ww / 2), y(BOARD.z + wz - wd / 2), ww * k, wd * k)
+    ships.forEach((s, i) => {
+      if (s.out > 0) return
+      c.save()
+      c.translate(x(s.at.x), y(s.at.z))
+      c.rotate(Math.atan2(s.at.z - s.last.z, s.at.x - s.last.x))
+      c.fillStyle = COLORS[i]
+      c.beginPath()
+      c.moveTo(0.13, 0)
+      c.lineTo(-0.08, 0.075)
+      c.lineTo(-0.08, -0.075)
+      c.fill()
+      c.restore()
+    })
+    c.fillStyle = '#ffffff'
+    for (const b of bullets) if (b.t < 1) c.fillRect(x(b.mesh.position.x) - 0.02, y(b.mesh.position.z) - 0.02, 0.04, 0.04)
+    c.lineWidth = 0.09
+    c.strokeStyle = COLORS[me]
+    c.strokeRect(0, 0, w, h)
+  }
+  const screens = seats.map((p, i) => {
+    const s = display(SW, SH, (c, w, h) => drawState(c, w, h, i), 110)
+    s.mesh.position.set(p.x, p.y, p.z)
+    game.group.add(s.mesh)
+    return s
   })
 
-  // The plan, in light: the frames to come, and four players around the server core
-  const holo = new THREE.LineBasicMaterial({ color: 0x7fb8ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })
-  const lines: THREE.Vector3[] = []
-  const at = (a: number, r: number, y: number) => new THREE.Vector3(0, 0, 0).applyMatrix4(ring(a, r, y))
-  const plan = [6, 12.500, 19]
-  for (const a of plan) {
-    const c = [at(a, 11.45, 0.7), at(a, 12.55, 0.7), at(a, 12.55, 2.72), at(a, 11.45, 2.72)]
-    c.forEach((p, i) => lines.push(p, c[(i + 1) % 4]))
-    lines.push(c[0], c[2])
-  }
-  const run = [-0.5, ...plan]
-  for (let i = 0; i < run.length - 1; i++) for (const r of [11.45, 12.55]) for (const y of [0.7, 1.7, 2.72]) for (let k = 0; k < 6; k++) lines.push(at(run[i] + ((run[i + 1] - run[i]) * k) / 6, r, y), at(run[i] + ((run[i + 1] - run[i]) * (k + 1)) / 6, r, y))
-  root.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(lines), holo))
-
-  const core = at(9, 12, 4.5)
-  const server = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.OctahedronGeometry(0.5)), new THREE.LineBasicMaterial({ color: 0xbfe0ff, transparent: true, blending: THREE.AdditiveBlending }))
-  server.position.copy(core)
-  root.add(server)
-  const dart = new THREE.EdgesGeometry(new THREE.ConeGeometry(0.17, 0.52, 4).rotateX(Math.PI / 2))
-  const players = [0xffb57a, 0x8fd0ff, 0x9bf0c6, 0xf2a0c0].map((color, i) => {
-    const ship = new THREE.LineSegments(dart, new THREE.LineBasicMaterial({ color, transparent: true, blending: THREE.AdditiveBlending }))
-    // Where the server last said this player was
-    const ghost = new THREE.LineSegments(dart, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending }))
-    const link = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending }))
-    const spark = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), glow(color, 1.5))
-    link.frustumCulled = false
-    root.add(ship, ghost, link, spark)
-    return { ship, ghost, link, spark, phase: i * 1.7, tick: i * 0.3, seen: new THREE.Vector3(), aim: new THREE.Vector3() }
+  // Inputs on their way in, and the state on its way back to everyone
+  const mail = Array.from({ length: 24 }, () => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), new THREE.MeshBasicMaterial())
+    root.add(mesh)
+    return { mesh, from: new THREE.Vector3(), to: new THREE.Vector3(), t: 2 }
   })
-
-  // Two arms: shoulder, elbow, wrist, solved from where the torch should be
-  const arm = (x: number) => {
-    const foot = onHull(x, 0.68, 0.45)
-    const part = (len: number, w: number) => new Kit().box('hull', [w, len, w], put(0, len / 2, 0), 0.92).add('dark', new THREE.CylinderGeometry(w * 0.8, w * 0.8, w * 1.5, 16).rotateZ(Math.PI / 2), 1.3).build(materials)
-    const base = new THREE.Group(), upper = part(1.45, 0.15), lower = part(1.35, 0.11), torch = new Kit().add('foil', new THREE.CylinderGeometry(0.03, 0.055, 0.34, 10), 1, put(0, 0.17, 0)).build(materials)
-    base.position.copy(foot)
-    lower.position.y = 1.45
-    torch.position.y = 1.35
-    lower.add(torch)
-    upper.add(lower)
-    base.add(upper, new Kit().add('dark', new THREE.CylinderGeometry(0.2, 0.26, 0.16, 24), 1.2).build(materials))
-    root.add(base)
-    return { base, upper, lower, torch, target: new THREE.Vector3(), now: new THREE.Vector3(foot.x, 2, foot.z + 0.8), wait: random() * 2, hot: 0 }
+  const send = (from: THREE.Vector3, to: THREE.Vector3, ink: string) => {
+    const l = mail.find((x) => x.t >= 1)
+    if (!l) return
+    l.from.copy(from)
+    l.to.copy(to)
+    l.t = 0
+    l.mesh.material.color.set(ink)
   }
-  const seams = [at(-0.5, 12.6, 1.1), at(-0.5, 12.6, 1.7), at(-0.5, 12.6, 2.6), at(-7, 12.6, 1.7), at(-7, 12.6, 2.6), at(-7, 12.6, 1), at(-13.500, 12.6, 1.7), at(2, 12.6, 0.8)]
-  const arms = [arm(-10.500), arm(3)].map((a) => ({ ...a, seams: seams.filter((s) => s.distanceTo(a.base.position) < 3) }))
-
-  // Sparks
-  const COUNT = 140
-  const sparkAt = new Float32Array(COUNT * 3), sparkColor = new Float32Array(COUNT * 3)
-  const sparks = Array.from({ length: COUNT }, () => ({ v: new THREE.Vector3(), life: 0 }))
-  const sparkGeometry = new THREE.BufferGeometry()
-  sparkGeometry.setAttribute('position', new THREE.BufferAttribute(sparkAt, 3))
-  sparkGeometry.setAttribute('color', new THREE.BufferAttribute(sparkColor, 3))
-  const shower = new THREE.Points(sparkGeometry, new THREE.PointsMaterial({ size: 0.055, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))
-  shower.frustumCulled = false
-  root.add(shower)
-  let nextSpark = 0, nextPing = 1
-  const tip = new THREE.Vector3(), d = new THREE.Vector3()
-
+  const door = new THREE.Vector3(tower.x, 4.6, tower.z + 0.3)
+  let tick = 0, ticks = 0
+  const v = new THREE.Vector3()
   const ping = () => {
-    const p = pings.reduce((a, b) => (a.t > b.t ? a : b))
-    p.t = 0
+    beat = 0
+    send(new THREE.Vector3(-6.2, 4.4, -1), v.set(tower.x - 1.2, 3.6, tower.z + 0.6), LIGHT)
   }
 
   return {
     root,
-    anchors: [lamp.position.clone().add(new THREE.Vector3(0.1, 0.1, 0)), core.clone().add(new THREE.Vector3(0, 0.55, 0))],
-    act() {
-      ping()
-      setTimeout(ping, 160)
+    seconds: [6.5, 11],
+    play(k) {
+      point = k
+      clock = 0
+      if (k === 0) ping()
+      else score.fill(0)
     },
     update(time, dt) {
-      if ((nextPing -= dt) < 0) {
-        ping()
-        nextPing = 2.6
-      }
-      let beat = 0
-      for (const p of pings) {
-        p.t += dt
-        const k = p.t / 1.9
-        p.mesh.visible = k < 1
-        p.mesh.scale.setScalar(0.2 + ease(k) * 2.6)
-        p.mesh.material.opacity = (1 - k) * 0.7
-        beat = Math.max(beat, 1 - p.t * 2.2)
-      }
-      lamp.material.color.setRGB(0.18 + beat * 0.7, 0.9 + beat * 1.5, 0.5 + beat * 1)
+      const before = clock
+      clock += dt
+      if (point === 0 && Math.floor(before / 2.4) !== Math.floor(clock / 2.4)) ping()
+      beat += dt
+      beacon.scale.setScalar(1 + 0.9 * Math.max(0, 1 - Math.abs(beat - 1.05) * 4))
+      game.update(point === 1, dt)
+      dashes.visible = game.level < 0.6
+      panel.show(point ? score.join() : `h${Math.min(Math.floor(beat * 12), 16)}`)
 
-      holo.opacity = 0.34 + Math.sin(time * 2.1) * 0.05 + (Math.sin(time * 23) > 0.97 ? -0.15 : 0)
-      server.rotation.set(time * 0.3, time * 0.5, 0)
-      players.forEach((p, i) => {
-        const a = time * 0.5 + p.phase, b = time * 0.31 + p.phase * 1.3
-        p.ship.position.set(core.x + Math.cos(a) * 2.5, core.y + Math.sin(b * 2) * 0.75, core.z + Math.sin(a) * 1.5)
-        p.aim.set(core.x + Math.cos(a + 0.1) * 2.5, core.y + Math.sin((b + 0.06) * 2) * 0.75, core.z + Math.sin(a + 0.1) * 1.5)
-        p.ship.up.set(0, 1, 0)
-        p.ship.lookAt(p.aim.applyMatrix4(root.matrixWorld))
-        p.tick += dt / 1.1
-        if (p.tick > 1) {
-          p.tick = 0
-          p.seen.copy(p.ship.position)
-          p.ghost.quaternion.copy(p.ship.quaternion)
-        }
-        p.ghost.position.lerp(p.seen, 1 - Math.exp(-14 * dt))
-        const line = p.link.geometry.attributes.position as THREE.BufferAttribute
-        line.setXYZ(0, p.ship.position.x, p.ship.position.y, p.ship.position.z)
-        line.setXYZ(1, core.x, core.y, core.z)
-        line.needsUpdate = true
-        p.spark.position.lerpVectors(p.ship.position, core, p.tick < 0.5 ? p.tick * 2 : 2 - p.tick * 2)
-        p.spark.visible = i % 2 ? p.tick < 0.5 : true
-      })
-
-      flash.color.set(0xbfe0ff)
-      flash.intensity = 0
-      for (const a of arms) {
-        a.wait -= dt
-        if (a.wait < 0) {
-          a.target.copy(a.seams[Math.floor(random() * a.seams.length)])
-          a.wait = 2.2 + random() * 1.6
-        }
-        a.now.lerp(a.target, 1 - Math.exp(-2.6 * dt))
-        d.copy(a.now).sub(a.base.position)
-        const reach = Math.min(Math.hypot(d.x, d.y, d.z + 0.3), 2.75), l1 = 1.45, l2 = 1.62
-        const flat = Math.hypot(d.x, d.z + 0.3)
-        a.base.rotation.y = Math.atan2(d.x, d.z + 0.3)
-        const lift = Math.atan2(flat, d.y)
-        const shoulder = Math.acos(THREE.MathUtils.clamp((l1 * l1 + reach * reach - l2 * l2) / (2 * l1 * reach), -1, 1))
-        const elbow = Math.acos(THREE.MathUtils.clamp((l1 * l1 + l2 * l2 - reach * reach) / (2 * l1 * l2), -1, 1))
-        a.upper.rotation.x = lift - shoulder
-        a.lower.rotation.x = Math.PI - elbow
-        a.hot = a.now.distanceTo(a.target) < 0.12 && a.wait > 0.5 ? 1 : 0
-        if (!a.hot) continue
-        a.torch.updateWorldMatrix(true, false)
-        tip.set(0, 0.36, 0).applyMatrix4(a.torch.matrixWorld)
-        flash.position.copy(tip)
-        flash.intensity = 0.5 + random() * 1.8
-        root.worldToLocal(tip)
-        for (let i = 0; i < 2; i++) {
-          const k = nextSpark++ % COUNT
-          sparks[k].life = 0.5 + random() * 0.7
-          sparks[k].v.set(random() - 0.5, random() - 0.35, random() * 0.9).multiplyScalar(2.4)
-          tip.toArray(sparkAt, k * 3)
+      if (point === 1) {
+        ships.forEach((s, i) => {
+          const l = LOOPS[i], a = l.a + time * l.v
+          s.last.copy(s.at)
+          s.at.set(BOARD.x + l.x + Math.cos(a) * l.rx, BOARD.y + 0.34, BOARD.z + l.z + Math.sin(a) * l.rz)
+          s.out = Math.max(0, s.out - dt)
+          s.mesh.position.copy(s.at)
+          v.copy(s.at).sub(s.last)
+          if (v.lengthSq() > 1e-8) s.mesh.rotation.set(0, Math.atan2(v.x, v.z), 0)
+          s.mesh.scale.setScalar(s.out > 0 ? Math.max(0.001, ease(1 - s.out * 1.4)) : 1)
+          if ((s.wait -= dt) < 0 && s.out === 0 && clock > 1.2) {
+            s.wait = 1.3 + random() * 1.6
+            // Fire at whoever is nearest, where they will be when the shot lands.
+            const others = ships.map((o, k) => ({ o, k })).filter(({ o, k }) => k !== i && o.out === 0).sort((p, q) => p.o.at.distanceTo(s.at) - q.o.at.distanceTo(s.at))
+            const b = bullets.find((x) => x.t >= 1)
+            if (!b || !others[0]) return
+            const { k } = others[0], t = LOOPS[k], ahead = t.a + (time + 0.5) * t.v
+            b.from.copy(s.at)
+            b.to.set(BOARD.x + t.x + Math.cos(ahead) * t.rx, s.at.y, BOARD.z + t.z + Math.sin(ahead) * t.rz)
+            b.t = 0
+            b.by = i
+            b.on = k
+          }
+        })
+        if ((tick += dt) > TICK) {
+          tick %= TICK
+          ticks++
+          screens.forEach((s) => s.show(ticks))
+          if (ticks % 6 === 0) seats.forEach((p, i) => send(p, door, COLORS[i]))
+          if (ticks % 6 === 3) seats.forEach((p) => send(door, p, LIGHT))
         }
       }
-      sparks.forEach((s, i) => {
-        s.life -= dt
-        const k = Math.max(s.life, 0)
-        for (let j = 0; j < 3; j++) sparkAt[i * 3 + j] += s.v.getComponent(j) * dt
-        sparkColor.set([k * 2.4, k * k * 1.7, k * k * k * 1.4], i * 3)
-      })
-      sparkGeometry.attributes.position.needsUpdate = true
-      sparkGeometry.attributes.color.needsUpdate = true
+      for (const b of bullets) {
+        const flying = b.t < 1
+        b.t += dt / 0.5
+        b.mesh.visible = b.t < 1
+        b.mesh.position.lerpVectors(b.from, b.to, Math.min(b.t, 1))
+        b.mesh.lookAt(v.copy(b.to).applyMatrix4(root.matrixWorld))
+        if (flying && b.t >= 1 && ships[b.on].out === 0) {
+          ships[b.on].out = 1
+          score[b.by]++
+          hits.burst(b.to, 26, 1.5, COLORS[b.on])
+        }
+      }
+      hits.update(dt)
+      for (const l of mail) {
+        l.t += dt / 0.55
+        l.mesh.visible = l.t < 1
+        l.mesh.position.lerpVectors(l.from, l.to, ease(l.t))
+        l.mesh.position.y += Math.sin(Math.min(l.t, 1) * Math.PI) * 0.35
+        l.mesh.rotation.y = l.t * 4
+      }
     },
   }
 }

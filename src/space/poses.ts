@@ -1,58 +1,65 @@
-import { rest, type Pose } from './world.ts'
+import { rest, SATELLITE, type Pose } from './world.ts'
 
-/** Which part of space a page is in. Going from one to another is a jump, not a camera move. */
-export type Place = 'orbit' | 'hole' | 'record' | 'pole'
+/** Pages by number: 0 start, 1 about, 2 the drawing, 3 to 8 the projects, then experience, contact and the end. */
+export const FIRST_PROJECT = 3, LAST_PROJECT = 8, EXPERIENCE = 9, CONTACT = 10
 
-export const PAGES = ['top', 'about', 'projects', 'taskflow', 'latentzip', 'oxidrop', 'gamesync', 'groundtruth', 'cfast', 'experience', 'contact', 'end'] as const
-export const FIRST_PROJECT = 3
+/** Where a page is set: over the Earth, over the Moon, or on the drawing board. */
+export type Place = 'earth' | 'paper' | 'moon'
+export const placeOf = (page: number): Place => (page === 2 ? 'paper' : page === EXPERIENCE || page === CONTACT ? 'moon' : 'earth')
 
-export const placeOf = (page: number): Place => (page < 9 ? 'orbit' : page === 9 ? 'hole' : page === 10 ? 'record' : 'pole')
+/** Everything that belongs to a place and not to one page: what lies below, and the light. */
+const SURROUNDINGS: Record<Exclude<Place, 'paper'>, Partial<Pose>> = {
+  earth: { moon: 0, alt: 32, tilt: 9.5, swing: 0, turn: 0, north: -14, east: 0, day: 0.6, sunAz: 122, sunEl: 32 },
+  // The Earth from the Moon: a small bright marble above the horizon.
+  moon: { moon: 1, alt: 3600, tilt: 97, swing: -26, turn: 0, north: 6, east: -4, day: 0.95, sunAz: 96, sunEl: 20, key: 4, fill: 0.5 },
+}
 
-// One entry per project: which side the machine is on (1 right, -1 left) and how the camera leans.
-const SHOTS = [
-  { side: 1, yaw: -11, pitch: 14, y: 1.6 },
-  { side: -1, yaw: 10, pitch: 11, y: 2.2 },
-  { side: 1, yaw: -9, pitch: 9, y: 2.4 },
-  { side: -1, yaw: 12, pitch: 13, y: 2.1 },
-  { side: 1, yaw: -8, pitch: 10, y: 2.5 },
-  { side: -1, yaw: 9, pitch: 12, y: 2.3 },
+/** The view in which the station and the drawing of it change places: the closed ring, a little from above. */
+export function modelView(aspect: number): Pose {
+  const tall = aspect < 0.85
+  return { ...rest, ...SURROUNDINGS.earth, pitch: tall ? 34 : 24, view: tall ? 30 / aspect : 21 * Math.max(1, 1.55 / aspect), fov: 24, sy: tall ? 0.2 : 0.02, tilt: 6, north: -7, day: 0.5 }
+}
+
+// One entry per project: how the camera leans, and how much it has to take in.
+const SHOTS: { yaw: number; pitch: number; view?: number; y?: number }[] = [
+  { yaw: -9, pitch: 9 }, { yaw: 8, pitch: 8 }, { yaw: -7, pitch: 8 }, { yaw: 9, pitch: 23, view: 13.2, y: 2.95 }, { yaw: -8, pitch: 25, view: 13.2, y: 2.95 }, { yaw: 8, pitch: 9 },
 ]
 
 /** The scene for a page. `aspect` is width over height of the window. */
 export function poseFor(page: number, aspect: number): Pose {
   const tall = aspect < 0.85
-  // Between a phone and a wide desktop, back away so the ring always fits.
+  // Between a phone and a wide desktop, back away so everything still fits.
   const back = tall ? 1 : Math.max(1, 1.55 / aspect)
-  const p: Pose = { ...rest }
+  const place = placeOf(page)
+  const p: Pose = { ...rest, ...SURROUNDINGS[place === 'paper' ? 'earth' : place] }
   if (page === 0) {
-    Object.assign(p, { word: 1, tilt: 5, sy: 0.1, sunAz: 38, sunEl: -15, north: 5, alt: 38, key: 3.4, dist: 40 * back })
-    if (tall) Object.assign(p, { fov: 34, dist: 30 / aspect, pitch: 27, sy: 0.13, tilt: 15, alt: 44, sunAz: 26, sunEl: -17 })
+    Object.assign(p, { word: 1, satellite: 1, view: 17 * back, sy: 0.1 })
+    if (tall) Object.assign(p, { fov: 34, view: 18.3 / aspect, pitch: 25, sy: 0.13, tilt: 3, alt: 44 })
   } else if (page === 1) {
-    Object.assign(p, { y: -20, pitch: 50, dist: 150, fov: 34, sx: 0.235, sy: -0.03, alt: 20, tilt: 0, north: -1, east: 2, sunEl: -40, sunAz: 66, cloud: 0.25, pole: 0 })
-    if (tall) Object.assign(p, { dist: 205, sx: 0.1, sy: 0.3, pitch: 60, east: -1, north: 4 })
+    const [x, y, z] = SATELLITE
+    Object.assign(p, { x, y, z, yaw: -22, pitch: 8, fov: 26, view: 12.2 * back, sx: 0.12, sy: -0.02, satellite: 1, open: 1, tilt: 12.5, day: 0.5, east: 9, north: -34, sunAz: 134, key: 4, fill: 1.3 })
+    if (tall) Object.assign(p, { fov: 50, view: 31, sx: 0, sy: 0.3, yaw: -20, tilt: 6 })
   } else if (page === 2) {
-    // Turned by half a module, so three come to rest on each side of the title.
-    Object.assign(p, { apart: 1, spin: 30, pitch: 50, dist: 88 * back, fov: 30, sy: -0.025, alt: 70, tilt: 2, north: -7, east: -9, lights: 0.55, cloud: 0.6, sunEl: -45, sunAz: 58, key: 3.4, pole: 0 })
-    if (tall) Object.assign(p, { dist: 74 / aspect, fov: 34, pitch: 58, sy: 0.26, alt: 100, tilt: 0, north: -2 })
-  } else if (page < 9) {
+    // The ring on the drawing board, turned so that the first project starts at the top left.
+    Object.assign(p, { plan: 1, fov: 14, spin: 210, pitch: 36, yaw: 0, apart: 0.7, view: 41.500 * Math.max(1, 1.6 / aspect), sy: 0.0, tilt: 5.2, alt: 60, north: -6.4, east: -7, key: 5, fill: 2.4 })
+    if (tall) Object.assign(p, { view: 41 / aspect, pitch: 46, sy: aspect > 0.6 ? 0.17 : 0.255 })
+  } else if (page <= LAST_PROJECT) {
     const i = page - FIRST_PROJECT, shot = SHOTS[i]
-    Object.assign(p, {
-      apart: 1, clear: 1, spin: -60 * i, [`n${i}`]: 1,
-      z: 17, y: shot.y, yaw: shot.yaw, pitch: shot.pitch, dist: 25 * back, fov: 30, sx: 0.18 * shot.side, sy: 0.015,
-      // Dawn breaks behind the machine, never behind the words.
-      tilt: 7, key: 3.3, sunAz: 58 * shot.side, keyAz: 64 * shot.side, sunEl: -17, north: 1, east: -13 * shot.side, lights: 0.7, pole: shot.side > 0 ? 1 : 0,
-    })
-    if (tall) Object.assign(p, { sx: 0, sy: 0.3, y: shot.y + 0.35, dist: 27.500 / aspect, fov: 30, yaw: shot.yaw * 0.6, tilt: 15, pole: 0, sunAz: 40 * shot.side })
-  } else if (page === 9) {
-    Object.assign(p, { station: 0, earth: 0, stars: 0, pole: 0, hole: 1, fov: 40, sx: 0.235, sy: 0.02, holeZoom: 1.42 * Math.max(1, 1.5 / aspect) })
-    if (tall) Object.assign(p, { sx: 0.03, sy: 0.285, holeZoom: 1.16 / aspect })
-  } else if (page === 10) {
-    Object.assign(p, { station: 0, earth: 0, pole: 0, record: 1, dist: 20, pitch: 0, sx: 0.215, sy: 0, recordSize: 3.35 * Math.min(1, aspect / 1.4) })
-    if (tall) Object.assign(p, { sx: 0.03, sy: 0.2, recordSize: 4.5 * aspect })
+    // The machine stands against black space; its words lie over the darkened Earth below it.
+    Object.assign(p, { apart: 1, clear: 1, fov: 28, spin: -60 * i, [`n${i}`]: 1, z: 17, y: shot.y ?? 2.35, yaw: shot.yaw, pitch: shot.pitch, view: (shot.view ?? 12.1) * back, sy: 0.155, tilt: 18 - shot.pitch, day: 0.42, north: 1 + i * 4 - 2 * (18 - shot.pitch), east: -13 + i * 5 })
+    if (tall) Object.assign(p, { sy: 0.27, view: ((shot.view ?? 12.1) * 1.13) / aspect, yaw: shot.yaw * 0.6, tilt: 13 - shot.pitch })
+  } else if (page === EXPERIENCE) {
+    // One joint of the ring, with a ship docked above it and another below
+    Object.assign(p, { ships: 1, spin: -30, x: 0, y: 0, z: 12, yaw: 21, pitch: 5, view: 11.6 * back, fov: 30, sx: 0.2, sy: 0 })
+    if (tall) Object.assign(p, { view: 24, sx: 0, sy: 0.25 })
+  } else if (page === CONTACT) {
+    // The next joint along, where someone is about to arrive
+    Object.assign(p, { dock: 0, ships: 1, spin: -30, x: 10.4, y: 1.5, z: 6, yaw: 31, pitch: 7, view: 9.6 * back, fov: 32, sx: 0.23, sy: -0.085, swing: -40, tilt: 94 })
+    if (tall) Object.assign(p, { view: 17.5, sx: 0, sy: 0.2 })
   } else {
-    // Look north and up: the pole star sits dead centre and everything else goes round it.
-    Object.assign(p, { station: 0, yaw: -7.12, pitch: 3.55, fov: 62, sx: 0, sy: 0.15, alt: 26, tilt: 1, north: 6, sunEl: -30, sunAz: 30, trail: 1.25, turn: 0.028, pole: 1.7, stars: 0.95, lights: 0.8 })
-    if (tall) Object.assign(p, { fov: 74, sy: 0.12 })
+    // Home again: the whole Earth, and the swarm in front of it.
+    Object.assign(p, { station: 0, swarm: 1, alt: 150, tilt: 47, swing: 0, turn: 0, north: -26, east: -2, day: 0.6, sunAz: 128, sunEl: 34, pitch: 0, view: 17 * back, fov: 30, sy: 0 })
+    if (tall) Object.assign(p, { view: 14 / aspect, sy: 0.05 })
   }
   return p
 }

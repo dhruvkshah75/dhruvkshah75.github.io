@@ -1,29 +1,26 @@
 import * as THREE from 'three'
-import { RING_R, type StationMaterials } from '../station.ts'
+import { DECK, RING_R, type StationMaterials } from '../station.ts'
 
 /** The working part a module carries for its project. Lives in the module's own frame. */
 export interface Gear {
   root: THREE.Group
-  /** Where on the machine each of the project's points can be seen. */
-  anchors: THREE.Vector3[]
+  /** How long each of the project's points takes to act out, in seconds. */
+  seconds: number[]
+  /** Acts out one of the points, from its beginning. */
+  play(point: number): void
   update(time: number, dt: number): void
-  /** The page's button. */
-  act(): void
 }
-/**
- * `lamp` is one small light that all machines share, in scene coordinates. It is always in the
- * scene, because every material is rebuilt whenever the number of lights changes.
- */
-export type BuildGear = (materials: StationMaterials, lamp: THREE.PointLight) => Gear
+/** `lamp` is one small light all machines share, in scene coordinates. It is always there, because every material is rebuilt when the number of lights changes. */
+export type BuildGear = (materials: StationMaterials, color: THREE.Color, lamp: THREE.PointLight) => Gear
 
 /** Unlit colour; `power` above 1 makes it bloom. */
 export const glow = (color: THREE.ColorRepresentation, power = 1, more: THREE.MeshBasicMaterialParameters = {}) =>
   new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), ...more })
 
-/** A point on top of the hull, `deg` along the module and `out` from its middle line. */
-export const onHull = (deg: number, y = 0.58, out = 0) => {
-  const a = (deg * Math.PI) / 180
-  return new THREE.Vector3(Math.sin(a) * (RING_R + out), y, Math.cos(a) * (RING_R + out) - RING_R)
+/** A point above the deck, `a` degrees along the module and `out` from its middle line. */
+export const onDeck = (a: number, y = 0, out = 0) => {
+  const t = (a * Math.PI) / 180
+  return new THREE.Vector3(Math.sin(t) * (RING_R + out), DECK + y, Math.cos(t) * (RING_R + out) - RING_R)
 }
 
 export const ease = (t: number) => {
@@ -32,23 +29,119 @@ export const ease = (t: number) => {
 }
 /** How far t is through the stretch from a to b, eased. */
 export const span = (t: number, a: number, b: number) => ease((t - a) / (b - a))
+/** Moves a toward b, quickly at first, the same at any frame rate. */
+export const near = (a: number, b: number, rate: number, dt: number) => a + (b - a) * (1 - Math.exp(-rate * dt))
 
-/** A flat ring that fills up like a clock. */
-export function dial(inner: number, outer: number) {
-  const uniforms = { uP: { value: 0 }, uColor: { value: new THREE.Color(1, 1, 1) } }
-  const mesh = new THREE.Mesh(
-    new THREE.RingGeometry(inner, outer, 56).rotateX(-Math.PI / 2),
-    new THREE.ShaderMaterial({
-      uniforms,
-      transparent: true,
-      side: THREE.DoubleSide,
-      vertexShader: `varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-      fragmentShader: `uniform float uP; uniform vec3 uColor; varying vec2 vP;
-        void main() {
-          float a = atan(vP.x, -vP.y) / 6.2832 + .5;
-          gl_FragColor = vec4(mix(vec3(.05, .06, .08), uColor, step(a, uP)), 1.);
-        }`,
-    }),
-  )
-  return { mesh, uniforms }
+export const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace'
+export const SANS = '"Hubot Sans Variable", system-ui, sans-serif'
+
+/** A lit display, `w` by `h` units, that is redrawn only when what it shows has changed. */
+export function display(w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, density = 150, more: THREE.MeshBasicMaterialParameters = {}) {
+  const c = document.createElement('canvas').getContext('2d')!
+  c.canvas.width = Math.round(w * density)
+  c.canvas.height = Math.round(h * density)
+  const map = new THREE.CanvasTexture(c.canvas)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.anisotropy = 8
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, ...more }))
+  let shown = ''
+  /** `state` is anything that says whether the picture would be different. */
+  function show(state: string | number) {
+    if (`${state}` === shown) return
+    shown = `${state}`
+    c.setTransform(density, 0, 0, density, 0, 0)
+    c.clearRect(0, 0, w, h)
+    draw(c, w, h)
+    map.needsUpdate = true
+  }
+  return { mesh, show }
+}
+
+/** Good, busy and bad, as lights. */
+export const PASS = '#2bd98f', BUSY = '#ffb347', FAIL = '#ff5a4d'
+/** Text and lines on a dark screen. */
+export const LIGHT = '#e6eef8', DIM = '#8397b3', SCREEN = '#0b1220'
+
+/** A small engraved plate, for the few things that need a name. */
+export function plate(text: string, size = 0.3) {
+  const measure = document.createElement('canvas').getContext('2d')!
+  measure.font = `650 100px ${SANS}`
+  const w = (measure.measureText(text).width / 100) * size * 0.62 + size * 0.7
+  const d = display(w, size, (c) => {
+    c.fillStyle = '#141b26'
+    c.fillRect(0, 0, w, size)
+    c.fillStyle = LIGHT
+    c.font = `650 ${size * 0.62}px ${SANS}`
+    c.textBaseline = 'middle'
+    c.fillText(text, size * 0.35, size * 0.54)
+  }, 260 / Math.max(size * 3, 0.9))
+  d.show('drawn')
+  return d.mesh
+}
+
+/** Props that come up out of the bay when they are needed and sink back when they are not. */
+export function prop(root: THREE.Object3D) {
+  const group = new THREE.Group()
+  root.add(group)
+  let level = 0
+  return {
+    group,
+    get level() { return level },
+    update(on: boolean, dt: number) {
+      level = near(level, on ? 1 : 0, on ? 4.5 : 7, dt)
+      group.visible = level > 0.01
+      group.position.y = (level - 1) * 1.6
+      group.scale.setScalar(0.45 + 0.55 * level)
+    },
+  }
+}
+
+/** Something not built yet, as a hologram: box edges in dashes of light. */
+export function planned(boxes: { at: THREE.Vector3; size: [number, number, number]; tilt?: number }[], dash = 0.13, space = 0.09) {
+  const points: THREE.Vector3[] = [], turn = new THREE.Vector3(1, 0, 0)
+  for (const { at, size: [w, h, d], tilt = 0 } of boxes) {
+    const g = new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)), p = g.attributes.position
+    for (let i = 0; i < p.count; i += 2) {
+      const [a, b] = [i, i + 1].map((k) => new THREE.Vector3().fromBufferAttribute(p, k).applyAxisAngle(turn, tilt).add(at))
+      const run = b.clone().sub(a), l = run.length()
+      run.normalize()
+      for (let t = 0; t < l; t += dash + space) points.push(a.clone().addScaledVector(run, t), a.clone().addScaledVector(run, Math.min(t + dash, l)))
+    }
+    g.dispose()
+  }
+  return new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: new THREE.Color('#6fd4ff').multiplyScalar(1.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))
+}
+
+/** Short-lived sparks. */
+export function sparks(count = 90, size = 0.07) {
+  const at = new Float32Array(count * 3), color = new Float32Array(count * 3)
+  const all = Array.from({ length: count }, () => ({ v: new THREE.Vector3(), life: 0, tint: new THREE.Color() }))
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(at, 3))
+  geometry.setAttribute('color', new THREE.BufferAttribute(color, 3))
+  const points = new THREE.Points(geometry, new THREE.PointsMaterial({ size, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))
+  points.frustumCulled = false
+  let next = 0
+  return {
+    points,
+    burst(from: THREE.Vector3, n: number, speed: number, tint: THREE.ColorRepresentation = BUSY) {
+      for (let i = 0; i < n; i++) {
+        const k = next++ % count, s = all[k]
+        from.toArray(at, k * 3)
+        s.v.randomDirection().multiplyScalar(speed * (0.35 + Math.random()))
+        s.life = 0.5 + Math.random() * 0.8
+        s.tint.set(tint)
+      }
+    },
+    update(dt: number) {
+      all.forEach((s, i) => {
+        s.life -= dt
+        const k = Math.max(s.life, 0)
+        for (let j = 0; j < 3; j++) at[i * 3 + j] += s.v.getComponent(j) * dt
+        color.set([s.tint.r * k * 3, s.tint.g * k * k * 3, s.tint.b * k * k * k * 3], i * 3)
+      })
+      geometry.attributes.position.needsUpdate = true
+      geometry.attributes.color.needsUpdate = true
+    },
+  }
 }

@@ -1,5 +1,5 @@
-// Everything both themes say. The wording comes from CONTENTS.md and content.test.ts
-// checks that it stays that way; headings belong to each theme's own page.ts.
+// Everything the site says about Dhruv. The wording comes from CONTENTS.md and content.test.ts
+// checks that it stays that way; headings and labels are in space/page.ts.
 
 export const person = {
   name: 'Dhruv Shah',

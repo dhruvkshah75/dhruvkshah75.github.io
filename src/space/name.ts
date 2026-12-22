@@ -21,7 +21,7 @@ function letter({ d, w }: Glyph) {
 export function nameLetters() {
   const random = seeded(4)
   const group = new THREE.Group()
-  const material = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.42, metalness: 0.05, emissive: 0xbfd0e6, emissiveIntensity: 0.3 })
+  const material = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.42, metalness: 0.05, emissive: 0xe4edf8, emissiveIntensity: 0.36 })
   const letters = glyphs.map((g, i) => {
     const mesh = new THREE.Mesh(letter(g), material)
     mesh.castShadow = mesh.receiveShadow = true

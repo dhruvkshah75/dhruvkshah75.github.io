@@ -1,144 +1,163 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { Kit, put } from '../kit.ts'
-import { ease, glow, onHull, span, type BuildGear } from './gear.ts'
+import { DIM, LIGHT, MONO, PASS, SANS, SCREEN, display, ease, prop, span, type BuildGear } from './gear.ts'
 
-const COLS = 4, ROWS = 7, N = COLS * ROWS
-const LOOP = 8.5
+const FILES = [
+  { name: 'holiday.jpg', size: '3.1 MB', time: 1.1, color: '#f2a65a' },
+  { name: 'notes.pdf', size: '0.8 MB', time: 0.7, color: '#e0605c' },
+  { name: 'song.flac', size: '24 MB', time: 1.7, color: '#5a8fe0' },
+  { name: 'clip.mp4', size: '61 MB', time: 2.2, color: '#3fae8a' },
+]
+const PACKETS = 12
+/** When each file sets off, one after the other. */
+const STARTS = FILES.map((_, i) => 1.1 + FILES.slice(0, i).reduce((t, f) => t + f.time * 0.72, 0))
 
-/** A file leaves the deck in pieces, crosses on the dish's beam, and lands on the phone. */
-export const oxidrop: BuildGear = (materials) => {
+/** A terminal on a Linux machine serves files; a phone and a tablet pull them in through the air. */
+export const oxidrop: BuildGear = (materials, color) => {
   const root = new THREE.Group()
-  const base = onHull(-14)
-  const phoneAt = new THREE.Vector3(3.7, 4.5, 0.5)
-  const dishAt = new THREE.Vector3(base.x, 2.35, base.z)
+  const own = { ...materials, paint: materials.paint.clone() }
+  own.paint.color.copy(color)
+  const accent = `#${color.getHexString()}`
+  let point = 0, clock = 0
+  /** How far file f has got on its way to device d, 0 to 1. */
+  const got = (f: number, d: number) => (d && point === 0 ? 0 : Math.min(Math.max((clock - STARTS[f] - (d ? 0.9 : 0) - (point ? 1.2 : 0)) / FILES[f].time, 0), 1))
 
-  const kit = new Kit()
-  kit.add('hull', new THREE.CylinderGeometry(0.95, 1.05, 0.16, 48), 0.8, put(base.x, 0.68, base.z))
-  kit.add('dark', new THREE.CylinderGeometry(0.42, 0.55, 0.7, 32), 1.2, put(base.x, 1.05, base.z))
-  kit.add('hull', new THREE.CylinderGeometry(0.34, 0.34, 0.66, 32), 0.75, put(base.x, 1.55, base.z))
-  const tray = onHull(6, 0.7)
-  kit.box('hull', [2.1, 0.14, 1.35], put(tray.x, tray.y - 0.06, tray.z, 0, 0.1), 0.72)
-  kit.box('dark', [1.86, 0.1, 1.1], put(tray.x, tray.y, tray.z, 0, 0.1), 0.6)
-  for (const s of [-1, 1]) kit.box('hull', [0.09, 0.36, 1.35], put(tray.x + s * 1.05, tray.y + 0.05, tray.z - s * 0.1, 0, 0.1), 0.9)
-  root.add(kit.build(materials))
+  // The terminal
+  const at = new THREE.Vector3(-2.85, 2.85, 0), TW = 4.7, TH = 2.9
+  const desk = new Kit()
+  desk.add('metal', new RoundedBoxGeometry(TW + 0.3, TH + 0.3, 0.22, 2, 0.08), 1, put(at.x, at.y, at.z - 0.14))
+  desk.box('paint', [TW + 0.32, 0.09, 0.24], put(at.x, at.y - TH / 2 - 0.13, at.z - 0.14), 1)
+  desk.box('metal', [0.5, 0.95, 0.3], put(at.x, 0.92, -0.1), 1)
+  // Its aerial
+  desk.box('wire', [0.05, 0.75, 0.05], put(at.x + TW / 2 - 0.25, at.y + TH / 2 + 0.45, -0.1))
+  desk.box('paint', [0.26, 0.26, 0.26], put(at.x + TW / 2 - 0.25, at.y + TH / 2 + 0.9, -0.1), 1)
+  root.add(desk.build(own))
+  const aerial = new THREE.Vector3(at.x + TW / 2 - 0.25, at.y + TH / 2 + 0.9, 0)
+  const screen = display(TW, TH, (c, w, h) => {
+    c.fillStyle = SCREEN
+    c.fillRect(0, 0, w, h)
+    const text = (s: string, x: number, y: number, fill: string, right = false) => {
+      c.fillStyle = fill
+      c.textAlign = right ? 'right' : 'left'
+      c.fillText(s, x, y)
+    }
+    c.textBaseline = 'middle'
+    c.font = `600 .19px ${MONO}`
+    c.fillStyle = accent
+    c.fillRect(0, 0, w, 0.36)
+    text('oxidrop', 0.18, 0.19, '#0c1424')
+    text('~/shared', w - 0.18, 0.19, '#0c1424', true)
+    c.font = `500 .185px ${MONO}`
+    FILES.forEach((f, i) => {
+      const y = 0.68 + i * 0.44, p = got(i, 0)
+      if (p > 0 && p < 1) {
+        c.fillStyle = 'rgba(255,255,255,.09)'
+        c.fillRect(0.08, y - 0.19, w - 0.16, 0.38)
+      }
+      text(f.name, 0.18, y, '#eef2f8')
+      text(f.size, 2.42, y, DIM, true)
+      c.fillStyle = 'rgba(255,255,255,.14)'
+      c.fillRect(2.6, y - 0.07, 1.2, 0.14)
+      c.fillStyle = p === 1 ? PASS : accent
+      c.fillRect(2.6, y - 0.07, 1.2 * p, 0.14)
+      text(p === 1 ? 'done' : p ? `${Math.floor(p * 100)}%` : 'ready', w - 0.18, y, p === 1 ? '#4fd8a0' : '#8fa3c4', true)
+    })
+    text(point ? 'phone, tablet: connected' : 'phone: connected', 0.18, h - 0.22, '#4fd8a0')
+  }, 170)
+  screen.mesh.position.copy(at)
+  root.add(screen.mesh)
 
-  // Dish: a paraboloid with ribs behind it and a feed horn on three legs. Opens along +y.
-  const f = 0.95, R = 1.75
-  const curve = (r: number) => (r * r) / (4 * f)
-  const front = Array.from({ length: 20 }, (_, i) => new THREE.Vector2((i / 19) * R, curve((i / 19) * R)))
-  const shell = [...front, new THREE.Vector2(R + 0.03, curve(R) - 0.02), ...front.map((v) => new THREE.Vector2(v.x, v.y - 0.06)).reverse()]
-  const dish = new Kit()
-  dish.add('hull', new THREE.LatheGeometry(shell, 64), 0.95)
-  dish.add('foil', new THREE.TorusGeometry(R, 0.03, 8, 72).rotateX(Math.PI / 2), 0.9, put(0, curve(R), 0))
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2
-    const rib = new THREE.Shape([new THREE.Vector2(0.1, -0.34), ...front.filter((_, k) => k > 1).map((v) => new THREE.Vector2(v.x, v.y - 0.05))])
-    dish.add('dark', new THREE.ExtrudeGeometry(rib, { depth: 0.03, bevelEnabled: false }).translate(0, 0, -0.015).rotateY(a), 1.3)
-  }
-  dish.add('dark', new THREE.CylinderGeometry(0.3, 0.2, 0.34, 24), 1.2, put(0, -0.25, 0))
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2, foot = new THREE.Vector3(Math.cos(a) * R * 0.72, curve(R * 0.72), Math.sin(a) * R * 0.72), tip = new THREE.Vector3(0, f + 0.32, 0)
-    const leg = new THREE.TubeGeometry(new THREE.LineCurve3(foot, tip), 1, 0.018, 6)
-    dish.add('hull', leg, 0.7)
-  }
-  dish.add('foil', new THREE.CylinderGeometry(0.09, 0.15, 0.3, 24), 0.95, put(0, f + 0.24, 0))
-  dish.add('dark', new THREE.CylinderGeometry(0.16, 0.16, 0.05, 24), 1.2, put(0, f + 0.41, 0))
-  const head = dish.build(materials)
-  head.position.copy(dishAt)
-  const aim = phoneAt.clone().sub(dishAt).normalize()
-  const aimed = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), aim)
-  root.add(head)
-
-  // The phone, with little wings so it can keep station
-  const phone = new Kit()
-  phone.add('dark', new RoundedBoxGeometry(1.24, 2.3, 0.14, 4, 0.07), 0.8)
-  phone.add('hull', new RoundedBoxGeometry(1.29, 2.35, 0.08, 4, 0.04), 0.7)
-  phone.box('hull', [2.9, 0.05, 0.05], put(0, 0, -0.08), 0.8)
-  for (const s of [-1, 1]) {
-    phone.box('solar', [0.95, 1.25, 0.025], put(s * 1.36, 0, -0.08), 1.2)
-    for (const y of [-0.64, 0.64]) phone.box('hull', [1, 0.035, 0.045], put(s * 1.36, y, -0.08), 0.8)
-  }
-  const handset = phone.build(materials)
-  handset.position.copy(phoneAt)
-  root.add(handset)
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.12), glow('#0b1420', 1))
-  glass.position.z = 0.074
-  const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.05).translate(0.46, 0, 0), glow('#9fd4ff', 1.1))
-  bar.position.set(-0.46, -0.93, 0.078)
-  handset.add(glass, bar)
-
-  // Wavefronts running up the beam
-  const waves = Array.from({ length: 6 }, () => {
-    const w = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 6, 72), glow('#86c5ff', 1, { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))
-    w.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), aim)
-    root.add(w)
-    return w
+  // The devices: a phone, and on the second point a tablet too
+  const devices = ([[3.15, 2.95, 1.45, 2.75], [5.35, 3.1, 2.0, 2.7]] as const).map(([x, y, w, h], d) => {
+    const hold = prop(root), kit = new Kit(), middle = new THREE.Vector3(x, y, 0.1)
+    kit.add('dark', new RoundedBoxGeometry(w + 0.16, h + 0.16, 0.16, 4, 0.1), 0.6, put(x, y, 0))
+    kit.box('paint', [w * 0.5, 0.07, 0.18], put(x, y - h / 2 - 0.1, 0), 1)
+    const face = display(w, h, (c) => {
+      c.fillStyle = SCREEN
+      c.fillRect(0, 0, w, h)
+      c.fillStyle = '#1a2436'
+      c.fillRect(0, 0, w, 0.4)
+      c.fillStyle = LIGHT
+      c.textBaseline = 'middle'
+      c.textAlign = 'left'
+      c.font = `700 .2px ${SANS}`
+      c.fillText('shared', 0.12, 0.21)
+      FILES.forEach((f, i) => {
+        const y = 0.72 + i * 0.52, p = got(i, d)
+        if (point === 0 && p < 1) return
+        c.globalAlpha = p === 1 ? 1 : 0.35
+        c.fillStyle = f.color
+        c.beginPath()
+        c.roundRect(0.12, y - 0.17, 0.3, 0.34, 0.05)
+        c.fill()
+        c.fillStyle = LIGHT
+        c.font = `600 .165px ${SANS}`
+        c.fillText(f.name, 0.52, y)
+        c.globalAlpha = 1
+        c.fillStyle = '#24314a'
+        if (p < 1 && p > 0) c.fillRect(0.52, y + 0.13, w - 0.66, 0.045), (c.fillStyle = accent), c.fillRect(0.52, y + 0.13, (w - 0.66) * p, 0.045)
+      })
+    }, 170)
+    face.mesh.position.copy(middle)
+    hold.group.add(kit.build(own), face.mesh)
+    return { hold, face, middle, w, h }
   })
 
-  const bits = new THREE.InstancedMesh(new RoundedBoxGeometry(0.2, 0.2, 0.2, 1, 0.03), new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.2 }), N)
-  bits.castShadow = true
-  bits.frustumCulled = false
-  root.add(bits)
-  const palettes = [['#ffb46b', '#ff8f5a', '#ffd9a6'], ['#8fc7ff', '#5f9bff', '#cfe6ff'], ['#9be3c0', '#58c39a', '#d9f7e8']].map((p) => p.map((c) => new THREE.Color(c)))
-  let clock = 0, file = 0
-  const from = new THREE.Vector3(), to = new THREE.Vector3(), feed = new THREE.Vector3(), pos = new THREE.Vector3(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), flat = new THREE.Quaternion(), s = new THREE.Vector3(), spin = new THREE.Vector3(1, 0.7, 0.3).normalize()
+  // Files travel as packets, and as a card at each end
+  const mesh = new THREE.InstancedMesh(new RoundedBoxGeometry(0.19, 0.19, 0.19, 1, 0.03), new THREE.MeshBasicMaterial(), FILES.length * PACKETS * 2 + 12)
+  mesh.frustumCulled = false
+  mesh.setColorAt(0, new THREE.Color())
+  root.add(mesh)
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3(), axis = new THREE.Vector3(0.6, 1, 0.3).normalize()
+  const inks = FILES.map((f) => new THREE.Color(f.color)), ask = color.clone()
 
   return {
     root,
-    anchors: [new THREE.Vector3(dishAt.x + 0.5, dishAt.y + 1.4, dishAt.z), phoneAt.clone().add(new THREE.Vector3(-0.6, 0.9, 0))],
-    act() {
-      if (clock > 5) {
-        clock = 0
-        file++
-      } else clock = Math.max(clock, 1.1)
+    seconds: [8, 9.5],
+    play(k) {
+      point = k
+      clock = 0
     },
     update(time, dt) {
       clock += dt
-      if (clock > LOOP) {
-        clock = 0
-        file++
+      devices[0].hold.update(true, dt)
+      devices[1].hold.update(point === 1, dt)
+      const state = FILES.map((_, f) => [0, 1].map((d) => Math.floor(got(f, d) * 50)))
+      screen.show(`${point} ${state.map((x) => x[0])}`)
+      devices.forEach((d, k) => d.face.show(`${point} ${state.map((x) => x[k])}`))
+
+      let i = 0
+      const place = (scale: number, spin: number, ink: THREE.Color) => {
+        q.setFromAxisAngle(axis, spin)
+        mesh.setMatrixAt(i, m.compose(p, q, s.setScalar(Math.max(scale, 0.001))))
+        mesh.setColorAt(i++, ink)
       }
-      head.quaternion.copy(aimed)
-      head.rotateX(Math.sin(time * 0.5) * 0.03)
-      handset.position.y = phoneAt.y + Math.sin(time * 0.6) * 0.08
-      handset.rotation.set(-0.05 + Math.sin(time * 0.43) * 0.05, -0.32 + Math.sin(time * 0.37) * 0.07, Math.sin(time * 0.5) * 0.04)
-      handset.updateMatrix()
-      feed.set(0, f + 0.3, 0).applyQuaternion(head.quaternion).add(head.position)
-      const colors = palettes[file % palettes.length]
-      let landed = 0
-      for (let i = 0; i < N; i++) {
-        const col = i % COLS, row = Math.floor(i / COLS)
-        const leave = 1.1 + i * 0.095
-        const appear = span(clock, 0.1 + (i % 7) * 0.05, 0.55 + (i % 7) * 0.05), rise = span(clock, leave, leave + 0.75), cross = ease((clock - leave - 0.75) / 1.05)
-        if (cross >= 1) landed++
-        const fade = span(clock, 7.6, 8.3)
-        // Stacked on the tray, seven wide
-        from.set(tray.x + ((i % 7) - 3) * 0.245, tray.y + 0.16 + Math.floor(i / 14) * 0.23, tray.z + (Math.floor(i / 7) % 2 ? 0.2 : -0.2))
-        to.set((col - (COLS - 1) / 2) * 0.24, 0.84 - row * 0.262, 0.13).applyMatrix4(handset.matrix)
-        pos.copy(from).lerp(feed, rise)
-        pos.y += Math.sin(rise * Math.PI) * 0.55
-        pos.lerp(to, cross)
-        const swirl = Math.sin(cross * Math.PI) * 0.34, turn = i * 0.9 + time * 3
-        pos.y += Math.cos(turn) * swirl
-        pos.z += Math.sin(turn) * swirl
-        flat.identity().slerp(handset.quaternion, cross)
-        q.setFromAxisAngle(spin, (rise - cross) * 5 + Math.sin(cross * Math.PI) * 3).multiply(flat)
-        const k = appear * (1 - fade)
-        s.set(k, k, k * (1 - cross * 0.75)).max(new THREE.Vector3(0.001, 0.001, 0.001))
-        bits.setMatrixAt(i, m.compose(pos, q, s))
-        bits.setColorAt(i, colors[(i * 7) % 3])
+      devices.forEach((d, k) =>
+        FILES.forEach((_, f) => {
+          const go = got(f, k)
+          from.copy(aerial)
+          to.set(d.middle.x - d.w / 2 + 0.27, d.middle.y + d.h / 2 - 0.72 - f * 0.52, 0.22)
+          for (let n = 0; n < PACKETS; n++) {
+            // Up out of the terminal's row, across from the aerial, down into place
+            const t = go * 1.7 - (n / PACKETS) * 0.7, on = t > 0 && t < 1 && go < 1
+            const rise = span(t, 0, 0.3), cross = span(t, 0.22, 1)
+            p.set(at.x + TW / 2 - 0.5, at.y + TH / 2 - 0.68 - f * 0.44, 0.2).lerp(from, rise).lerp(to, cross)
+            p.y += Math.sin(cross * Math.PI) * (0.75 + k * 0.35) + Math.sin(n * 2.3 + time * 4) * 0.05
+            p.z += Math.sin(cross * Math.PI) * 0.6
+            place(on ? 1 : 0, t * 9 + n, inks[f])
+          }
+        }),
+      )
+      // Second point: the devices ask first, and the server answers.
+      for (let n = 0; n < 12; n++) {
+        const d = devices[n % 2], t = (clock - 0.4 - Math.floor(n / 2) * 0.13) / 0.9
+        p.set(d.middle.x, d.middle.y + d.h / 2 + 0.25, 0.1).lerp(aerial, ease(t))
+        p.y += Math.sin(ease(t) * Math.PI) * (0.5 + (n % 2) * 0.35)
+        place(point === 1 && t > 0 && t < 1 ? 0.75 : 0, 0, ask)
       }
-      bits.instanceMatrix.needsUpdate = true
-      bits.instanceColor!.needsUpdate = true
-      const sending = span(clock, 1.5, 2) * (1 - span(clock, 5.4, 6))
-      bar.scale.x = Math.max(0.001, (landed / N) * (1 - span(clock, 7.6, 8.3)))
-      waves.forEach((w, i) => {
-        const t = (time * 0.42 + i / waves.length) % 1
-        w.position.lerpVectors(feed, phoneAt, t)
-        w.scale.setScalar(0.16 + t * 0.62)
-        w.material.opacity = Math.sin(t * Math.PI) * (0.16 + sending * 0.5)
-      })
+      mesh.instanceMatrix.needsUpdate = true
+      mesh.instanceColor!.needsUpdate = true
     },
   }
 }

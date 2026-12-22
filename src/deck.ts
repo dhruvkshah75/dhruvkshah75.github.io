@@ -40,26 +40,61 @@ export function pace(lighten: () => void) {
   }
 }
 
+/** How much wheel movement, in pixels, amounts to one deliberate push. */
+const PUSH = 150
+/** One wheel event never counts for more than this, so a single notch is a nudge and not a page. */
+const NOTCH = 80
+
+/**
+ * Adds up wheel movement until it is clearly meant. A small nudge fades away again, and one push turns
+ * one page however long it runs on: it counts afresh only after the wheel has come to rest.
+ */
+export function pusher() {
+  let sum = 0
+  let last = -1e9
+  let spent = false
+  return {
+    /** Returns the direction to turn, or 0. `locked` is while a page is on its way. */
+    add(delta: number, time: number, locked: boolean) {
+      const gap = time - last
+      last = time
+      if (gap > 220) spent = false
+      if (locked) spent = true
+      if (spent) return (sum = 0)
+      sum = sum * delta < 0 ? 0 : sum * Math.exp(-gap / 800)
+      sum += Math.max(-NOTCH, Math.min(NOTCH, delta))
+      if (Math.abs(sum) < PUSH) return 0
+      const dir = Math.sign(sum)
+      sum = 0
+      spent = true
+      return dir
+    },
+    /** How far along the current push is, -1 to 1. */
+    at: (time: number) => (sum * Math.exp(-Math.max(0, time - last - 90) / 260)) / PUSH,
+  }
+}
+
 interface DeckOptions {
   pages: HTMLElement[]
   /** Plays the scene change. Resolves when it has come to rest. */
   travel(to: number, from: number, instant: boolean): Promise<unknown>
-  /** Someone asked for the next page while the last move is still playing. */
-  hurry?(): void
   shown?(page: HTMLElement, index: number): void
 }
 
-export function createDeck({ pages, travel, hurry, shown }: DeckOptions) {
+export function createDeck({ pages, travel, shown }: DeckOptions) {
   const links = [...document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')]
   let index = -1
   let busy = false
+  /** After a page has opened, scrolling waits this long, so nobody runs past it. */
+  const REST = 700
+  let restUntil = 0
   let queued: number | null = null
 
   async function go(to: number, focus = false) {
     if (to < 0 || to >= pages.length || to === index) return
     if (busy) {
+      // Only a link gets here while a move is playing: it is honoured once this one has landed.
       queued = to
-      hurry?.()
       return
     }
     busy = true
@@ -70,7 +105,7 @@ export function createDeck({ pages, travel, hurry, shown }: DeckOptions) {
     document.documentElement.dataset.page = page.id
     history.replaceState(null, '', `#${page.id}`)
     for (const a of links) {
-      const here = a.hash === `#${page.id}` || a.hash === `#${page.dataset.group}`
+      const here = a.hash === `#${page.id}` || (a.hash === `#${page.dataset.group}` && !a.closest('.index'))
       if (here) a.setAttribute('aria-current', 'page')
       else a.removeAttribute('aria-current')
     }
@@ -80,6 +115,7 @@ export function createDeck({ pages, travel, hurry, shown }: DeckOptions) {
     page.classList.add('is-on')
     if (focus) page.focus({ preventScroll: true })
     busy = false
+    restUntil = performance.now() + REST
     shown?.(page, to)
     if (queued !== null) {
       const next = queued
@@ -88,45 +124,46 @@ export function createDeck({ pages, travel, hurry, shown }: DeckOptions) {
     }
   }
 
-  // While busy, a second push asks for the page after the one we are heading to.
-  const step = (dir: number) => go(Math.min(Math.max(index + dir, 0), pages.length - 1))
+  const locked = () => busy || performance.now() < restUntil
+  /** One page on or back. Ignored while a page is still opening, so pages cannot be skipped. */
+  const step = (dir: number) => locked() || go(Math.min(Math.max(index + dir, 0), pages.length - 1))
   const canScroll = (dir: number) => {
     const p = pages[index]
     return dir > 0 ? p.scrollTop + p.clientHeight < p.scrollHeight - 2 : p.scrollTop > 2
   }
 
-  let lastTime = 0
-  let lastSize = 0
-  let fading = false
+  const push = pusher()
+  /** How far a finger has pulled, -1 to 1. */
+  let drag = 0
   addEventListener('wheel', (e) => {
     if (e.ctrlKey) return // pinch zoom
     const dir = Math.sign(e.deltaY)
-    if (!dir || canScroll(dir)) return
+    if (!dir || (!busy && canScroll(dir))) return
     e.preventDefault()
-    // One flick of a trackpad is a swell and then a long fading tail. It turns one page: the next
-    // turn needs a pause first, or a new swell after the last one has begun to fade.
-    const size = Math.abs(e.deltaY)
-    const paused = e.timeStamp - lastTime > (busy ? 240 : 160)
-    const again = fading && size > lastSize * 1.6 + 12
-    fading = !paused && !again && (fading || size < lastSize)
-    lastTime = e.timeStamp
-    lastSize = size
-    if (paused || again) step(dir)
+    const turn = push.add(e.deltaMode ? e.deltaY * 40 : e.deltaY, performance.now(), locked())
+    if (turn) step(turn)
   }, { passive: false })
 
   let touch: { x: number; y: number; free: [boolean, boolean] } | null = null
+  const pull = (e: TouchEvent) => {
+    const dx = e.changedTouches[0].clientX - touch!.x
+    const dy = e.changedTouches[0].clientY - touch!.y
+    return Math.abs(dy) > Math.abs(dx) * 1.2 && touch!.free[dy < 0 ? 1 : 0] ? -dy / 70 : 0
+  }
   addEventListener('touchstart', (e) => {
     const t = e.touches[0]
-    const own = (e.target as Element).closest('[data-drag]')
-    touch = e.touches.length > 1 || own ? null : { x: t.clientX, y: t.clientY, free: [!canScroll(-1), !canScroll(1)] }
+    touch = e.touches.length > 1 || locked() ? null : { x: t.clientX, y: t.clientY, free: [!canScroll(-1), !canScroll(1)] }
   }, { passive: true })
-  addEventListener('touchend', (e) => {
-    if (!touch) return
-    const dx = e.changedTouches[0].clientX - touch.x
-    const dy = e.changedTouches[0].clientY - touch.y
-    if (Math.abs(dy) > 44 && Math.abs(dy) > Math.abs(dx) * 1.2 && touch.free[dy < 0 ? 1 : 0]) step(dy < 0 ? 1 : -1)
+  addEventListener('touchmove', (e) => {
+    if (touch) drag = Math.max(-1, Math.min(1, pull(e)))
+  }, { passive: true })
+  const release = (e: TouchEvent) => {
+    if (touch && e.type === 'touchend' && Math.abs(pull(e)) >= 1) step(Math.sign(pull(e)))
     touch = null
-  })
+    drag = 0
+  }
+  addEventListener('touchend', release)
+  addEventListener('touchcancel', release)
 
   addEventListener('keydown', (e) => {
     const on = (e.target instanceof Element ? e.target : document.body) as HTMLElement
@@ -135,7 +172,7 @@ export function createDeck({ pages, travel, hurry, shown }: DeckOptions) {
     const dir = { ArrowDown: 1, PageDown: 1, ' ': e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[e.key]
     if (dir) {
       if (canScroll(dir)) return
-      step(dir)
+      if (!e.repeat) step(dir)
     } else if (e.key === 'Home') go(0)
     else if (e.key === 'End') go(pages.length - 1)
     else return
@@ -154,5 +191,12 @@ export function createDeck({ pages, travel, hurry, shown }: DeckOptions) {
 
   for (const p of pages) p.tabIndex = -1
   document.documentElement.classList.add('deck')
-  return { go, step, start: () => go(Math.max(find(location.hash), 0)), get index() { return index } }
+  return {
+    go, step,
+    start: () => go(Math.max(find(location.hash), 0)),
+    get index() { return index },
+    get busy() { return busy },
+    /** How far a scroll or swipe has got toward turning the page, -1 to 1. */
+    get pull() { return locked() ? 0 : drag || push.at(performance.now()) },
+  }
 }

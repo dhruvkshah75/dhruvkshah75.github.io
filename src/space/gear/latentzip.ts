@@ -1,159 +1,220 @@
 import * as THREE from 'three'
-import { seeded } from '../../random.ts'
-import { Kit, bar, put, sweep } from '../kit.ts'
-import { ease, glow, onHull, span, type BuildGear } from './gear.ts'
-import { label } from '../../label.ts'
 import { photo } from '../../photo.ts'
+import { seeded } from '../../random.ts'
+import { Kit, put } from '../kit.ts'
+import { LIGHT, SANS, display, near, plate, prop, type BuildGear } from './gear.ts'
 
-const W = 36, H = 24, N = W * H, TILE = 0.132
-const LOOP = 12
+const W = 60, H = 40, N = W * H, T = 0.0767
+/** File sizes from the project's own results: .lz is 53% smaller than JPEG and 28% smaller than WebP. */
+const SIZES = [100, 47 / 0.72, 47]
+/** Tiles across and deep in each pile. */
+const ACROSS = 8, DEEP = 3
 
-export const latentzip: BuildGear = (materials) => {
+/**
+ * One photo, cut into tiles. The tiles pile up as three files, or fade to zeros until only a few are
+ * left to pack into a small block, or open out of that block again on two machines at once.
+ */
+export const latentzip: BuildGear = (materials, color) => {
   const root = new THREE.Group()
   const random = seeded(12)
-  const kit = new Kit()
-
-  // Telescope on its mount
-  const mount = onHull(-15.500)
-  kit.add('hull', new THREE.CylinderGeometry(0.85, 0.95, 0.16, 48), 0.8, put(mount.x, 0.68, mount.z))
-  kit.add('dark', new THREE.CylinderGeometry(0.7, 0.7, 0.26, 48), 1.1, put(mount.x, 0.74, mount.z))
-  root.add(kit.build(materials))
-  const scope = new Kit()
-  scope.add('hull', new THREE.CylinderGeometry(0.66, 0.66, 1.7, 48, 1, true), 0.96, put(0, 0.35, 0))
-  scope.add('foil', new THREE.CylinderGeometry(0.6, 0.52, 0.7, 48), 0.85, put(0, -0.8, 0))
-  scope.add('dark', new THREE.CylinderGeometry(0.61, 0.61, 1.6, 48, 1, true).scale(-1, 1, 1), 0.35, put(0, 0.42, 0))
-  for (const y of [1.18, 0.5, -0.4]) scope.add('hull', new THREE.TorusGeometry(0.67, 0.035, 10, 48).rotateX(Math.PI / 2), 0.6, put(0, y, 0))
-  scope.box('dark', [1.24, 0.03, 0.04], put(0, 1.12, 0), 0.8)
-  scope.box('dark', [0.04, 0.03, 1.24], put(0, 1.12, 0), 0.8)
-  scope.add('dark', new THREE.CylinderGeometry(0.13, 0.13, 0.16, 20), 1.2, put(0, 1.1, 0))
-  for (const s of [-1, 1]) scope.box('hull', [0.1, 1.5, 0.4], put(s * 0.8, -0.35, 0), 0.7)
-  const tube = scope.build(materials)
-  const mirror = new THREE.Mesh(
-    new THREE.SphereGeometry(1.5, 40, 12, 0, 7, 0, 0.42).rotateX(Math.PI).translate(0, 1.42, 0),
-    new THREE.MeshStandardMaterial({ color: 0xffd9a8, metalness: 1, roughness: 0.06, side: THREE.DoubleSide, envMapIntensity: 2.4 }),
-  )
-  tube.add(mirror)
-  tube.position.set(mount.x, 1.75, mount.z)
-  root.add(tube)
-
-  // Encoder: a slot in the deck with light in it
-  const slot = onHull(3.5, 0.66)
-  const press = new Kit()
-  press.add('hull', sweep(bar(11.55, 12.45, 0.55, 0.86, 0.06), -0.075, 0.19, 8, 12), 0.85)
-  press.add('dark', sweep(bar(11.9, 12.1, 0.84, 0.875), -0.05, 0.165, 8, 12), 0.6)
-  root.add(press.build(materials))
-  const seam = new THREE.Mesh(sweep(bar(11.97, 12.03, 0.86, 0.885), -0.045, 0.16, 8, 12), glow('#8fd0ff', 1))
-  root.add(seam)
-
-  // The same photo as three files, drawn to scale: JPEG 100, WebP 65, .lz 47.
-  const blocks = new Kit()
-  const tall = 2.1
-  const files = ([['JPEG', 1, 13.8], ['WebP', 0.47 / 0.72, 18.2], ['.lz', 0.47, 22.6]] as const).map(([name, size, d]) => {
-    const p = onHull(d, 0.6, 0.05), turn = (d * Math.PI) / 180
-    if (name !== '.lz') blocks.box('hull', [0.62, tall * size, 0.62], put(p.x, p.y + (tall * size) / 2, p.z, 0, turn), name === 'JPEG' ? 0.42 : 0.6)
-    blocks.box('dark', [0.78, 0.08, 0.78], put(p.x, p.y, p.z, 0, turn), 1)
-    const text = label(name, 0.36)
-    text.position.set(p.x + Math.sin(turn) * 0.46, p.y - 0.02, p.z + Math.cos(turn) * 0.46)
-    text.rotation.y = turn
-    root.add(text)
-    blocks.box('dark', [0.98, 0.34, 0.06], put(p.x + Math.sin(turn) * 0.42, p.y - 0.03, p.z + Math.cos(turn) * 0.42, 0, turn), 0.35)
-    return { p, turn, height: tall * size }
-  })
-  root.add(blocks.build(materials))
-  const lz = files[2]
-  const cage = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(0.64, lz.height, 0.64)),
-    new THREE.LineBasicMaterial({ color: 0x9fd4ff, transparent: true, opacity: 0.7 }),
-  )
-  cage.position.set(lz.p.x, lz.p.y + lz.height / 2 + 0.04, lz.p.z)
-  cage.rotation.y = lz.turn
-  root.add(cage)
-
-  // Tiles
+  const own = { ...materials, paint: materials.paint.clone(), glass: materials.glass.clone() }
+  own.glass.opacity = 0.09
+  own.paint.color.copy(color)
   const data = photo(W, H)
-  const screen = new THREE.Vector3(1.15, 3.55, -0.3)
-  const colors: THREE.Color[] = [], live: boolean[] = [], home: THREE.Vector3[] = [], packed: THREE.Vector3[] = [], when: number[] = [], bend: number[] = []
+  const tint = (i: number) => new THREE.Color().setRGB(data[i * 4] / 255, data[i * 4 + 1] / 255, data[i * 4 + 2] / 255, THREE.SRGBColorSpace)
+
+  /** A frame `w` by `h` around a middle point, standing on the deck. */
+  const frame = (kit: Kit, x: number, y: number, w: number, h: number) => {
+    for (const s of [-1, 1]) {
+      kit.box('metal', [w + 0.3, 0.11, 0.16], put(x, y + (s * (h + 0.16)) / 2, -0.02), 1)
+      kit.box('metal', [0.11, h + 0.3, 0.16], put(x + (s * (w + 0.16)) / 2, y, -0.02), 1)
+      kit.box('paint', [0.34, 0.13, 0.18], put(x + s * (w / 2 - 0.02), y + h / 2 + 0.08, -0.02), 1)
+      kit.box('wire', [0.05, y - h / 2 - 0.55, 0.05], put(x + s * w * 0.32, (y - h / 2 + 0.45) / 2, -0.1), 1)
+    }
+    kit.box('dark', [w + 0.06, h + 0.06, 0.03], put(x, y, -0.07), 1.2)
+  }
+
+  // The photo
+  const at = new THREE.Vector3(-3.25, 2.95, 0)
+  const easel = prop(root), easelKit = new Kit()
+  frame(easelKit, at.x, at.y, W * T, H * T)
+  easel.group.add(easelKit.build(own))
+  // While the tiles are away making files, the photo itself stays up.
+  const print = display(W * T, H * T, (c, w, h) => {
+    const img = photo(360, 240), sheet = new OffscreenCanvas(360, 240)
+    sheet.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(img), 360, 240), 0, 0)
+    c.drawImage(sheet, 0, 0, w, h)
+  }, 80)
+  print.show('photo')
+  print.mesh.position.copy(at).setZ(-T / 2 - 0.004)
+  easel.group.add(print.mesh)
+
+  // Three files, drawn to scale
+  const piles = prop(root), pileKit = new Kit(), spots = [0.95, 2.95, 4.95]
+  const counts = SIZES.map((s) => Math.floor((s / SIZES.reduce((a, b) => a + b)) * N))
+  const wide = ACROSS * T, deep = DEEP * T, base = 1.4
+  spots.forEach((x, k) => {
+    pileKit.box('metal', [wide + 0.42, 0.14, deep + 0.42], put(x, base - 0.08, 0), 1)
+    pileKit.box('metal', [0.16, 0.8, 0.16], put(x, base - 0.5, 0), 1)
+    // A glass tube with metal caps
+    pileKit.box('glass', [wide + 0.16, 3.7, deep + 0.16], put(x, base + 1.84, 0), 1)
+    pileKit.box('metal', [wide + 0.26, 0.08, deep + 0.26], put(x, base + 3.72, 0), 1)
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) pileKit.box('metal', [0.03, 3.7, 0.03], put(x + sx * (wide / 2 + 0.08), base + 1.84, sz * (deep / 2 + 0.08)), 1.1)
+    const name = plate(['JPEG', 'WebP', '.lz'][k], 0.4)
+    name.position.set(x, base - 0.27, 1.15)
+    piles.group.add(name)
+  })
+  piles.group.add(pileKit.build(own))
+  const amounts = SIZES.map((s, k) => {
+    const n = display(1.1, 0.42, (c, w, h) => {
+      c.fillStyle = LIGHT
+      c.font = `700 .36px ${SANS}`
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.fillText(k ? `${Math.round(s)}%` : '100%', w / 2, h * 0.54)
+    }, 150, { transparent: true })
+    n.show(k)
+    n.mesh.position.set(spots[k], base + 4.06, 0.2)
+    piles.group.add(n.mesh)
+    return n.mesh
+  })
+
+  // The coder that packs what is left, and the block it makes
+  const coder = prop(root), coderKit = new Kit(), slot = new THREE.Vector3(1.35, 1.75, 0)
+  coderKit.box('metal', [1.5, 1.25, 0.95], put(slot.x, 1.14, 0), 1)
+  coderKit.box('dark', [1.0, 0.1, 0.5], put(slot.x, 1.79, 0), 0.8)
+  coderKit.box('paint', [1.52, 0.12, 0.97], put(slot.x, 1.55, 0), 1)
+  coderKit.box('dark', [0.2, 0.56, 0.56], put(slot.x + 0.76, 1.1, 0), 0.8)
+  coder.group.add(coderKit.build(own))
+  const block = new THREE.Vector3(), CUBE = 8
+  const lz = plate('.lz', 0.42)
+  root.add(lz)
+
+  // Two machines
+  const pair = prop(root), pairKit = new Kit(), SW = 42, SH = 28, ST = 0.083
+  const screens = [new THREE.Vector3(-3.4, 3.0, 0), new THREE.Vector3(3.4, 3.0, 0)]
+  screens.forEach((p, k) => {
+    frame(pairKit, p.x, p.y, SW * ST, SH * ST)
+    const name = plate(['AMD server', 'Intel laptop'][k], 0.34)
+    name.position.set(p.x, p.y - (SH * ST) / 2 - 0.42, 0.2)
+    pair.group.add(name)
+  })
+  pair.group.add(pairKit.build(own))
+
+  // Where each tile belongs in each arrangement
+  const seat = Array.from({ length: N }, (_, i) => i)
+  for (let i = N - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[seat[i], seat[j]] = [seat[j], seat[i]]
+  }
+  const PILE = [new THREE.Color('#93a3bd'), new THREE.Color('#5f7fb8'), color.clone()]
   let kept = 0
-  const side = 5
-  for (let i = 0; i < N; i++) {
-    const x = i % W, y = Math.floor(i / W)
-    colors.push(new THREE.Color().setRGB(data[i * 4] / 255, data[i * 4 + 1] / 255, data[i * 4 + 2] / 255, THREE.SRGBColorSpace))
-    // What survives is where the picture changes: edges of the hills and the sun.
+  const tiles = Array.from({ length: N }, (_, i) => {
+    const x = i % W, y = Math.floor(i / W), own = tint(i)
+    // What survives is where the picture changes: ridges, the shore, the sun.
     const next = Math.min(i + 1, N - 1), under = Math.min(i + W, N - 1)
     const edge = Math.abs(data[i * 4] - data[next * 4]) + Math.abs(data[i * 4 + 1] - data[under * 4 + 1]) + Math.abs(data[i * 4 + 2] - data[under * 4 + 2])
-    live.push(edge > 30 + random() * 62)
-    home.push(new THREE.Vector3(screen.x + (x - (W - 1) / 2) * TILE, screen.y + ((H - 1) / 2 - y) * TILE, screen.z))
-    when.push(x / W)
-    bend.push(random())
-    const k = kept
-    const at = new THREE.Vector3(((k % side) - 2) * 0.112, Math.floor(k / (side * side)) * 0.112 + 0.1, ((Math.floor(k / side) % side) - 2) * 0.112)
-    at.applyAxisAngle(new THREE.Vector3(0, 1, 0), lz.turn).add(lz.p)
-    packed.push(at)
-    if (live[i]) kept++
-  }
-  const layers = Math.ceil(kept / (side * side))
-  packed.forEach((p) => (p.y = lz.p.y + 0.09 + ((p.y - lz.p.y - 0.1) / (0.112 * layers)) * (lz.height - 0.04)))
-  const tiles = new THREE.InstancedMesh(new THREE.BoxGeometry(TILE * 0.9, TILE * 0.9, 0.05), new THREE.MeshBasicMaterial(), N)
-  tiles.frustumCulled = false
-  root.add(tiles)
-  const beam = new THREE.Mesh(new THREE.PlaneGeometry(0.03, H * TILE + 0.5), glow('#a9dcff', 1.6, { transparent: true }))
-  root.add(beam)
-  const corners = new Kit()
-  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-    const x = screen.x + sx * (W * TILE * 0.5 + 0.14), y = screen.y + sy * (H * TILE * 0.5 + 0.14)
-    corners.box('hull', [0.42, 0.035, 0.05], put(x - sx * 0.2, y, screen.z), 0.9)
-    corners.box('hull', [0.035, 0.42, 0.05], put(x, y - sy * 0.2, screen.z), 0.9)
-  }
-  root.add(corners.build(materials))
+    const live = edge > 34 + random() * 70
+    // Piles
+    let n = seat[i], k = 0
+    while (k < 2 && n >= counts[k]) n -= counts[k++]
+    const pile = new THREE.Vector3(spots[k] + ((n % ACROSS) - (ACROSS - 1) / 2) * T, base + (Math.floor(n / (ACROSS * DEEP)) + 0.5) * T, ((Math.floor(n / ACROSS) % DEEP) - (DEEP - 1) / 2) * T)
+    // Two half-size copies of the picture
+    const s = i % 2, m = Math.floor(i / 2), on = m < SW * SH, sx = m % SW, sy = Math.floor(m / SW)
+    const copy = new THREE.Vector3(screens[s].x + (sx - (SW - 1) / 2) * ST, screens[s].y + ((SH - 1) / 2 - sy) * ST, 0)
+    return {
+      home: new THREE.Vector3(at.x + (x - (W - 1) / 2) * T, at.y + ((H - 1) / 2 - y) * T, 0),
+      photo: own, live, slot: live ? kept++ : 0, pile, kind: k, rank: n / counts[k], copy, on, from: sy / SH, copied: tint(Math.floor((sy / SH) * H) * W + Math.floor((sx / SW) * W)),
+      col: x / W, r: random(), p: new THREE.Vector3(at.x, 1, 0), s: 0, c: own.clone(),
+    }
+  })
+  const gap = 0.142
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(T, T, T), new THREE.MeshBasicMaterial(), N + 40)
+  mesh.frustumCulled = false
+  mesh.setColorAt(0, new THREE.Color())
+  root.add(mesh)
+  // The hyperprior's hint: a handful of coarse tiles that go along
+  const hint = Array.from({ length: 40 }, (_, i) => ({ x: (i % 8) - 3.5, y: 2 - Math.floor(i / 8), p: new THREE.Vector3(at.x, 1, 0), s: 0 }))
+  const HINT = new THREE.Color('#ffc24d'), ZERO = new THREE.Color('#1c2740')
 
-  const NONZERO = new THREE.Color(0.42, 0.78, 1.12), ZERO = new THREE.Color(0.05, 0.07, 0.1)
-  const pos = new THREE.Vector3(), quat = new THREE.Quaternion(), size = new THREE.Vector3(), m = new THREE.Matrix4(), c = new THREE.Color(), axis = new THREE.Vector3(0.4, 1, 0.2).normalize()
-  let clock = 0
+  let point = 0, clock = 0
+  const want = new THREE.Vector3(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), size = new THREE.Vector3(), c = new THREE.Color()
+  const packed = (n: number, out: THREE.Vector3) => out.set(((n % CUBE) - (CUBE - 1) / 2) * gap, (Math.floor(n / (CUBE * CUBE)) + 0.5) * gap, ((Math.floor(n / CUBE) % CUBE) - (CUBE - 1) / 2) * gap).add(block)
 
   return {
     root,
-    anchors: [files[1].p.clone().setY(2.1), onHull(1, 0.9), new THREE.Vector3(screen.x - 1.6, screen.y + 1.5, screen.z)],
-    act() {
-      clock = 1.8
+    seconds: [8, 9.5, 8],
+    play(k) {
+      point = k
+      clock = 0
     },
-    update(time, dt) {
-      clock = (clock + dt) % LOOP
-      tube.rotation.set(0.62 + Math.sin(time * 0.21) * 0.08, 0, 0.42 + Math.sin(time * 0.17) * 0.12)
-      const scan = (clock - 2) / 1.8, sweepBack = (clock - 8.2) / 2.2
-      for (let i = 0; i < N; i++) {
-        // 1. scanned: most of the picture turns into zeros
-        const read = span(scan, when[i], when[i] + 0.12)
-        // 2. what is left flies through the encoder into the block
-        const go = 4.3 + when[i] * 0.7 + bend[i] * 0.5
-        const pack = span(clock, go, go + 1.1)
-        // 3. and back again
-        const back = 7.9 + when[i] * 1.3 + bend[i] * 0.3
-        const out = span(clock, back, back + 1)
-        const colour = span(sweepBack, when[i], when[i] + 0.2)
-        const inBlock = pack * (1 - out)
-        pos.copy(home[i])
-        if (live[i]) {
-          pos.lerp(packed[i], inBlock)
-          const arc = Math.sin(inBlock * Math.PI)
-          pos.x += (slot.x - pos.x) * arc * 0.35
-          pos.y += arc * (0.5 - bend[i] * 1.2)
-          pos.z += arc * (0.9 + bend[i] * 0.9)
-          quat.setFromAxisAngle(axis, arc * 5 * (bend[i] - 0.5))
-        } else quat.identity()
-        pos.z += Math.sin(time * 1.2 + home[i].x * 1.5 + home[i].y) * 0.025
-        const zero = read * (1 - colour)
-        const s = live[i] ? 1 - zero * 0.22 : Math.max(1 - zero * 0.84 - pack * (1 - colour), 0.001)
-        size.set(s, s, live[i] ? 1 + zero * 1.2 * (1 - inBlock) + inBlock : s)
-        tiles.setMatrixAt(i, m.compose(pos, quat, size))
-        tiles.setColorAt(i, c.copy(colors[i]).lerp(live[i] ? NONZERO : ZERO, zero))
-      }
-      tiles.instanceMatrix.needsUpdate = true
-      tiles.instanceColor!.needsUpdate = true
-      const line = scan > 0 && scan < 1.1 ? scan : sweepBack > 0 && sweepBack < 1.1 ? sweepBack : -1
-      beam.visible = line >= 0
-      beam.position.set(screen.x + (line - 0.5) * W * TILE, screen.y, screen.z + 0.06)
-      const busy = Math.max(ease(1 - Math.abs(clock - 5.4) / 1.2), ease(1 - Math.abs(clock - 8.7) / 1.2))
-      seam.material.color.setRGB(0.25 + busy * 0.9, 0.5 + busy * 1.4, 0.8 + busy * 2)
+    update(_time, dt) {
+      clock += dt
+      easel.update(point < 2, dt)
+      print.mesh.visible = point === 0
+      piles.update(point === 0, dt)
+      coder.update(point === 1, dt)
+      pair.update(point === 2, dt)
+      block.set(point === 2 ? 0 : 4.3, point === 2 ? 1.1 : 0.95, 0.1)
+      amounts.forEach((n, k) => (n.visible = clock > 5 + k * 0.25))
+      const done = point === 2 ? clock > 0.6 : point === 1 && clock > 6.6
+      lz.position.copy(block).add(want.set(0, -0.3, 0.72))
+      lz.scale.setScalar(Math.max(0.001, near(lz.scale.x, done ? 1 : 0, 7, dt)))
+
+      tiles.forEach((t, i) => {
+        let s = 1, rate = 7
+        c.copy(t.photo)
+        want.copy(t.home)
+        if (point === 0) {
+          if (clock > 1 + t.rank * 3.2 + t.r * 0.3) {
+            want.copy(t.pile)
+            c.lerp(PILE[t.kind], 0.82)
+          }
+        } else if (point === 1) {
+          const read = clock > 1.2 + t.col * 1.9
+          const go = 4 + t.col * 1.2 + t.r * 0.7
+          if (read && !t.live) {
+            s = clock > 7 ? 0.001 : 0.3
+            c.copy(ZERO)
+          } else if (read) {
+            c.lerp(color, 0.88).multiplyScalar(1.25)
+            if (clock > go + 0.42) packed(t.slot, want), (s = 1.75)
+            else if (clock > go) want.copy(slot), (rate = 9)
+          }
+        } else if (!t.on) s = 0.001
+        else if (clock < 1 + t.from * 2.6 + t.r * 0.5) {
+          packed(t.slot % kept, want)
+          s = t.live ? 1.75 : 0.001
+          c.copy(color)
+        } else {
+          want.copy(t.copy)
+          s = ST / T
+          c.copy(t.copied)
+        }
+        const k = 1 - Math.exp(-rate * dt)
+        t.p.lerp(want, k)
+        t.s += (s - t.s) * k
+        t.c.lerp(c, k)
+        // Tiles on the move turn over as they go.
+        const far = Math.min(t.p.distanceTo(want), 1.2)
+        q.setFromAxisAngle(want.set(0.4, 1, 0.2).normalize(), far * 3 * (t.r - 0.5))
+        mesh.setMatrixAt(i, m.compose(t.p, q, size.setScalar(Math.max(t.s, 0.001))))
+        mesh.setColorAt(i, t.c)
+      })
+      q.identity()
+      hint.forEach((h, i) => {
+        const out = point === 1 && clock > 2.6, gone = clock > 5.4
+        want.set(at.x + h.x * 0.3, at.y + 2.35 + h.y * 0.2 - 0.25, 0.3)
+        if (gone) want.copy(clock > 5.9 ? block : slot)
+        const k = 1 - Math.exp(-6 * dt)
+        if (!out) h.p.set(at.x + h.x * 0.3, at.y + h.y * 0.3, 0.2)
+        h.p.lerp(want, k)
+        h.s += ((out && clock < 6.2 ? 2.3 : 0) - h.s) * k
+        mesh.setMatrixAt(N + i, m.compose(h.p, q, size.setScalar(Math.max(h.s, 0.001))))
+        mesh.setColorAt(N + i, HINT)
+      })
+      mesh.instanceMatrix.needsUpdate = true
+      mesh.instanceColor!.needsUpdate = true
     },
   }
 }
