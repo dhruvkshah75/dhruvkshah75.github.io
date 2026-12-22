@@ -40,6 +40,7 @@ export const rest = {
   // The sun lights everything: which way it stands (0 is behind the Earth, 90 to the right), how high, how strong.
   sunAz: 122, sunEl: 32, key: 3.4, rim: 0.7, fill: 0.8,
   // Station: turn, how far it has come apart, and how far the others make room for the module in front.
+  // `station` is 1 where it belongs and 0 once the camera has flown on past it.
   spin: 0, apart: 0, clear: 0, station: 1,
   // How much each module is the one in front, with its machine out.
   n0: 0, n1: 0, n2: 0, n3: 0, n4: 0, n5: 0,
@@ -247,8 +248,10 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
     fill.intensity = p.fill * THREE.MathUtils.smoothstep(p.sunEl, -12, 25)
     scene.environmentIntensity = 0.12 + 0.55 * THREE.MathUtils.smoothstep(p.sunEl, -12, 25)
 
-    // Ring
+    // Ring. Where it is not needed it has not vanished: the camera has flown on over it, and it lies below and behind.
+    const passed = 1 - p.station
     station.group.visible = p.station > 0.002
+    station.group.position.set(Math.sin(p.yaw * rad), 0, Math.cos(p.yaw * rad)).multiplyScalar(passed * passed * (dist + 32)).setY(-passed * (3 + dist * 0.3))
     station.group.rotation.y = p.spin * rad
     // Making room for one module, the others rise out of the picture: the further back the camera, the higher.
     station.modules.forEach(({ root, angle }, i) => {
@@ -298,11 +301,12 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
       satellite.update(p.open, time, dt, p.plan === 1)
     }
     // Two ships at one joint of the ring. The one being read about lets go and floats free a little.
-    const joint = (a: number) => at.set(Math.sin((a + p.spin) * rad) * RING_R, 0, Math.cos((a + p.spin) * rad) * RING_R)
+    const joint = (a: number) => at.set(Math.sin((a + p.spin) * rad) * RING_R, 0, Math.cos((a + p.spin) * rad) * RING_R).add(station.group.position)
     ships.forEach((s, i) => {
       s.root.visible = p.ships > 0.01
       s.up = damp(s.up, called === i ? 1 : 0, 4, dt)
-      s.root.position.copy(joint(150)).setY(s.side * (NODE + (1 - p.ships) * 9 + s.up * 0.45))
+      s.root.position.copy(joint(150))
+      s.root.position.y += s.side * (NODE + (1 - p.ships) * 9 + s.up * 0.45)
       s.root.rotation.set(s.side < 0 ? Math.PI : 0, s.side * (0.36 + (1 - p.ships) * 1.6 + s.up * 0.22), 0)
       s.thrust(called === i && s.up < 0.9 ? 1 : 0, 0)
     })

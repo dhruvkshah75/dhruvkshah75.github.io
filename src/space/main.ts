@@ -47,7 +47,7 @@ let stale = false
 const CAMERA = ['x', 'y', 'z', 'yaw', 'pitch', 'view', 'fov', 'sx', 'sy', 'spin'] as const
 const SKY = ['tilt', 'swing', 'turn', 'east', 'north', 'day', 'cloud', 'sunAz', 'sunEl', 'key', 'rim', 'fill', 'stars'] as const
 /** Things that arrive and leave on their own time rather than with the camera. */
-const GUESTS = ['word', 'ships', 'swarm', 'station'] as const
+const GUESTS = ['word', 'ships', 'swarm'] as const
 const MACHINES = ['n0', 'n1', 'n2', 'n3', 'n4', 'n5'] as const
 const pick = (from: Pose, keys: readonly (keyof Pose)[]) => Object.fromEntries(keys.map((k) => [k, from[k]])) as Partial<Pose>
 
@@ -73,11 +73,13 @@ function swap(tl: Timeline, to: Pose, arrive: number) {
     if (to[k] < pose[k]) tl.add(pose, { [k]: to[k], duration: 1100, ease: 'in(1.8)' }, 0)
     else if (to[k] > pose[k]) tl.add(pose, { [k]: to[k], duration: 1900, ease: 'out(3)' }, arrive)
   }
+  // On to the end the camera flies over the station and leaves it behind; on the way back it comes in from below.
+  if (to.station !== pose.station) tl.add(pose, { station: to.station, duration: 2900, ease: 'inOut(2)' }, Math.max(0, arrive - (to.station ? 1900 : 3000)))
   // The satellite lets go of the station while the camera is still close, and comes apart once it is clear of it.
   // On the way back it closes up first.
   if (to.satellite !== pose.satellite) tl.add(pose, { satellite: to.satellite, duration: to.satellite ? arrive + 900 : 2700, ease: 'inOut(1.8)' }, to.satellite ? 0 : 200)
   if (to.open !== pose.open) tl.add(pose, { open: to.open, duration: to.open ? 2300 : 1100, ease: 'inOut(2)' }, to.open ? arrive + 100 : 0)
-  if (to.dock !== pose.dock) tl.add(pose, { dock: to.dock, duration: to.dock ? 1100 : 2400, ease: to.dock ? 'in(2)' : 'inOut(2)' }, to.dock ? 0 : arrive - 900)
+  if (to.dock !== pose.dock) tl.add(pose, { dock: to.dock, duration: to.station < pose.station ? 2700 : to.dock ? 1100 : 2400, ease: to.dock ? 'in(2)' : 'inOut(2)' }, to.dock ? 0 : arrive - 900)
   // While the ring is together it makes no difference which module is in front, so that can change unseen.
   // From one project to the next the coming module takes its place on the ring first, then the ring turns.
   if (to.clear > pose.clear) Object.assign(pose, pick(to, MACHINES))
@@ -112,8 +114,8 @@ function travel(to: number, from: number, instant: boolean) {
   else if (target.plan < pose.plan) build(tl, target)
   else {
     // To the Moon and back takes longer than round the ring.
-    const time = placeOf(to) !== placeOf(from) ? 4300 : target.satellite !== pose.satellite ? 3800 : 2800, ring = target.clear > 0.5 && pose.clear > 0.5
-    fly(tl, target, 0, time, ring ? 1.42 : time > 3000 ? 1.3 : 1.14)
+    const time = placeOf(to) !== placeOf(from) ? 4300 : target.satellite !== pose.satellite || target.station !== pose.station ? 3800 : 2800, ring = target.clear > 0.5 && pose.clear > 0.5
+    fly(tl, target, 0, time, ring ? 1.42 : target.station !== pose.station ? 1 : time > 3000 ? 1.3 : 1.14)
     drift(tl, target, 0, time)
     if (target.moon !== pose.moon) tl.add(pose, { moon: target.moon, duration: 2900, ease: target.moon ? 'out(2.6)' : 'in(2.2)' }, target.moon ? time - 2900 : 0)
     swap(tl, target, time - 1300)
@@ -187,7 +189,12 @@ function show(page: HTMLElement) {
   if (key.length) waapi.animate(key, { backgroundSize: ['0% 0.42em', '100% 0.42em'], duration: 640, delay: stagger(150, { start: 950 }), ease: 'inOut(2)' })
   // Notes are laid down one by one, each opening from the edge that faces the drawing.
   const notes = $$('.notes li, .title .axis', page)
-  if (notes.length) waapi.animate(notes, { transform: ['perspective(70rem) rotateY(82deg)', 'perspective(70rem) rotateY(0deg)'], opacity: [0, 1], duration: 820, delay: stagger(170), ease: 'out(3)' })
+  if (notes.length)
+    waapi.animate(notes, {
+      transform: ['perspective(70rem) rotateY(82deg)', 'perspective(70rem) rotateY(0deg)'], opacity: [0, 1], duration: 820, delay: stagger(170), ease: 'out(3)',
+      // Flat on the paper again, and nothing special to the browser any more
+      onComplete: () => notes.forEach((n) => n.style.removeProperty('transform')),
+    })
 }
 
 const next = $('.next'), nextName = $('.next-name'), index = $$('.index a')
