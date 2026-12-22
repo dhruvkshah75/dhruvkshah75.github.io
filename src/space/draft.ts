@@ -169,7 +169,7 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
     renderer.autoClear = auto
   }
   /** After a change of size there is nothing on the screen. */
-  let blank = true, turn = 0, added = 0
+  let blank = true, added = 0
 
   const uniforms = {
     tLit: { value: lit.texture },
@@ -183,6 +183,7 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
     toneMappingExposure: { value: 1 },
     uPlan: { value: 0 },
     uFade: { value: 1 },
+    uHaste: { value: 0 },
     uSize: { value: new THREE.Vector2(1, 1) },
     uPx: { value: 1 },
     uPaper: { value: new THREE.Vector2() },
@@ -199,7 +200,7 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
         ${toSRGB}
         ${squeeze}
         uniform sampler2D tLit, tFlat, tForm, tMask, tGlow;
-        uniform float uPlan, uPx, uFade, uReal, uGlow, uSqueezed;
+        uniform float uPlan, uPx, uFade, uReal, uGlow, uSqueezed, uHaste;
         uniform vec2 uSize, uPaper;
         uniform vec3 uLight;
         varying vec2 vUv;
@@ -217,8 +218,13 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
           vec3 c = near(vec2(0.)), a = near(vec2(-.5, .5)), b = near(vec2(.5)), d = near(vec2(-.5)), e = near(vec2(.5, -.5));
           float lc = bright(c), la = bright(a), lb = bright(b), ld = bright(d), le = bright(e);
           float low = min(min(la, lb), min(ld, le)), high = max(max(la, lb), max(ld, le));
-          // No edge runs through here: a surface, or something as small as a rivet. That is made crisper instead.
-          if (high - low < max(.04, high * .16)) return release(clamp(c + (c - (a + b + d + e) * .25) * .55, 0., .9975));
+          // No edge runs through here: a surface, or something as small as a rivet. That is made crisper instead. In haste, though, such a dot of the
+          // hardware is there in one picture and gone in the next, so it may hardly stand out from the eight around it.
+          if (high - low < max(.04, high * .16)) {
+            vec3 mean = (a + b + d + e) * .25, around = (mean * 4. - c) / 3.;
+            float most = (.02 + .10 * bright(around)) / max(abs(lc - bright(around)), 1e-4);
+            return release(clamp(mix(c + (c - mean) * .55, around + (c - around) * min(most, 1.), uHaste * texture2D(tLit, vUv).a), 0., .9975));
+          }
           low = min(low, lc);
           high = max(high, lc);
           vec2 way = vec2(ld + le - la - lb, la + ld - lb - le);
@@ -454,8 +460,7 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
         const fine = added >= 4, from = fine ? sum : lit
         uniforms.tLit.value = from.texture
         uniforms.uSqueezed.value = fine ? 1 : 0
-        // The glow is soft enough to be one picture late.
-        if (fine || blank || ++turn % 2) glow.render(from.texture, w, h, fine)
+        glow.render(from.texture, w, h, fine)
         blank = false
       } else {
         uniforms.tLit.value = lit.texture

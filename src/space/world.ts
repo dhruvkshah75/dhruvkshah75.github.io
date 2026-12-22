@@ -209,7 +209,6 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean, tight = s
   let had = ''
   /** The machine that is the only thing moving. */
   let alive: (typeof gears)[number] | null = null
-  let frames = 0
 
   function resize() {
     width = canvas.clientWidth
@@ -257,7 +256,6 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean, tight = s
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
     }
     earth.uniforms.uShake.value = resting * 0.618
-    earth.uniforms.uSteps.value = resting ? 9 : 5
 
     // Earth
     const tilt = p.tilt * rad, swing = -p.swing * rad
@@ -273,11 +271,12 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean, tight = s
     // Sky
     toEarth.copy(center).sub(camera.position)
     const far = toEarth.length()
-    const overMoon = p.moon > 0.5
     moon.mesh.visible = p.moon > 0.01
     sky.uniforms.uEarth.value.set(toEarth.x / far, toEarth.y / far, toEarth.z / far, Math.sqrt(1 - (EARTH_R / far) ** 2))
-    if (moon.mesh.visible) moon.update(camera, sun, time, p.moon)
-    if (overMoon) moon.edge(camera, sky.uniforms.uEarth.value)
+    if (moon.mesh.visible) {
+      moon.update(camera, sun, time, p.moon)
+      moon.edge(camera, sky.uniforms.uMoon.value)
+    } else sky.uniforms.uMoon.value.w = 2
     sky.uniforms.uGain.value = p.stars
     sky.stars.visible = p.stars > 0.002
 
@@ -370,9 +369,8 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean, tight = s
     draft.uniforms.uPaper.value.set(-p.spin * 9, 0)
     if (!draw) return
     draft.uniforms.uFade.value = p.light
-    // On the move only the big parts throw shadows, and those may be one picture late. Once all is still, everything does.
-    renderer.shadowMap.autoUpdate = resting ? resting === 1 : !!alone || ++frames % 2 === 0
-    for (const b of batches.meshes) b.castShadow = b.userData.casts && (resting > 0 || !!alone || !b.userData.small)
+    // Every picture on the move has shadows of its own. Late by one, they would darken whole panels in every other picture.
+    renderer.shadowMap.autoUpdate = resting < 2
     // On a project's own page nothing but its machine moves any more.
     const gear = settled && p.plan === 1 && p.clear === 1 ? gears.find((g) => g.root.visible) : null
     if (gear && gear === alive) for (const o of [gear.root, lamp]) o.updateMatrixWorld()
@@ -426,6 +424,8 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean, tight = s
       // What only the other kind of page needs would sit in memory for nothing.
       if (on) draft.free(pose.plan === 1)
     },
+    /** How much is going on, 0 to 1. The faster things go, the less a single dot may stand out. */
+    set haste(share: number) { draft.uniforms.uHaste.value = share },
     set called(i: number) { called = i },
     set contact(on: boolean) { contact = on },
     ships, visitor,

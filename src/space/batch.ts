@@ -13,9 +13,6 @@ export function tinted<T extends Plain>(material: T, color: THREE.Color): T {
   return own
 }
 
-/** Materials of what is only small: fittings, bolts, pipes, stripes. Together they are most of the work and hardly any of the shade. */
-const SMALL = ['dark', 'foil', 'wire', 'copper', 'paint']
-
 interface Part {
   mesh: THREE.Mesh
   /** The mesh and everything it hangs from. */
@@ -49,7 +46,6 @@ export function createBatches(scene: THREE.Scene) {
     }
     const own = list[0].material as Plain, batch = new THREE.BatchedMesh(list.length, corners, faces, source.get(own) ?? own)
     batch.castShadow = list[0].castShadow
-    batch.userData = { casts: list[0].castShadow, small: SMALL.includes(list[0].name) }
     batch.receiveShadow = list[0].receiveShadow
     batch.frustumCulled = false // it looks at each part by itself
     for (const g of shapes.keys()) shapes.set(g, batch.addGeometry(g))

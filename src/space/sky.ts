@@ -3,7 +3,9 @@ import * as THREE from 'three'
 /** Stars: points of light, nothing more. */
 export function createSky(random: () => number, count: number) {
   const uniforms = {
-    uEarth: { value: new THREE.Vector4(0, -1, 0, 2) }, // direction to its middle, cosine of its edge
+    // What hides them: direction to its middle, cosine of its edge
+    uEarth: { value: new THREE.Vector4(0, -1, 0, 2) },
+    uMoon: { value: new THREE.Vector4(0, -1, 0, 2) },
     uGain: { value: 1 },
     uPx: { value: 1 },
   }
@@ -27,23 +29,25 @@ export function createSky(random: () => number, count: number) {
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
+      premultipliedAlpha: true,
       vertexShader: /* glsl */ `
-        uniform vec4 uEarth;
+        uniform vec4 uEarth, uMoon;
         uniform float uGain, uPx;
         attribute vec4 aLight;
         varying vec3 vColor;
+        float beside(vec4 ball) { return smoothstep(ball.w + .003, ball.w - .03, dot(position, ball.xyz)); }
         void main() {
           vec4 c = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.);
           c.z = c.w * .9999;
           gl_Position = c;
           gl_PointSize = aLight.w * uPx;
-          vColor = aLight.rgb * uGain * smoothstep(uEarth.w + .003, uEarth.w - .03, dot(position, uEarth.xyz));
+          vColor = aLight.rgb * uGain * beside(uEarth) * beside(uMoon);
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vColor;
         void main() {
           vec2 p = gl_PointCoord * 2. - 1.;
-          gl_FragColor = vec4(vColor * max(exp(-dot(p, p) * 4.) * 1.5 - .03, 0.), 1.);
+          gl_FragColor = vec4(vColor * max(exp(-dot(p, p) * 4.) * 1.5 - .03, 0.), 0.);
         }`,
     }),
   )

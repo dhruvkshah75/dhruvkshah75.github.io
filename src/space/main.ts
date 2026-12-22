@@ -576,6 +576,7 @@ function frame(ms: number) {
   if (acting) act(dt)
   // Before drawing: a change of resolution empties the canvas.
   world.settled = settled && gone === 1
+  world.haste = moving ? THREE.MathUtils.smoothstep(gone, 0, 0.07) - THREE.MathUtils.smoothstep(gone, 0.75, 0.94) : 0
   world.update(clock.time, rested ? 0 : dt, true, rested)
   ink()
 
