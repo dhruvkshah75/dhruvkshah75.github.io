@@ -8,11 +8,15 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 
 /** How a material looks on paper: `material.userData.plan`. Without one it keeps its own colour and picture. */
 export interface OnPaper {
-  color: THREE.ColorRepresentation
+  color?: THREE.ColorRepresentation
+  /** Keep its own colour, thinned like watercolour: 0 is full strength, 1 is bare paper. */
+  wash?: number
   /** Draw the light parts of its picture as fine lines. */
   lines?: boolean
   /** Too thin for an outline: draw the part itself as one stroke. */
   stroke?: boolean
+  /** Use only the shape of its picture, in this colour: for light text that has to turn to ink. */
+  shape?: boolean
 }
 
 const toSRGB = /* glsl */ `vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); }`
@@ -20,8 +24,8 @@ const toSRGB = /* glsl */ `vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * p
 /** Stands in for a scene material while the sheet is drawn: flat colour in one buffer, shape in the other. */
 function onPaper(o: THREE.Object3D, src: THREE.Material & { color?: THREE.Color; map?: THREE.Texture | null; size?: number }) {
   const given = src.userData.plan as OnPaper | undefined
-  const color = given ? new THREE.Color(given.color) : (src.color ?? new THREE.Color(1, 1, 1))
-  const map = !given || given.lines ? src.map : null
+  const color = given?.color ? new THREE.Color(given.color) : (src.color ?? new THREE.Color(1, 1, 1))
+  const map = !given?.color || given.lines || given.shape ? src.map : null
   const solid = !src.transparent && !given?.stroke && !(o instanceof THREE.Points) && !(o instanceof THREE.Line)
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
@@ -32,7 +36,7 @@ function onPaper(o: THREE.Object3D, src: THREE.Material & { color?: THREE.Color;
     polygonOffsetFactor: src.polygonOffsetFactor,
     transparent: !solid,
     ...(solid ? { blending: THREE.NoBlending } : { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }),
-    defines: { ...(map && { [given ? 'LINES' : 'MAP']: '' }), ...(solid && { SOLID: '' }), TONE: given ? '(.80 + .20 * vTone / max(max(vTone.r, vTone.g), max(vTone.b, .35)))' : 'vTone', ...(o instanceof THREE.Points && { DOTS: '' }) },
+    defines: { ...(map && { [given?.lines ? 'LINES' : given?.shape ? 'SHAPE' : 'MAP']: '' }), ...(solid && { SOLID: '' }), WASH: (given?.wash ?? 0).toFixed(2), TONE: given?.color ? '(.80 + .20 * vTone / max(max(vTone.r, vTone.g), max(vTone.b, .35)))' : 'vTone', ...(o instanceof THREE.Points && { DOTS: '' }) },
     uniforms: { uColor: { value: color }, uMap: { value: map ?? null }, uAlpha: { value: 1 }, uSize: { value: src.size ?? 1 }, uFocus: { value: 1 }, uScale: { value: 1 } },
     vertexShader: /* glsl */ `
       uniform float uSize, uScale;
@@ -79,7 +83,10 @@ function onPaper(o: THREE.Object3D, src: THREE.Material & { color?: THREE.Color;
           if (length(gl_PointCoord - .5) > .5) discard;
           c.a = clamp(dot(vTone, vec3(1.)), 0., 1.);
         #endif
-        c.rgb = toSRGB(clamp(c.rgb, 0., 1.));
+        #ifdef SHAPE
+          c.a *= texture(uMap, vAt).a;
+        #endif
+        c.rgb = mix(toSRGB(clamp(c.rgb, 0., 1.)), vec3(1.), WASH);
         #ifdef LINES
           c.rgb = mix(c.rgb, vec3(.075, .175, .42), smoothstep(.10, .38, dot(texture(uMap, vAt).rgb, vec3(.333))) * .42);
         #endif
@@ -181,8 +188,8 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
             // Stars, marked as a chart marks them: small crosses
             vec2 cell = floor(at / 74.), spot = (fract(at / 74.) - .5) * 74. - (vec2(speck(cell), speck(cell + 7.)) - .5) * 44.;
             float big = 2.2 + 3.2 * speck(cell + 3.);
-            float star = step(.60, speck(cell + 11.)) * (smoothstep(1.1, .4, abs(spot.x)) * step(abs(spot.y), big) + smoothstep(1.1, .4, abs(spot.y)) * step(abs(spot.x), big));
-            page = mix(page, INK, min(star, 1.) * .42);
+            float star = step(.74, speck(cell + 11.)) * (smoothstep(1.1, .4, abs(spot.x)) * step(abs(spot.y), big) + smoothstep(1.1, .4, abs(spot.y)) * step(abs(spot.x), big));
+            page = mix(page, INK, min(star, 1.) * .34);
             vec4 flat_ = texture2D(tFlat, vUv), f = form(vec2(0.));
             // Three tones, as a draughtsman would lay them: lit faces left white, the rest a light wash, the darkest hatched.
             float face = dot(normalize(f.xyz + 1e-5), uLight) * step(.01, dot(f.xyz, f.xyz));

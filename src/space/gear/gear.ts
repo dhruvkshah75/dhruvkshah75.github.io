@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { OnPaper } from '../draft.ts'
 import { DECK, RING_R, type StationMaterials } from '../station.ts'
 
 /** The working part a module carries for its project. Lives in the module's own frame. */
@@ -8,6 +9,8 @@ export interface Gear {
   seconds: number[]
   /** Acts out one of the points, from its beginning. */
   play(point: number): void
+  /** The part of the machine that shows a point, right now. */
+  mark(point: number): THREE.Vector3
   update(time: number, dt: number): void
 }
 /** `lamp` is one small light all machines share, in scene coordinates. It is always there, because every material is rebuilt when the number of lights changes. */
@@ -59,8 +62,11 @@ export function display(w: number, h: number, draw: (c: CanvasRenderingContext2D
 
 /** Good, busy and bad, as lights. */
 export const PASS = '#2bd98f', BUSY = '#ffb347', FAIL = '#ff5a4d'
-/** Text and lines on a dark screen. */
+/** Text and lines on a dark screen, which only terminals have here, and on a light one. */
 export const LIGHT = '#e6eef8', DIM = '#8397b3', SCREEN = '#0b1220'
+export const INK = '#132d6b', SOFT = '#6d80a6', PANEL = '#fbfaf5'
+/** The same colours, strong enough for light screens. */
+export const GOOD = '#0f9a63', WAIT = '#e08a16', BAD = '#d93b36'
 
 /** A small engraved plate, for the few things that need a name. */
 export function plate(text: string, size = 0.3) {
@@ -109,7 +115,9 @@ export function planned(boxes: { at: THREE.Vector3; size: [number, number, numbe
     }
     g.dispose()
   }
-  return new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: new THREE.Color('#6fd4ff').multiplyScalar(1.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))
+  const light = new THREE.LineBasicMaterial({ color: new THREE.Color('#6fd4ff').multiplyScalar(1.5), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })
+  light.userData.plan = { color: INK } satisfies OnPaper
+  return new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), light)
 }
 
 /** Short-lived sparks. */

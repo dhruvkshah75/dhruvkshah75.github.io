@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { Kit, put } from '../kit.ts'
-import { DIM, LIGHT, MONO, PASS, SANS, SCREEN, display, ease, prop, span, type BuildGear } from './gear.ts'
+import { DIM, INK, MONO, PANEL, PASS, SANS, SCREEN, display, ease, prop, span, type BuildGear } from './gear.ts'
 
 const FILES = [
   { name: 'holiday.jpg', size: '3.1 MB', time: 1.1, color: '#f2a65a' },
@@ -74,11 +74,11 @@ export const oxidrop: BuildGear = (materials, color) => {
     kit.add('dark', new RoundedBoxGeometry(w + 0.16, h + 0.16, 0.16, 4, 0.1), 0.6, put(x, y, 0))
     kit.box('paint', [w * 0.5, 0.07, 0.18], put(x, y - h / 2 - 0.1, 0), 1)
     const face = display(w, h, (c) => {
-      c.fillStyle = SCREEN
+      c.fillStyle = PANEL
       c.fillRect(0, 0, w, h)
-      c.fillStyle = '#1a2436'
+      c.fillStyle = '#dde7f5'
       c.fillRect(0, 0, w, 0.4)
-      c.fillStyle = LIGHT
+      c.fillStyle = INK
       c.textBaseline = 'middle'
       c.textAlign = 'left'
       c.font = `700 .2px ${SANS}`
@@ -91,11 +91,11 @@ export const oxidrop: BuildGear = (materials, color) => {
         c.beginPath()
         c.roundRect(0.12, y - 0.17, 0.3, 0.34, 0.05)
         c.fill()
-        c.fillStyle = LIGHT
+        c.fillStyle = INK
         c.font = `600 .165px ${SANS}`
         c.fillText(f.name, 0.52, y)
         c.globalAlpha = 1
-        c.fillStyle = '#24314a'
+        c.fillStyle = '#cfdbec'
         if (p < 1 && p > 0) c.fillRect(0.52, y + 0.13, w - 0.66, 0.045), (c.fillStyle = accent), c.fillRect(0.52, y + 0.13, (w - 0.66) * p, 0.045)
       })
     }, 170)
@@ -110,11 +110,13 @@ export const oxidrop: BuildGear = (materials, color) => {
   mesh.setColorAt(0, new THREE.Color())
   root.add(mesh)
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), from = new THREE.Vector3(), to = new THREE.Vector3(), axis = new THREE.Vector3(0.6, 1, 0.3).normalize()
+  const spot = new THREE.Vector3(), HALF = new THREE.Vector3(0.16, 0, 0.1)
   const inks = FILES.map((f) => new THREE.Color(f.color)), ask = color.clone()
 
   return {
     root,
     seconds: [8, 9.5],
+    mark: (k) => (k ? spot.set(6.4, 3.4, 0.1) : spot.copy(aerial).add(HALF)),
     play(k) {
       point = k
       clock = 0

@@ -10,7 +10,8 @@
   font-size: clamp(12px, min(1.11vw, 1.95vh), 26px);
 }
 .is-paper,
-.parts {
+.parts,
+.project {
   --fg: #10265c;
   --soft: #22326a;
   --line: #8ea0c8;
@@ -199,14 +200,7 @@ h3 {
   inset: 0 0 -1.5rem;
   background: linear-gradient(rgb(0 3 9 / 0.86), rgb(0 3 9 / 0.62) 45%, transparent);
   pointer-events: none;
-  transition: opacity 0.7s 1.3s;
-}
-[data-page='projects'] .top::before {
-  opacity: 0;
-}
-/* The first page simply appears; only later ones have something to change from. */
-.deck:not(.opened) .top::before {
-  transition: none;
+  opacity: var(--shade, 1);
 }
 .top nav {
   display: flex;
@@ -262,7 +256,7 @@ h3 {
   translate: none;
   transition: none;
 }
-.deck .page.is-on :is(a, button, .copy, .sheet, .name, .role, .intro, .layer) {
+.deck .page.is-on :is(a, button, .copy, .title, .notes, .facts, .name, .role, .intro, .layer) {
   pointer-events: auto;
 }
 /* Words wait for the scene to settle; anime.js brings them in. */
@@ -399,7 +393,7 @@ dt {
   text-align: center;
   padding: 0;
 }
-.deck .parts::before {
+.deck :is(.parts, .project)::before {
   content: '';
   position: fixed;
   inset: 0.8rem;
@@ -488,6 +482,16 @@ dt {
   fill: #10265c;
   transition: opacity 0.2s;
 }
+.leaders text {
+  font: 760 13px 'Hubot Sans Variable', sans-serif;
+  fill: #10265c;
+  text-anchor: middle;
+}
+.leaders .pin rect {
+  fill: var(--ink);
+  stroke: #10265c;
+  stroke-width: 1.5;
+}
 .leaders path.is-hot {
   stroke: #10265c;
   stroke-width: 2.2;
@@ -525,114 +529,203 @@ html:not(.deck) .strip {
   padding: 2.4rem 1rem;
 }
 
-/* ---- One page per project: the machine above, its words in one panel below */
-.deck .project {
+/* ---- One drawing per project. The title stands on the paper itself, the points are notes pinned beside it. */
+.title {
   display: grid;
-  align-content: end;
-  padding: 4rem var(--pad) 3.2rem;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 1.1rem;
 }
-.sheet {
+.axis {
   display: grid;
-  grid-template: 'who points points' 1fr 'links facts number' auto / 25.500rem minmax(0, 1fr) auto;
-  border: 1px solid var(--line);
-  background: rgb(3 10 22 / 0.78);
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border: 2px solid var(--fg);
+  background: #fdfcf6;
+  font-size: 1.7rem;
+  font-weight: 760;
+  line-height: 1;
 }
-.who {
-  grid-area: who;
-  padding: 1.15rem 1.4rem 1.2rem;
+.title h2 {
+  justify-self: start;
+  font-size: 4.5rem;
+  padding: 0 0.06em 0.02em;
+  background: linear-gradient(var(--ink), var(--ink)) 0 86% / 0 0.3em no-repeat;
+  transition: background-size 0.9s cubic-bezier(0.3, 0, 0.1, 1) 0.35s;
 }
-.project h2 {
-  font-size: 3.1rem;
+.is-on .title h2 {
+  background-size: 100% 0.3em;
 }
-.who .lead {
+.title > :is(.lead, .links) {
+  grid-column: 1 / -1;
+}
+.title .lead {
+  margin-top: 0.85rem;
+  max-width: 38rem;
+  font-size: 1.36rem;
+}
+.title .links {
   margin-top: 0.55rem;
-  font-size: 1.2rem;
-  line-height: 1.36;
 }
-.points {
-  grid-area: points;
+.notes {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  gap: 1.15rem;
+  counter-reset: note;
 }
-.points li {
+.notes li {
   position: relative;
-  padding: 1.3rem 1.3rem 1.2rem;
-  border-left: 1px solid var(--line);
+  padding: 0.95rem 1.2rem 1.05rem 1.75rem;
+  counter-increment: note;
+  color: var(--fg);
+  /* A sheet with one corner folded over */
+  background: linear-gradient(225deg, transparent 0.95rem, #fdfcf6 0);
+  filter: drop-shadow(0 0 0.6px rgb(16 38 92 / 0.75)) drop-shadow(-0.4rem 0.6rem 0.7rem rgb(16 38 92 / 0.16));
+  transform-origin: 0 50%;
   cursor: pointer;
+  transition: translate 0.55s cubic-bezier(0.2, 1.3, 0.4, 1), filter 0.4s;
 }
-/* How far the machine is through acting this point out */
-.points li::before {
+.notes li::after {
   content: '';
   position: absolute;
-  inset: 0 0 auto;
-  height: 0.42rem;
-  background: var(--ink);
-  transform: scaleX(var(--done, 0));
-  transform-origin: 0 0;
-  opacity: 0;
-  transition: opacity 0.3s;
+  right: 0;
+  top: 0;
+  width: 1.35rem;
+  height: 1.35rem;
+  background: linear-gradient(225deg, transparent 50%, #cbd8ec 0);
 }
-.points .is-lit::before {
-  opacity: 1;
-}
-.points li::after {
-  content: '';
+/* The number that ties a note to its place on the drawing */
+.notes li::before {
+  content: counter(note);
   position: absolute;
-  z-index: -1;
-  inset: 0;
+  left: -0.95rem;
+  top: 0.8rem;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 1.5px solid var(--fg);
+  background: #fdfcf6;
+  font-weight: 760;
+  transition: background 0.3s;
+}
+.notes .is-lit::before {
   background: var(--ink);
-  opacity: 0;
-  transition: opacity 0.35s;
 }
-.points .is-lit::after {
-  opacity: 0.14;
+.notes li:is(.is-lit, :hover) {
+  translate: -1.3rem 0;
+  filter: drop-shadow(0 0 0.6px rgb(16 38 92 / 0.9)) drop-shadow(-0.7rem 1.1rem 1rem rgb(16 38 92 / 0.24));
 }
-.points li:hover::after {
-  opacity: 0.26;
+.notes h3 {
+  font-size: 1.24rem;
 }
-.points p {
-  margin-top: 0.35rem;
-  color: #d5dee7;
-  line-height: 1.44;
+/* A marker runs along the heading for as long as the machine acts it out. */
+.notes h3 span {
+  padding: 0 0.1em;
+  margin-left: -0.1em;
+  background: linear-gradient(var(--ink), var(--ink)) 0 86% / calc(var(--done, 0) * 100%) 0.52em no-repeat;
 }
-.sheet > :is(.links, .facts, .number) {
-  border-top: 1px solid var(--line);
+.notes p {
+  margin-top: 0.3rem;
+  font-size: 1.04rem;
+  line-height: 1.45;
+  text-wrap: pretty;
 }
-.sheet .links {
-  grid-area: links;
-  margin: 0;
-  padding: 0.55rem 0.8rem;
-  gap: 0.4rem 1rem;
-}
+/* The parts list */
 .facts {
-  grid-area: facts;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.1rem 2rem;
-  padding: 0.6rem 1.3rem;
-  border-left: 1px solid var(--line);
+  gap: 0.6rem 1.1rem;
 }
 .facts > div {
   display: flex;
-  gap: 0.6rem;
+  border: 1.5px solid var(--fg);
+  background: #fdfcf6;
+}
+.facts dt {
+  padding: 0.28rem 0.75rem;
+  background: var(--fg);
+  color: #fff;
+  font-weight: 600;
 }
 .facts ul {
   display: flex;
   flex-wrap: wrap;
+}
+.facts li {
+  padding: 0.28rem 0.75rem;
   font-weight: 600;
+  background: linear-gradient(var(--ink), var(--ink)) 0 100% / 100% 0 no-repeat;
+  transition: background-size 0.3s;
 }
-.facts li:not(:last-child)::after {
-  content: ',\00a0';
-}
-.number {
-  grid-area: number;
-  align-content: center;
-  padding: 0.6rem 1.3rem;
+.facts li + li {
   border-left: 1px solid var(--line);
-  color: var(--soft);
-  white-space: nowrap;
+}
+.facts li:hover {
+  background-size: 100% 100%;
+}
+@media (min-aspect-ratio: 0.85) {
+  .deck .title {
+    position: absolute;
+    left: var(--pad);
+    top: 5.3rem;
+  }
+  .deck .notes {
+    position: absolute;
+    right: calc(var(--pad) + 1.2rem);
+    top: 6.2rem;
+    width: 19.500rem;
+  }
+  .deck .facts {
+    position: absolute;
+    left: var(--pad);
+    bottom: 3.7rem;
+    max-width: calc(100% - var(--pad) * 2 - 9rem);
+  }
+}
+
+/* The key plan: which piece of the station this is, and a way to the others */
+.key {
+  display: none;
+}
+@media (min-aspect-ratio: 0.85) {
+  .deck .key {
+    display: block;
+    position: fixed;
+    z-index: 5;
+    right: calc(var(--pad) + 1.2rem);
+    bottom: 2.6rem;
+    width: 6rem;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.4s, visibility 0s 0.4s;
+  }
+  .deck .key.is-on {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.6s 0.7s;
+  }
+}
+.key svg {
+  display: block;
+  overflow: visible;
+}
+.key path {
+  fill: #fdfcf6;
+  stroke: #10265c;
+  stroke-width: 1.6;
+  transition: fill 0.3s, transform 0.4s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.key a:is(:hover, :focus-visible) path {
+  transform: scale(1.09);
+}
+.key a:is(:hover, :focus-visible, [aria-current]) path {
+  fill: var(--ink);
+}
+.key-letter {
+  font-size: 26px;
+  font-weight: 760;
+  fill: #10265c;
 }
 
 /* Words on the left get a little shade to stand on, and so does the foot of every dark page. */
@@ -644,7 +737,7 @@ html:not(.deck) .strip {
   background: linear-gradient(90deg, rgb(0 3 9 / 0.74) 22%, transparent 56%);
   pointer-events: none;
 }
-.deck :is(.about, .experience, .contact, .project)::after {
+.deck :is(.about, .experience, .contact)::after {
   content: '';
   position: fixed;
   z-index: -1;
@@ -853,7 +946,7 @@ html:not(.deck) .strip {
   .deck .top {
     justify-content: center;
   }
-  .deck :is(.about, .experience, .contact, .project) {
+  .deck :is(.about, .experience, .contact) {
     align-content: end;
   }
   .deck .next {
@@ -936,50 +1029,74 @@ html:not(.deck) .strip {
     background: none;
     padding: 0;
   }
+  /* Title, drawing, notes, parts, links: one column, in that order */
   .deck .project {
-    padding: 3.6rem 0.8rem 0.8rem;
+    display: flex;
+    flex-direction: column;
+    padding: 3.4rem 1.3rem 0.9rem;
   }
-  .sheet {
-    grid-template: 'who' 'points' 'facts' 'links' / 1fr;
+  .title {
+    flex: 1;
+    align-content: start;
+    column-gap: 0.7rem;
   }
-  .who {
-    padding: 0.7rem 0.9rem;
+  .axis {
+    width: 2.1rem;
+    height: 2.1rem;
+    font-size: 1.2rem;
   }
-  .project h2 {
-    font-size: 2.1rem;
+  .title h2 {
+    font-size: 2.6rem;
   }
-  .who .lead {
-    font-size: 1.05rem;
-    margin-top: 0.2rem;
+  .title .lead {
+    margin-top: 0.4rem;
+    font-size: 1.08rem;
   }
-  .points {
-    grid-auto-flow: row;
+  .title .links {
+    margin: 0.1rem 0 0 -0.6em;
+    gap: 0 0.6rem;
   }
-  .points li {
-    padding: 0.65rem 0.9rem 0.6rem;
-    border-left: 0;
-    border-top: 1px solid var(--line);
+  .notes {
+    gap: 0.5rem;
+    margin-left: 0.7rem;
   }
-  .points li::before {
-    height: 0.24rem;
+  .notes li {
+    padding: 0.5rem 0.9rem 0.55rem 1.3rem;
   }
-  .points p {
+  .notes li:is(.is-lit, :hover) {
+    translate: none;
+  }
+  .notes li::before {
+    left: -0.8rem;
+    top: 0.5rem;
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+  .notes h3 {
+    font-size: 1.1rem;
+  }
+  .notes p {
     margin-top: 0.1rem;
-    line-height: 1.36;
+    font-size: 1rem;
+    line-height: 1.34;
   }
   .facts {
-    border-left: 0;
-    padding: 0.5rem 0.9rem;
-    gap: 0.1rem;
+    margin-top: 0.6rem;
+    padding-right: 2.6rem;
+    gap: 0.35rem;
+    font-size: 0.94rem;
+  }
+  .facts > div {
+    width: 100%;
+  }
+  .facts :is(dt, li) {
+    padding: 0.14rem 0.5rem;
   }
   .facts dt {
     min-width: 5.6rem;
   }
-  .number {
-    display: none;
-  }
-  .sheet .links {
-    padding: 0.3rem 0.4rem;
+  .facts li + li {
+    border-left: 0;
   }
   .job {
     margin-top: 0.9rem;
@@ -1017,29 +1134,43 @@ html:not(.deck) .strip {
 }
 
 /* Without the scenes: a plain dark document. */
-html:not(.deck) :is(.index, .number) {
+html:not(.deck) :is(.index, .key, .axis) {
   display: none;
 }
-html:not(.deck) .parts {
+html:not(.deck) :is(.parts, .project) {
   --fg: #eef2f6;
   --soft: #bcc8d4;
   --line: rgb(238 242 246 / 0.34);
 }
-html:not(.deck) .sheet {
+html:not(.deck) .title {
+  display: block;
+}
+html:not(.deck) .notes li {
+  padding: 0.3rem 0;
   background: none;
-  border: 0;
-  display: block;
-}
-html:not(.deck) .points {
-  display: block;
-}
-html:not(.deck) :is(.points li, .sheet > *) {
-  border: 0;
-  padding: 0.6rem 0;
+  filter: none;
   cursor: auto;
 }
-html:not(.deck) .points :is(p, li) {
-  color: var(--fg);
+html:not(.deck) .notes li::before,
+html:not(.deck) .notes li::after {
+  display: none;
+}
+html:not(.deck) .notes {
+  gap: 0.6rem;
+  margin: 1.2rem 0;
+}
+html:not(.deck) .facts > div {
+  border: 0;
+  background: none;
+}
+html:not(.deck) .facts dt {
+  padding: 0 0.6rem 0 0;
+  background: none;
+  color: var(--soft);
+}
+html:not(.deck) .facts li {
+  padding: 0 0.6rem 0 0;
+  border: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

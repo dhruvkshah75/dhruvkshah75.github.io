@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { Kit, put } from '../kit.ts'
-import { BUSY, DIM, FAIL, LIGHT, MONO, PASS, SANS, SCREEN, display, prop, span, type BuildGear } from './gear.ts'
+import { BAD, DIM, GOOD, INK, MONO, PANEL, SANS, SCREEN, SOFT, WAIT, display, near, prop, span, type BuildGear } from './gear.ts'
 
 /** Six samples: what goes in, what should come out, and how the run went. */
 const TESTS = [
@@ -76,16 +76,38 @@ export const cfast: BuildGear = (materials, color, lamp) => {
       }),
     )
     fire.position.y = 1.42
+    // On paper the flame is two flat washes, one inside the other.
+    fire.material.userData.onPaper = new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3, uniforms: fire.material.uniforms, transparent: true, depthWrite: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: `uniform float uT, uP; out float vY, vRim;
+        void main() {
+          vec3 p = position;
+          vY = p.y;
+          p.xz *= (1. - .70 * vY * vY + .10 * sin(vY * 14. - uT * 14.) * (1. - vY)) * (.72 + .28 * uP);
+          p.xz += vec2(sin(vY * 9. - uT * 21.), 0.) * .03 * vY;
+          vec4 mv = modelViewMatrix * vec4(p, 1.);
+          vRim = abs(normalize(normalMatrix * vec3(normal.x, 0., normal.z)).z);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `uniform float uP, uBad; in float vY, vRim; layout(location = 0) out vec4 oFlat; layout(location = 1) out vec4 oForm;
+        void main() {
+          float inner = step(.62 + vY * .55, vRim), a = step(.02, uP) * smoothstep(1., .82, vY);
+          vec3 c = mix(mix(vec3(.96, .52, .16), vec3(.86, .23, .20), uBad), mix(vec3(1., .83, .36), vec3(.98, .60, .45), uBad), inner);
+          oFlat = vec4(c * a, a);
+          oForm = vec4(0.);
+        }`,
+    })
     g.add(fire)
     g.add(engine.build(own))
     root.add(g)
     const plate = display(1.24, 0.92, (c, w, h) => {
       const t = TESTS[i], loaded = point === 1 || clock > loadedAt(i) + 0.75
       const done = point === 1 && clock > firedAt(i) + burn(i) + 0.1, busy = point === 1 && !done && clock > firedAt(i)
-      const verdict = wrong(i) ? FAIL : PASS
-      c.fillStyle = SCREEN
+      const verdict = wrong(i) ? BAD : GOOD
+      c.fillStyle = PANEL
       c.fillRect(0, 0, w, h)
-      c.strokeStyle = done ? verdict : busy ? BUSY : '#2a3a56'
+      c.strokeStyle = done ? verdict : busy ? WAIT : '#b9c7de'
       c.lineWidth = 0.07
       c.strokeRect(0, 0, w, h)
       c.textBaseline = 'middle'
@@ -93,24 +115,24 @@ export const cfast: BuildGear = (materials, color, lamp) => {
         c.fillStyle = verdict
         c.font = `750 .36px ${SANS}`
         c.fillText(wrong(i) ? 'WA' : 'AC', 0.12, 0.28)
-        c.fillStyle = LIGHT
+        c.fillStyle = INK
         c.font = `600 .175px ${SANS}`
         c.fillText(`${t.ms} ms`, 0.13, 0.58)
         c.fillText(`${t.mb} MB`, 0.13, 0.78)
       } else if (loaded) {
         c.font = `500 .15px ${MONO}`
         for (const [k, label, value] of [[0, 'in', t.in], [1, 'out', t.out]] as const) {
-          c.fillStyle = DIM
+          c.fillStyle = SOFT
           c.fillText(label, 0.11, 0.24 + k * 0.26)
-          c.fillStyle = LIGHT
+          c.fillStyle = INK
           c.fillText(value, value.length > 6 ? 0.42 : 0.46, 0.24 + k * 0.26, w - 0.5)
         }
-        c.fillStyle = '#1f2d47'
+        c.fillStyle = '#dfe7f3'
         c.fillRect(0.11, 0.7, w - 0.22, 0.1)
         c.fillStyle = accent
         if (busy) c.fillRect(0.11, 0.7, (w - 0.22) * Math.min(1, (clock - firedAt(i)) / burn(i)), 0.1)
       } else {
-        c.fillStyle = '#40557a'
+        c.fillStyle = '#b3c1d8'
         c.font = `650 .3px ${SANS}`
         c.textAlign = 'center'
         c.fillText(String(i + 1), w / 2, h / 2)
@@ -128,26 +150,26 @@ export const cfast: BuildGear = (materials, color, lamp) => {
   pageKit.box('dark', [PW + 0.14, PH + 0.14, 0.12], put(at.x, at.y, at.z - 0.08), 0.9)
   pageKit.box('metal', [0.3, 1.1, 0.3], put(at.x, 1.25, -0.1), 1)
   const web = display(PW, PH, (c, w, h) => {
-    c.fillStyle = SCREEN
+    c.fillStyle = PANEL
     c.fillRect(0, 0, w, h)
-    c.fillStyle = '#1a2436'
+    c.fillStyle = '#dde7f5'
     c.fillRect(0, 0, w, 0.36)
     ;['#e0605c', '#f0a02c', '#12a06a'].forEach((ink, i) => ((c.fillStyle = ink), c.fillRect(0.14 + i * 0.2, 0.13, 0.11, 0.11)))
-    c.fillStyle = LIGHT
+    c.fillStyle = INK
     c.textBaseline = 'middle'
     c.font = `600 .17px ${SANS}`
     c.fillText('codeforces.com', 0.9, 0.19)
     c.font = `750 .27px ${SANS}`
     c.fillText('A. Sum', 0.18, 0.66)
     c.font = `500 .165px ${SANS}`
-    c.fillStyle = DIM
+    c.fillStyle = SOFT
     c.fillText('time limit 1 second', 0.18, 0.98)
     c.fillText('memory limit 256 megabytes', 0.18, 1.2)
     TESTS.forEach((t, i) => {
       const x = 0.18 + (i % 2) * 1.42, y = 1.44 + Math.floor(i / 2) * 0.5, sent = clock > loadedAt(i)
-      c.fillStyle = sent ? '#111a2b' : '#1f3357'
+      c.fillStyle = sent ? '#f0f3f8' : '#dbe7f8'
       c.fillRect(x, y, 1.32, 0.42)
-      c.fillStyle = sent ? '#40557a' : LIGHT
+      c.fillStyle = sent ? '#b3c1d8' : INK
       c.font = `500 .15px ${MONO}`
       c.fillText(t.in, x + 0.1, y + 0.22)
     })
@@ -195,11 +217,13 @@ export const cfast: BuildGear = (materials, color, lamp) => {
     root.add(mesh)
     return mesh
   })
+  const spot = new THREE.Vector3(X(5) + 0.62, BEAM - 0.3, 0.7)
   const from = new THREE.Vector3(), via = new THREE.Vector3(-2.9, 2.0, 0.8), to = new THREE.Vector3()
 
   return {
     root,
     seconds: [7, 9.5],
+    mark: () => spot,
     play(k) {
       point = k
       clock = 0
@@ -220,6 +244,10 @@ export const cfast: BuildGear = (materials, color, lamp) => {
         c.position.y += Math.sin(span(t, 0.45, 1) * Math.PI) * 0.5
         c.rotation.z = Math.sin(t * Math.PI) * -0.25
       })
+      // The note follows whichever sample is being loaded or run.
+      let now = 0
+      for (let i = 0; i < 6; i++) if (clock > (point ? firedAt(i) : loadedAt(i) + 0.4)) now = i
+      spot.x = near(spot.x, X(now) + 0.62, 7, dt)
       lamp.color.set(0xffb070)
       lamp.intensity = 0
       engines.forEach((e, i) => {

@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { photo } from '../../photo.ts'
+import type { OnPaper } from '../draft.ts'
 import { seeded } from '../../random.ts'
 import { Kit, put } from '../kit.ts'
-import { LIGHT, SANS, display, near, plate, prop, type BuildGear } from './gear.ts'
+import { INK, LIGHT, SANS, display, near, plate, prop, type BuildGear } from './gear.ts'
 
 const W = 60, H = 40, N = W * H, T = 0.0767
 /** File sizes from the project's own results: .lz is 53% smaller than JPEG and 28% smaller than WebP. */
@@ -74,6 +75,7 @@ export const latentzip: BuildGear = (materials, color) => {
       c.fillText(k ? `${Math.round(s)}%` : '100%', w / 2, h * 0.54)
     }, 150, { transparent: true })
     n.show(k)
+    n.mesh.material.userData.plan = { color: INK, shape: true } satisfies OnPaper
     n.mesh.position.set(spots[k], base + 4.06, 0.2)
     piles.group.add(n.mesh)
     return n.mesh
@@ -135,15 +137,17 @@ export const latentzip: BuildGear = (materials, color) => {
   root.add(mesh)
   // The hyperprior's hint: a handful of coarse tiles that go along
   const hint = Array.from({ length: 40 }, (_, i) => ({ x: (i % 8) - 3.5, y: 2 - Math.floor(i / 8), p: new THREE.Vector3(at.x, 1, 0), s: 0 }))
-  const HINT = new THREE.Color('#ffc24d'), ZERO = new THREE.Color('#1c2740')
+  const HINT = new THREE.Color('#ffc24d'), ZERO = new THREE.Color('#c9d6ea')
 
   let point = 0, clock = 0
+  const spot = new THREE.Vector3()
   const want = new THREE.Vector3(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), size = new THREE.Vector3(), c = new THREE.Color()
   const packed = (n: number, out: THREE.Vector3) => out.set(((n % CUBE) - (CUBE - 1) / 2) * gap, (Math.floor(n / (CUBE * CUBE)) + 0.5) * gap, ((Math.floor(n / CUBE) % CUBE) - (CUBE - 1) / 2) * gap).add(block)
 
   return {
     root,
     seconds: [8, 9.5, 8],
+    mark: (k) => (k === 0 ? spot.set(spots[2] + 0.38, base + 1.7, 0.2) : k === 1 ? spot.set(slot.x + 0.8, 1.35, 0.4) : spot.set(screens[1].x + 1.85, screens[1].y, 0.1)),
     play(k) {
       point = k
       clock = 0
@@ -204,7 +208,7 @@ export const latentzip: BuildGear = (materials, color) => {
       q.identity()
       hint.forEach((h, i) => {
         const out = point === 1 && clock > 2.6, gone = clock > 5.4
-        want.set(at.x + h.x * 0.3, at.y + 2.35 + h.y * 0.2 - 0.25, 0.3)
+        want.set(at.x + 1.15 + h.x * 0.2, at.y + 0.95 + h.y * 0.2, 0.45)
         if (gone) want.copy(clock > 5.9 ? block : slot)
         const k = 1 - Math.exp(-6 * dt)
         if (!out) h.p.set(at.x + h.x * 0.3, at.y + h.y * 0.3, 0.2)

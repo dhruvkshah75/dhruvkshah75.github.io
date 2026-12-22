@@ -38,7 +38,7 @@ export const taskflow: BuildGear = (materials, color) => {
   }
   root.add(deck.build(own))
   /** Where each robot works: two loose rows above the bay. */
-  const posts = Array.from({ length: MAX }, (_, i) => new THREE.Vector3(1.0 + (i % 3) * 2.0 + (i < 3 ? 0 : 0.9), i < 3 ? 2.35 : 4.0, i < 3 ? 0.7 : 0.1))
+  const posts = Array.from({ length: MAX }, (_, i) => new THREE.Vector3(1.0 + (i % 3) * 2.0 + (i < 3 ? 0.4 : 0), i < 3 ? 3.85 : 2.3, i < 3 ? 0.1 : 0.7))
 
   // A robot: white shell, dark visor, a thruster on each side, two arms that hold a container
   const robot = new Kit()
@@ -111,11 +111,12 @@ export const taskflow: BuildGear = (materials, color) => {
   queue.push(3)
 
   let point = 0, clock = 0, trickle = 0
-  const want = new THREE.Vector3(), post = new THREE.Vector3(), hold = new THREE.Vector3(), pick = berth(0, new THREE.Vector3()).add(new THREE.Vector3(0.1, 0.46, 0.1))
+  const spot = new THREE.Vector3(), want = new THREE.Vector3(), post = new THREE.Vector3(), hold = new THREE.Vector3(), pick = berth(0, new THREE.Vector3()).add(new THREE.Vector3(0.1, 0.46, 0.1))
 
   return {
     root,
     seconds: [8, 11, 9],
+    mark: (k) => (k === 2 ? spot.copy(flagAt).add(hold.set(0.3, 0.6, 0)) : spot.copy(posts[k ? 2 : 1]).add(hold.set(0.55, 0.3, 0.3))),
     play(k) {
       point = k
       clock = 0

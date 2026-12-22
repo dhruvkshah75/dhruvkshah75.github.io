@@ -2,6 +2,16 @@ import { about, contactLead, experience, person, projects, projectsLead } from '
 import { link, list, nav, profileLinks } from '../markup.ts'
 import { LIVERY } from './livery.ts'
 
+/** The axes of the drawing: one letter per project, going round the ring. */
+const LETTERS = 'ABCDEF'
+
+/** The ring in small, one piece per project, standing the way it does on the drawing. */
+const keyPiece = (i: number) => {
+  const at = (deg: number, r: number) => [Math.sin((deg * Math.PI) / 180) * r, -Math.cos((deg * Math.PI) / 180) * r].map((v) => v.toFixed(1)).join(' ')
+  const from = 306 - 60 * i, to = from + 48
+  return `M${at(from, 47)}A47 47 0 0 1 ${at(to, 47)}L${at(to, 31)}A31 31 0 0 0 ${at(from, 31)}Z`
+}
+
 /** What each page is called in the index at the edge of the screen. */
 const INDEX = [['top', 'Start'], ['about', 'About'], ['projects', 'Projects'], ...projects.map((p) => [p.slug, p.name]), ['experience', 'Experience'], ['contact', 'Contact'], ['end', 'End']]
 
@@ -49,21 +59,19 @@ ${projects
   .map(
     (p, i) => `
   <section class="page project" id="${p.slug}" data-group="projects" style="--ink: ${LIVERY[i]}" aria-labelledby="${p.slug}-title">
-    <div class="sheet">
-      <div class="who">
-        <h2 id="${p.slug}-title">${p.name}</h2>
-        <p class="lead">${p.summary}</p>
-      </div>
-      <ul class="points">
-        ${p.points.map((q) => `<li><h3>${q.title}</h3><p>${q.text}</p></li>`).join('\n        ')}
-      </ul>
+    <header class="title">
+      <span class="axis" aria-hidden="true">${LETTERS[i]}</span>
+      <h2 id="${p.slug}-title">${p.name}</h2>
+      <p class="lead">${p.summary}</p>
       <p class="links">${p.links.map((l) => link(l)).join(' ')}</p>
-      <dl class="facts">
-        <div><dt>Built with</dt><dd>${list(p.built)}</dd></div>
-        <div><dt>Topics</dt><dd>${list(p.topics)}</dd></div>
-      </dl>
-      <p class="number">${i + 1} of ${projects.length}</p>
-    </div>
+    </header>
+    <ul class="notes">
+      ${p.points.map((q) => `<li><h3><span>${q.title}</span></h3><p>${q.text}</p></li>`).join('\n      ')}
+    </ul>
+    <dl class="facts">
+      <div><dt>Built with</dt><dd>${list(p.built)}</dd></div>
+      <div><dt>Topics</dt><dd>${list(p.topics)}</dd></div>
+    </dl>
   </section>`,
   )
   .join('\n')}
@@ -91,6 +99,12 @@ ${projects
   <p class="links">${profileLinks.map((l) => link(l)).join(' ')}<a class="link" href="#top"><span>Run it again</span></a></p>
 </footer>
 
+<nav class="key" aria-label="Projects">
+  <svg viewBox="-50 -50 100 100">
+    ${projects.map((p, i) => `<a href="#${p.slug}" aria-label="${p.name}" style="--ink: ${LIVERY[i]}"><path d="${keyPiece(i)}"/></a>`).join('\n    ')}
+    <text class="key-letter" y="9" text-anchor="middle" aria-hidden="true"></text>
+  </svg>
+</nav>
 <nav class="index" aria-label="All pages">
   ${INDEX.map(([id, name]) => `<a href="#${id}"><span>${name}</span></a>`).join('')}
 </nav>

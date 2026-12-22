@@ -85,7 +85,6 @@ export function createMoon(renderer: THREE.WebGLRenderer, size: number) {
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
       uniforms,
-      depthTest: false,
       depthWrite: false,
       vertexShader: /* glsl */ `
         uniform mat4 uUnproject;
@@ -93,13 +92,13 @@ export function createMoon(renderer: THREE.WebGLRenderer, size: number) {
         void main() {
           vec4 far = uUnproject * vec4(position.xy, 1., 1.);
           vDir = far.xyz / far.w - cameraPosition;
-          gl_Position = vec4(position.xy, 0., 1.);
+          gl_Position = vec4(position.xy, 1., 1.);
         }`,
       fragmentShader: surfaceShader,
     }),
   )
   mesh.frustumCulled = false
-  mesh.renderOrder = -7
+  mesh.renderOrder = 11 // after the Earth, which it may cover
   const center = new THREE.Vector3(), turn = new THREE.Matrix4(), step = new THREE.Matrix4()
   return {
     mesh,

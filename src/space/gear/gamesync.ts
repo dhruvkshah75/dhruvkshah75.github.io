@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { seeded } from '../../random.ts'
 import { Kit, put } from '../kit.ts'
-import { DIM, LIGHT, MONO, PASS, SANS, SCREEN, display, ease, glow, planned, prop, sparks, type BuildGear } from './gear.ts'
+import { DIM, INK, LIGHT, MONO, PANEL, PASS, SANS, SCREEN, display, ease, glow, planned, prop, sparks, type BuildGear } from './gear.ts'
 
 const COLORS = ['#e0605c', '#2f7fe0', '#12a06a', '#f0a02c']
 /** Each player flies its own loop around the arena. */
@@ -104,7 +104,7 @@ export const gamesync: BuildGear = (materials, color) => {
   game.group.add(hits.points)
   /** The state as the server last sent it. Every screen draws this and nothing else. */
   const drawState = (c: CanvasRenderingContext2D, w: number, h: number, me: number) => {
-    c.fillStyle = SCREEN
+    c.fillStyle = PANEL
     c.fillRect(0, 0, w, h)
     const k = w / BW, x = (v: number) => w / 2 + (v - BOARD.x) * k, y = (v: number) => h / 2 + (v - BOARD.z) * k * 1.12
     c.fillStyle = accent
@@ -122,7 +122,7 @@ export const gamesync: BuildGear = (materials, color) => {
       c.fill()
       c.restore()
     })
-    c.fillStyle = '#ffffff'
+    c.fillStyle = INK
     for (const b of bullets) if (b.t < 1) c.fillRect(x(b.mesh.position.x) - 0.02, y(b.mesh.position.z) - 0.02, 0.04, 0.04)
     c.lineWidth = 0.09
     c.strokeStyle = COLORS[me]
@@ -151,6 +151,7 @@ export const gamesync: BuildGear = (materials, color) => {
   }
   const door = new THREE.Vector3(tower.x, 4.6, tower.z + 0.3)
   let tick = 0, ticks = 0
+  const spot = new THREE.Vector3()
   const v = new THREE.Vector3()
   const ping = () => {
     beat = 0
@@ -160,6 +161,7 @@ export const gamesync: BuildGear = (materials, color) => {
   return {
     root,
     seconds: [6.5, 11],
+    mark: (k) => (k ? spot.set(BOARD.x + BW / 2 - 0.2, BOARD.y + 0.2, BOARD.z - 0.4) : spot.set(tower.x + 1.1, 3.5, tower.z + 0.5)),
     play(k) {
       point = k
       clock = 0

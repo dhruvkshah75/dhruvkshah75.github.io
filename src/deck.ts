@@ -82,7 +82,7 @@ interface DeckOptions {
 }
 
 export function createDeck({ pages, travel, shown }: DeckOptions) {
-  const links = [...document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')]
+  const links = [...document.querySelectorAll('a[href^="#"]')]
   let index = -1
   let busy = false
   /** After a page has opened, scrolling waits this long, so nobody runs past it. */
@@ -105,7 +105,8 @@ export function createDeck({ pages, travel, shown }: DeckOptions) {
     document.documentElement.dataset.page = page.id
     history.replaceState(null, '', `#${page.id}`)
     for (const a of links) {
-      const here = a.hash === `#${page.id}` || (a.hash === `#${page.dataset.group}` && !a.closest('.index'))
+      const to = a.getAttribute('href')
+      const here = to === `#${page.id}` || (to === `#${page.dataset.group}` && !a.closest('.index'))
       if (here) a.setAttribute('aria-current', 'page')
       else a.removeAttribute('aria-current')
     }
@@ -181,8 +182,8 @@ export function createDeck({ pages, travel, shown }: DeckOptions) {
 
   const find = (hash: string) => pages.findIndex((p) => `#${p.id}` === hash)
   addEventListener('click', (e) => {
-    const a = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]')
-    const to = a ? find(a.hash) : -1
+    const a = (e.target as Element).closest('a[href^="#"]')
+    const to = a ? find(a.getAttribute('href')!) : -1
     if (to < 0) return
     e.preventDefault()
     go(to, true)

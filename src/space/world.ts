@@ -248,9 +248,9 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
     station.modules.forEach(({ root, angle }, i) => {
       lift[i] = damp(lift[i], hovered === i ? 1 : 0, 7, dt)
       const near = p[`n${i}` as 'n0']
-      const d = DRIFT[i], sway = p.apart * 0.022 * (1 - 0.7 * p.clear)
-      const r = RING_R + p.apart * 5 + p.clear * (1 - near) * 24 + lift[i] * p.plan * 1.2
-      root.position.set(Math.sin(angle) * r, p.clear * (1 - near) * 17 + p.apart * d.y * (1 - near * p.clear) + lift[i] * p.plan * 1.8 + Math.sin(time * 0.5 + i * 2) * sway * 6, Math.cos(angle) * r)
+      const d = DRIFT[i], sway = p.apart * 0.022 * (1 - p.plan) // a drawing lies still
+      const up = lift[i] * p.plan * (1 - p.clear), r = RING_R + p.apart * 5 + p.clear * (1 - near) * 24 + up * 1.2
+      root.position.set(Math.sin(angle) * r, p.clear * (1 - near) * 17 + p.apart * d.y * (1 - near * p.clear) + up * 1.8 + Math.sin(time * 0.5 + i * 2) * sway * 6, Math.cos(angle) * r)
       const roll = p.apart * (1 - near * p.clear * 0.75)
       root.rotation.set(
         d.r[0] * roll + Math.sin(time * 0.31 + i) * sway,
@@ -270,6 +270,8 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
     else if ((reality = damp(reality, 0, 11, dt)) < 0.03 && hovered >= 0) real = hovered
     const alone = p.plan > 0 && reality > 0.02 ? station.alone(real) : null
     station.hang(open)
+    // The axes belong to the drawing of the whole ring, not to the one of a single module.
+    station.notes.scale.setScalar(Math.max(1e-3, 1 - p.clear * 1.6))
     // Letters stand upright whichever way the ring is turned.
     for (const n of station.notes.children) if (n.userData.letter) n.quaternion.setFromEuler(turned.set(-Math.PI / 2 + 0.75, 0, 0)).premultiply(facing.setFromAxisAngle(up, -p.spin * rad))
 

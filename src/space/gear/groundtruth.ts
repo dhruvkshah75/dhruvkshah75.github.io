@@ -2,8 +2,9 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { SimplexNoise } from 'three/addons/math/SimplexNoise.js'
 import { seeded } from '../../random.ts'
+import type { OnPaper } from '../draft.ts'
 import { Kit, put } from '../kit.ts'
-import { DIM, FAIL, LIGHT, MONO, PASS, SANS, SCREEN, display, near, prop, span, sparks, type BuildGear } from './gear.ts'
+import { BAD, FAIL, GOOD, INK, MONO, PANEL, SANS, SOFT, display, near, prop, span, sparks, type BuildGear } from './gear.ts'
 
 /** The ground is a grid of cells, and so is the map the rover holds of it. */
 const COLS = 18, ROWS = 8, CELL = 0.52
@@ -33,7 +34,7 @@ export const groundtruth: BuildGear = (materials, color) => {
       const k = Math.hypot(u - cx, v - cz) / r
       if (k < 1.5) h += k < 1 ? (k * k - 0.55) * d : 0.45 * d * (1.5 - k) * 2
     }
-    return h * (0.35 + 0.65 * Math.min(1, Math.abs(v) / 1.1))
+    return Math.max(-0.085, h * (0.35 + 0.65 * Math.min(1, Math.abs(v) / 1.1)))
   }
 
   // The test ground: a tray of red soil, ripples and small craters
@@ -47,9 +48,11 @@ export const groundtruth: BuildGear = (materials, color) => {
   soil.setAttribute('color', new THREE.BufferAttribute(dirt, 3))
   soil.computeVertexNormals()
   const ground = new THREE.Mesh(soil, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }))
+  ground.material.userData.plan = { wash: 0.4 } satisfies OnPaper
   ground.receiveShadow = true
   root.add(ground)
   const basalt = new THREE.MeshStandardMaterial({ color: '#7c6457', roughness: 0.95, flatShading: true })
+  basalt.userData.plan = { wash: 0.45 } satisfies OnPaper
   const pebbles = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.045, 0), basalt, 170), place = new THREE.Matrix4()
   for (let i = 0; i < pebbles.count; i++) {
     const x = GROUND.x + (random() - 0.5) * GW * 0.97, z = GROUND.z + (random() - 0.5) * GD * 0.95, k = 0.4 + random() ** 3 * 1.7
@@ -125,9 +128,9 @@ export const groundtruth: BuildGear = (materials, color) => {
   // What it believes
   const MW = 5.0, MH = 2.5, map = display(MW, MH, (c, w, h) => {
     const k = (w - 0.3) / COLS, x = (v: number) => 0.15 + (v + 0.5) * k, y = (v: number) => 0.16 + (v + 0.5) * k
-    c.fillStyle = SCREEN
+    c.fillStyle = PANEL
     c.fillRect(0, 0, w, h)
-    c.strokeStyle = '#1f2d47'
+    c.strokeStyle = '#d3deee'
     c.lineWidth = 0.008
     for (let i = 0; i <= COLS; i++) c.strokeRect(0.15 + i * k, 0.16, 0, ROWS * k)
     for (let i = 0; i <= ROWS; i++) c.strokeRect(0.15, 0.16 + i * k, COLS * k, 0)
@@ -135,13 +138,13 @@ export const groundtruth: BuildGear = (materials, color) => {
       c.fillStyle = fill
       c.fillRect(x(cx) - k * 0.44, y(cy) - k * 0.44, k * 0.88, k * 0.88)
     }
-    for (const f of FIXED) cell(f, '#566b8e')
+    for (const f of FIXED) cell(f, '#8b9cb8')
     const t = point === 1 ? END : clock, known = t > KNOW
-    if (!known) cell(old(), '#566b8e')
-    if (t > SEE + 0.3) cell(real(), known ? accent : Math.sin(clock * 9) > -0.2 ? FAIL : SCREEN)
+    if (!known) cell(old(), '#8b9cb8')
+    if (t > SEE + 0.3) cell(real(), known ? accent : Math.sin(clock * 9) > -0.2 ? BAD : PANEL)
     // The plan, before and after
     c.lineWidth = 0.055
-    c.strokeStyle = t > KNOW + 0.5 ? PASS : t > SEE + 0.3 ? FAIL : '#5aa9ff'
+    c.strokeStyle = t > KNOW + 0.5 ? GOOD : t > SEE + 0.3 ? BAD : '#2f7fe0'
     c.setLineDash([0.14, 0.08])
     c.beginPath()
     if (t > KNOW + 0.5) route(stop()).forEach(([cx, cy], i) => (i ? c.lineTo(x(cx), y(cy)) : c.moveTo(x(1), y(PATH_ROW)), c.lineTo(x(cx), y(cy))))
@@ -149,25 +152,25 @@ export const groundtruth: BuildGear = (materials, color) => {
     c.stroke()
     c.setLineDash([])
     const [rc, rr] = where(t)
-    c.fillStyle = '#ffffff'
+    c.fillStyle = INK
     c.beginPath()
     c.arc(x(rc), y(rr), k * 0.42, 0, 7)
     c.fill()
     c.font = `650 .2px ${SANS}`
     c.textBaseline = 'middle'
-    c.fillStyle = known ? PASS : t > SEE + 0.3 ? FAIL : LIGHT
+    c.fillStyle = known ? GOOD : t > SEE + 0.3 ? BAD : INK
     c.fillText(known ? 'belief revised, new route' : t > SEE + 0.3 ? 'map: clear.  sensor: rock.' : 'following the stored map', 0.16, h - 0.17)
   }, 150)
-  const board = prop(root), boardKit = new Kit(), MAP = new THREE.Vector3(-2.75, 4.35, -2.9)
+  const board = prop(root), boardKit = new Kit(), MAP = new THREE.Vector3(-2.75, 3.45, -2.9)
   boardKit.box('dark', [MW + 0.14, MH + 0.14, 0.1], put(MAP.x, MAP.y, MAP.z - 0.07), 1)
   map.mesh.position.copy(MAP)
   board.group.add(boardKit.build(own), map.mesh)
 
   // How it decided
   const GWID = 4.6, why = display(GWID, MH, (c, w, h) => {
-    c.fillStyle = SCREEN
+    c.fillStyle = PANEL
     c.fillRect(0, 0, w, h)
-    const t = clock, node = (s: string, x: number, y: number, at: number, fill: string, ink = '#0b1220') => {
+    const t = clock, node = (s: string, x: number, y: number, at: number, fill: string, ink = '#ffffff') => {
       const k = span(t, at, at + 0.35)
       if (k === 0) return
       c.font = `650 .19px ${SANS}`
@@ -184,7 +187,7 @@ export const groundtruth: BuildGear = (materials, color) => {
     }
     const link = (x0: number, y0: number, x1: number, y1: number, at: number) => {
       const k = span(t, at, at + 0.4)
-      c.strokeStyle = DIM
+      c.strokeStyle = INK
       c.lineWidth = 0.026
       c.beginPath()
       c.moveTo(x0, y0)
@@ -197,34 +200,35 @@ export const groundtruth: BuildGear = (materials, color) => {
     link(2.0, 0.42, L, 1.02, 1.7)
     link(L, 1.02, L, 1.56, 2.8)
     link(L, 1.56, L, 2.1, 3.8)
-    node('map: clear', 0.68, 0.32, 0.6, '#9fb3d1')
-    node('sensor: rock', 2.0, 0.32, 1.0, '#6db3ff')
-    node('conflict', L, 1.02, 2.1, FAIL)
-    node('belief: blocked', L, 1.56, 3.2, accent)
-    node('new route', L, 2.1, 4.2, PASS)
+    node('map: clear', 0.68, 0.32, 0.6, '#7788a8')
+    node('sensor: rock', 2.0, 0.32, 1.0, '#2f7fe0')
+    node('conflict', L, 1.02, 2.1, BAD)
+    node('belief: blocked', L, 1.56, 3.2, accent, INK)
+    node('new route', L, 2.1, 4.2, GOOD)
     // The trace beside it
     c.textAlign = 'left'
     c.font = `500 .155px ${MONO}`
     ;['read map', 'scan ahead', 'compare', 'record revision', 'plan again'].forEach((s, i) => {
       const at = [0.6, 1.0, 2.1, 3.2, 4.2][i], k = span(t, at, at + 0.3)
       c.globalAlpha = k
-      c.fillStyle = DIM
+      c.fillStyle = SOFT
       c.fillText(String(i + 1), 2.86, 0.4 + i * 0.42)
-      c.fillStyle = LIGHT
+      c.fillStyle = INK
       c.fillText(s, 3.08, 0.4 + i * 0.42)
       c.globalAlpha = 1
     })
   }, 150)
-  const reason = prop(root), reasonKit = new Kit(), WHY = new THREE.Vector3(2.75, 4.35, -2.9)
+  const reason = prop(root), reasonKit = new Kit(), WHY = new THREE.Vector3(2.75, 3.45, -2.9)
   reasonKit.box('dark', [GWID + 0.14, MH + 0.14, 0.1], put(WHY.x, WHY.y, WHY.z - 0.07), 1)
   why.mesh.position.copy(WHY)
   reason.group.add(reasonKit.build(own), why.mesh)
 
-  const v = new THREE.Vector3()
+  const v = new THREE.Vector3(), spot = new THREE.Vector3(), LIFT = new THREE.Vector3(0.3, 0.25, 0.2)
   let heading = 0
   return {
     root,
     seconds: [9.5, 8],
+    mark: (k) => (k ? spot.set(WHY.x + GWID / 2, WHY.y + 0.3, WHY.z) : spot.copy(rock.position).add(LIFT)),
     play(k) {
       point = k
       clock = 0

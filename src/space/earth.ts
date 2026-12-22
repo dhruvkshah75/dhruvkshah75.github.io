@@ -186,7 +186,7 @@ const mapShader = /* glsl */ `
 uniform vec3 uCam;
 uniform mat3 uGeo;
 uniform sampler2D tLand, tCloud;
-uniform float uTime, uCover;
+uniform float uCover;
 in vec3 vDir;
 layout(location = 0) out vec4 oFlat;
 layout(location = 1) out vec4 oForm;
@@ -223,7 +223,7 @@ void main() {
   float lat = degrees(asin(clamp(g.y * sin(T) - g.z * cos(T), -1., 1.))), lon = degrees(atan(g.x, g.y * cos(T) + g.z * sin(T)));
   col = mix(col, INK, max(ink(fract(lat / 5. + .5) - .5, .4), ink(fract(lon / 5. + .5) - .5, .4)) * .26 * rim);
   // Clouds left as bare paper
-  vec4 big = texture(tCloud, p * .62 + uTime * .00012), mid = texture(tCloud, p * 3.1);
+  vec4 big = texture(tCloud, p * .62), mid = texture(tCloud, p * 3.1);
   float soft = big.r + (mid.g - .5) * .12 + (mid.b - .5) * .16 + (big.a - .4) * .06;
   col = mix(col, vec3(.985, .975, .95), smoothstep(.60, .72, soft) * .62 * uCover);
   col = mix(col, INK, max(ink(soft - .62, .4), ink(soft - .70, .4) * .6) * .20 * rim * uCover);
@@ -252,7 +252,7 @@ export function createEarth(renderer: THREE.WebGLRenderer, size: number) {
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
       uniforms,
-      depthTest: false,
+      // Painted last and as far away as can be, so nothing is worked out behind the station.
       depthWrite: false,
       vertexShader: /* glsl */ `
         uniform mat4 uUnproject;
@@ -260,18 +260,17 @@ export function createEarth(renderer: THREE.WebGLRenderer, size: number) {
         void main() {
           vec4 far = uUnproject * vec4(position.xy, 1., 1.);
           vDir = far.xyz / far.w - cameraPosition;
-          gl_Position = vec4(position.xy, 0., 1.);
+          gl_Position = vec4(position.xy, 1., 1.);
         }`,
       fragmentShader: backdropShader,
     }),
   )
   mesh.frustumCulled = false
-  mesh.renderOrder = -10
+  mesh.renderOrder = 10
   // How it is drawn on paper
   mesh.material.userData.onPaper = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     uniforms,
-    depthTest: false,
     depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: /* glsl */ `
@@ -280,7 +279,7 @@ export function createEarth(renderer: THREE.WebGLRenderer, size: number) {
       void main() {
         vec4 far = uUnproject * vec4(position.xy, 1., 1.);
         vDir = far.xyz / far.w - cameraPosition;
-        gl_Position = vec4(position.xy, 0., 1.);
+        gl_Position = vec4(position.xy, 1., 1.);
       }`,
     fragmentShader: mapShader,
   })
