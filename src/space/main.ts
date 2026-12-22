@@ -36,7 +36,7 @@ function framed(page: number) {
   if (!title) return poseFor(page, aspect(), tall() && copy ? [0, 1, 0.07, copy.offsetTop / innerHeight] : undefined)
   const rem = parseFloat(getComputedStyle(html).fontSize), top = links.offsetTop + links.offsetHeight
   // Notes stand to the right of the drawing, or below it on a phone. The active one slides out 1.3rem, and its number stands out by another one.
-  const room = tall() ? [0, innerWidth, top, notes.offsetTop] : [title.offsetLeft * 0.7, notes.offsetLeft - 2.9 * rem, title.offsetTop + top + 0.4 * rem, facts.offsetTop]
+  const room = tall() ? [0, innerWidth, top, notes.offsetTop] : [title.offsetLeft * 0.7, notes.offsetLeft - 2.9 * rem, title.offsetTop + top + 0.2 * rem, facts.offsetTop - 2.2 * rem]
   return poseFor(page, aspect(), room.map((v, i) => v / (i < 2 ? innerWidth : innerHeight)))
 }
 
@@ -456,6 +456,7 @@ function frame(ms: number) {
   world.nudge = deck.pull
   next.style.setProperty('--pull', Math.max(0, deck.pull).toFixed(3))
   // Before drawing: a change of resolution empties the canvas.
+  world.sharp = settled && pose.plan === 1
   if (settled) keepPace(gap)
   world.update(clock.time, dt)
   ink()

@@ -13,6 +13,8 @@ export interface OnPaper {
   wash?: number
   /** Draw the light parts of its picture as fine lines. */
   lines?: boolean
+  /** How strongly the seams, rivets and ribs of its surface are inked, 0 to 1. */
+  relief?: number
   /** Too thin for an outline: draw the part itself as one stroke. */
   stroke?: boolean
   /** Use only the shape of its picture, in this colour: for light text that has to turn to ink. */
@@ -22,10 +24,11 @@ export interface OnPaper {
 const toSRGB = /* glsl */ `vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c)); }`
 
 /** Stands in for a scene material while the sheet is drawn: flat colour in one buffer, shape in the other. */
-function onPaper(o: THREE.Object3D, src: THREE.Material & { color?: THREE.Color; map?: THREE.Texture | null; size?: number }) {
+function onPaper(o: THREE.Object3D, src: THREE.Material & { color?: THREE.Color; map?: THREE.Texture | null; normalMap?: THREE.Texture | null; size?: number }) {
   const given = src.userData.plan as OnPaper | undefined
   const color = given?.color ? new THREE.Color(given.color) : (src.color ?? new THREE.Color(1, 1, 1))
   const map = !given?.color || given.lines || given.shape ? src.map : null
+  const relief = given?.relief && src.normalMap
   const solid = !src.transparent && !given?.stroke && !(o instanceof THREE.Points) && !(o instanceof THREE.Line)
   return new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
@@ -36,8 +39,8 @@ function onPaper(o: THREE.Object3D, src: THREE.Material & { color?: THREE.Color;
     polygonOffsetFactor: src.polygonOffsetFactor,
     transparent: !solid,
     ...(solid ? { blending: THREE.NoBlending } : { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }),
-    defines: { ...(map && { [given?.lines ? 'LINES' : given?.shape ? 'SHAPE' : 'MAP']: '' }), ...(solid && { SOLID: '' }), WASH: (given?.wash ?? 0).toFixed(2), TONE: given?.color ? '(.80 + .20 * vTone / max(max(vTone.r, vTone.g), max(vTone.b, .35)))' : 'vTone', ...(o instanceof THREE.Points && { DOTS: '' }) },
-    uniforms: { uColor: { value: color }, uMap: { value: map ?? null }, uAlpha: { value: 1 }, uSize: { value: src.size ?? 1 }, uFocus: { value: 1 }, uScale: { value: 1 } },
+    defines: { ...(map && { [given?.lines ? 'LINES' : given?.shape ? 'SHAPE' : 'MAP']: '' }), ...(solid && { SOLID: '' }), ...(relief && { RELIEF: given.relief!.toFixed(2) }), WASH: (given?.wash ?? 0).toFixed(2), TONE: given?.color ? '(.80 + .20 * vTone / max(max(vTone.r, vTone.g), max(vTone.b, .35)))' : 'vTone', ...(o instanceof THREE.Points && { DOTS: '' }) },
+    uniforms: { uColor: { value: color }, uMap: { value: map ?? null }, uRelief: { value: relief || null }, uAlpha: { value: 1 }, uSize: { value: src.size ?? 1 }, uFocus: { value: 1 }, uScale: { value: 1 } },
     vertexShader: /* glsl */ `
       uniform float uSize, uScale;
       out vec3 vN, vTone;
@@ -66,7 +69,7 @@ function onPaper(o: THREE.Object3D, src: THREE.Material & { color?: THREE.Color;
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor;
-      uniform sampler2D uMap;
+      uniform sampler2D uMap, uRelief;
       uniform float uAlpha, uFocus;
       in vec3 vN, vTone;
       in vec2 vAt;
@@ -89,6 +92,11 @@ function onPaper(o: THREE.Object3D, src: THREE.Material & { color?: THREE.Color;
         c.rgb = mix(toSRGB(clamp(c.rgb, 0., 1.)), vec3(1.), WASH);
         #ifdef LINES
           c.rgb = mix(c.rgb, vec3(.075, .175, .42), smoothstep(.10, .38, dot(texture(uMap, vAt).rgb, vec3(.333))) * .42);
+        #endif
+        #ifdef RELIEF
+          // Wherever the surface is not level there is a seam, a rivet or a rib: ink it.
+          float cut = length(texture(uRelief, vAt, -.7).xy * 2. - 1.);
+          c.rgb = mix(c.rgb, vec3(.12, .24, .52), smoothstep(.12, .50, cut) * RELIEF);
         #endif
         #ifdef SOLID
           vec3 n = normalize(gl_FrontFacing ? vN : -vN);
@@ -173,7 +181,7 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
           float s = vUv.x * .94 + vUv.y * .06, front = mix(-.03, 1.22, uPlan);
           float paper = uPlan >= 1. ? 1. : uPlan <= 0. ? 0. : smoothstep(front - .0008, front - .0022, s);
           vec3 real = vec3(0.), page = vec3(1.);
-          float cut = uReal > 0. ? texture2D(tMask, vUv).r * uReal : 0.;
+          float cut = uReal > 0. ? texture2D(tMask, vUv).a * uReal : 0.;
           vec2 ink = uPlan > 0. ? lines() : vec2(0.);
           if (paper < 1. || cut > 0.) {
             real = toSRGB(ACESFilmicToneMapping(texture2D(tLit, vUv).rgb * uFade));
@@ -205,7 +213,7 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
             if (uReal > 0.) {
               // It stands on the paper: a soft shadow first, then the thing itself.
               float shade = 0.;
-              for (float i = 0.; i < 12.; i++) shade += texture2D(tMask, vUv + (vec2(-9., 15.) + vec2(cos(i * 2.4), sin(i * 2.4)) * (3. + i * 1.5)) * uPx / uSize).r;
+              for (float i = 0.; i < 12.; i++) shade += texture2D(tMask, vUv + (vec2(-9., 15.) + vec2(cos(i * 2.4), sin(i * 2.4)) * (3. + i * 1.5)) * uPx / uSize).a;
               page *= 1. - shade / 12. * .34 * uReal;
               page = mix(page, real, cut);
             }
@@ -230,7 +238,9 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
 
   return {
     uniforms,
-    setSize(width: number, height: number, px: number) {
+    /** `samples` smooths edges. Drawn with more dots than the screen has, they need none. */
+    setSize(width: number, height: number, px: number, samples: number) {
+      for (const t of [lit, sheet, mask]) t.samples = samples
       lit.setSize(width, height)
       sheet.setSize(width, height)
       mask.setSize(width, height)
@@ -258,17 +268,20 @@ export function createDraft(renderer: THREE.WebGLRenderer) {
         real.only(true)
         const seen = camera.layers.mask, { shadowMap } = renderer, auto = shadowMap.autoUpdate
         camera.layers.set(1)
-        scene.overrideMaterial = white
-        shadowMap.autoUpdate = false
-        renderer.setRenderTarget(mask)
         renderer.setClearAlpha(0)
-        renderer.render(scene, camera)
-        scene.overrideMaterial = null
-        shadowMap.autoUpdate = auto
-        // Only this one has to be lit while the rest is ink.
         if (plan >= 1) {
+          // Only this one has to be lit while the rest is ink, so its picture is its mask as well.
+          uniforms.tMask.value = lit.texture
           renderer.setRenderTarget(lit)
           renderer.render(scene, camera)
+        } else {
+          uniforms.tMask.value = mask.texture
+          scene.overrideMaterial = white
+          shadowMap.autoUpdate = false
+          renderer.setRenderTarget(mask)
+          renderer.render(scene, camera)
+          scene.overrideMaterial = null
+          shadowMap.autoUpdate = auto
         }
         real.only(false)
         camera.layers.mask = seen

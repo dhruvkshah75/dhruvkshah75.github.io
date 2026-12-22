@@ -23,7 +23,7 @@ export function modelView(aspect: number): Pose {
 // One entry per project: how the camera leans, how high it looks, and how far from there the drawing ever
 // reaches in any of its scenes: left, right, up and down.
 export const SHOTS = [
-  { yaw: -9, pitch: 9, y: 1.9, reach: [6.5, 6.7, 3.5, 3.6] },
+  { yaw: -9, pitch: 9, y: 1.9, reach: [6.5, 6.7, 3.3, 3.6] },
   { yaw: 8, pitch: 8, y: 1.9, reach: [6.7, 6.7, 3.9, 3.4] },
   { yaw: -7, pitch: 8, y: 1.9, reach: [6.6, 6.8, 4.1, 3.5] },
   { yaw: 9, pitch: 23, y: 2.55, reach: [6.5, 6.7, 3.7, 4.3] },

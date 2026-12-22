@@ -38,7 +38,7 @@ export const taskflow: BuildGear = (materials, color) => {
   }
   root.add(deck.build(own))
   /** Where each robot works: two loose rows above the bay. */
-  const posts = Array.from({ length: MAX }, (_, i) => new THREE.Vector3(0.9 + (i % 3) * 1.9 + (i < 3 ? 0.4 : 0), i < 3 ? 3.85 : 2.3, i < 3 ? 0.1 : 0.7))
+  const posts = Array.from({ length: MAX }, (_, i) => new THREE.Vector3(0.9 + (i % 3) * 1.9 + (i < 3 ? 0.4 : 0), i < 3 ? 3.45 : 2.05, i < 3 ? 0.1 : 0.7))
 
   // A robot: white shell, dark visor, a thruster on each side, two arms that hold a container
   const robot = new Kit()

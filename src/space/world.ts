@@ -182,17 +182,19 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
   /** The module that shows as real in the middle of the drawing, and how far it does. */
   let real = 0, reality = 0
   let scale = 1
+  /** At rest on the drawing board there is time for finer lines: more dots than the screen has, `fine` of them for every one. */
+  let sharp = false, fine = 2
   let width = 1
   let height = 1
 
   function resize() {
     width = canvas.clientWidth
     height = canvas.clientHeight
-    renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.75 : 1.5) * scale)
+    renderer.setPixelRatio(sharp ? Math.min(devicePixelRatio * fine, small ? 2.25 : 2) : Math.min(devicePixelRatio, small ? 1.75 : 1.5) * scale)
     renderer.setSize(width, height, false)
     const px = renderer.getPixelRatio()
     sky.uniforms.uPx.value = px
-    draft.setSize(canvas.width, canvas.height, px)
+    draft.setSize(canvas.width, canvas.height, px, px >= devicePixelRatio * 1.4 ? 0 : 4)
     camera.aspect = width / height
   }
 
@@ -239,7 +241,12 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
     sky.uniforms.uGain.value = p.stars
     sky.stars.visible = p.stars > 0.002
 
-    // Light
+    // Light. Its shadows are as fine as the piece in view is small.
+    const reach = p.clear > 0.99 ? 9 : 17
+    if (key.shadow.camera.right !== reach) {
+      Object.assign(key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach })
+      key.shadow.camera.updateProjectionMatrix()
+    }
     key.target.position.copy(target)
     key.position.copy(sun).multiplyScalar(42).add(target)
     key.intensity = p.key * THREE.MathUtils.smoothstep(p.sunEl, -24, -8)
@@ -360,6 +367,11 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
     pose, renderer, scene, camera, station, satellite, gears, letters, materials, pointer, sky, draft, earth, center, geo,
     resize, update, hover, toScreen,
     set focusing(on: boolean) { focusing = on },
+    set sharp(on: boolean) {
+      if (on === sharp) return
+      sharp = on
+      resize()
+    },
     set called(i: number) { called = i },
     set contact(on: boolean) { contact = on },
     ships, visitor,
@@ -378,7 +390,8 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
     },
     /** Draws at a lower resolution, for machines that cannot keep up. */
     ease(by: number) {
-      scale = Math.max(0.55, scale * by)
+      if (sharp) fine = Math.max(1, fine * by)
+      else scale = Math.max(0.7, scale * by)
       resize()
     },
   }

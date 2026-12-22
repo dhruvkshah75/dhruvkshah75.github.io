@@ -706,6 +706,10 @@ html:not(.deck) .strip {
     left: var(--pad);
     top: 5.3rem;
   }
+  /* On one line where it can be, which leaves the drawing more room. */
+  .deck .title .lead {
+    max-width: min(60rem, 100vw - var(--pad) * 2 - 25rem);
+  }
   .deck .notes {
     position: absolute;
     right: calc(var(--pad) + 1.2rem);
