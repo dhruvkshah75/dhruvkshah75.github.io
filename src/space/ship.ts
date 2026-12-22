@@ -4,8 +4,8 @@ import { Kit, flatUV, put } from './kit.ts'
 import { occlude } from './occlude.ts'
 import type { StationMaterials } from './station.ts'
 
-/** A visiting spacecraft, nose down with its docking ring at y = 0 and its trunk above. About 3.6 tall. */
-export function createShip(renderer: THREE.WebGLRenderer, base: StationMaterials, name: string, color: string, upsideDown = false) {
+/** A visiting spacecraft, nose down with its docking ring at y = 0 and its trunk above. About 3.6 tall. `greeting` is painted on its trunk. */
+export function createShip(renderer: THREE.WebGLRenderer, base: StationMaterials, color: string, upsideDown = false, greeting = '') {
   const materials = { ...base, paint: base.paint.clone(), led: base.led.clone() }
   materials.paint.color.set(color)
   const kit = new Kit()
@@ -56,21 +56,22 @@ export function createShip(renderer: THREE.WebGLRenderer, base: StationMaterials
   occlude(renderer, root, 0.6, 32)
   root.traverse((o) => o instanceof THREE.Mesh && o.name === 'glass' && (o.castShadow = false))
 
-  // Its name, bent round the trunk
-  const w = 1.72, h = 0.46, R = 0.994
-  const plate = display(w, h, (c) => {
-    c.fillStyle = '#1c2430'
-    c.font = `750 ${h * 0.62}px ${SANS}`
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.fillText(name, w / 2, h * 0.52, w)
-  }, 220)
-  plate.show(name)
-  // On a ship that hangs below the ring the name is painted the other way up, so it still reads.
-  const g = new THREE.PlaneGeometry(w, h, 24, 1), p = g.attributes.position, s = upsideDown ? -1 : 1
-  for (let i = 0; i < p.count; i++) p.setXYZ(i, Math.sin((s * p.getX(i)) / R) * R, s * p.getY(i) + 2.62, s * Math.cos(p.getX(i) / R) * R)
-  g.computeVertexNormals()
-  root.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: plate.mesh.material.map, transparent: true, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2 })))
+  if (greeting) {
+    // Bent round the trunk
+    const w = 1.72, h = 0.46, R = 0.994
+    const plate = display(w, h, (c) => {
+      c.fillStyle = '#1c2430'
+      c.font = `750 ${h * 0.62}px ${SANS}`
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.fillText(greeting, w / 2, h * 0.52, w)
+    }, 220)
+    plate.show(greeting)
+    const g = new THREE.PlaneGeometry(w, h, 24, 1), p = g.attributes.position
+    for (let i = 0; i < p.count; i++) p.setXYZ(i, Math.sin(p.getX(i) / R) * R, p.getY(i) + 2.62, Math.cos(p.getX(i) / R) * R)
+    g.computeVertexNormals()
+    root.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: plate.mesh.material.map, transparent: true, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2 })))
+  }
 
   // Puffs from the thrusters, one per side
   const puff = new THREE.ConeGeometry(0.16, 0.9, 14, 1, true).translate(0, -0.45, 0).rotateZ(Math.PI / 2)

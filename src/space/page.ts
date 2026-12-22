@@ -38,7 +38,7 @@ export const page = `${nav}
     <div class="copy">
       <h2 id="about-title">First, I take it apart.</h2>
       <p class="lead">${about.lead}</p>
-      ${about.body.map((p) => `<p>${p}</p>`).join('\n      ')}
+      ${about.body.map((p) => `<p>${about.key.reduce((text, words) => text.replace(words, '<mark>$&</mark>'), p)}</p>`).join('\n      ')}
     </div>
     <dl class="stack">
       ${about.stack.map((s) => `<div class="layer" tabindex="0"><dt>${s.label}</dt><dd>${list(s.items)}</dd></div>`).join('\n      ')}
@@ -95,7 +95,7 @@ ${projects
 </main>
 
 <footer class="page end" id="end" aria-label="Footer">
-  <p class="closing">Many small machines, working as one.</p>
+  <p class="closing">The program ran without errors. Thanks for visiting.</p>
   <p class="links">${profileLinks.map((l) => link(l)).join(' ')}<a class="link" href="#top"><span>Run it again</span></a></p>
 </footer>
 

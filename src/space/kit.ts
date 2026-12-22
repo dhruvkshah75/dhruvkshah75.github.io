@@ -20,6 +20,13 @@ export function flatUV(g: THREE.BufferGeometry) {
   return g
 }
 
+/** Gives a round part's texture its real size, `around` by `along`, so foil crinkles the same everywhere. */
+export function wrapUV(g: THREE.BufferGeometry, around: number, along: number) {
+  const uv = g.attributes.uv
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * around) / TILE, (uv.getY(i) * along) / TILE)
+  return g
+}
+
 type Outline = number[][]
 
 /**
@@ -90,7 +97,9 @@ export class Kit {
 
   /** Adds a finished geometry. `tone` multiplies the material's colour. */
   add(material: string, geometry: THREE.BufferGeometry, tone: number | string = 1, matrix?: THREE.Matrix4) {
-    const g = geometry.index ? geometry.toNonIndexed() : geometry.clone()
+    const g = geometry.clone()
+    // Corners that are shared stay shared, so the graphics card works each one out only once.
+    if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i))
     for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name)
     if (matrix) g.applyMatrix4(matrix)
     if (typeof tone === 'number') tones.setRGB(tone, tone, tone)

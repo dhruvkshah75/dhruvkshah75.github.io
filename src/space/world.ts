@@ -8,6 +8,7 @@ import { groundtruth } from './gear/groundtruth.ts'
 import { latentzip } from './gear/latentzip.ts'
 import { oxidrop } from './gear/oxidrop.ts'
 import { taskflow } from './gear/taskflow.ts'
+import { onRing } from './kit.ts'
 import { createMoon } from './moon.ts'
 import { nameLetters } from './name.ts'
 import { createSatellite } from './satellite.ts'
@@ -20,11 +21,12 @@ import { createStation, MODULES, RING_R, stationMaterials } from './station.ts'
 const rad = Math.PI / 180
 const damp = THREE.MathUtils.damp
 
-/** Everything that differs between pages. Angles are in degrees. */
-/** Where the satellite of the About page flies, seen from the station. */
-export const SATELLITE = [18, -1.8, -40] as const
+/** The middle of the satellite while it flies free for the About page, seen from the station. Far enough off that the station is behind the camera. */
+export const SATELLITE = [22, -1.8, -62] as const
 /** Height of the docking ports above the ring's middle line. */
 const NODE = 0.86
+
+/** Everything that differs between pages. Angles are in degrees. */
 
 export const rest = {
   // Camera: circles (x, y, z) at whatever distance makes `view` units there fill the height of the window.
@@ -48,7 +50,7 @@ export const rest = {
   light: 1,
   // The Moon under the station instead of the Earth.
   moon: 0,
-  // The satellite: 1 while it is near, and how far it has been taken apart.
+  // The satellite: 0 docked to the station, 1 flying free, and how far it has been taken apart.
   satellite: 0, open: 0,
   // The two ships docked for the Experience page, and how far off the visiting capsule still is.
   ships: 0, dock: 1,
@@ -109,7 +111,7 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
   scene.environmentIntensity = 0.55
   pmrem.dispose()
 
-  const materials = stationMaterials()
+  const materials = stationMaterials(renderer)
   const station = createStation(renderer, materials)
   scene.add(station.group)
 
@@ -125,16 +127,19 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
   })
 
   const satellite = createSatellite(renderer, materials)
-  satellite.root.position.set(...SATELLITE)
   scene.add(satellite.root)
+  // Docked, it stands on the port between the last module and the first and goes wherever that module goes.
+  const port = onRing(RING_R, 30 * rad, RING_R, NODE - 0.05, 0, -150 * rad).scale(new THREE.Vector3().setScalar(0.7))
+  const berth = { m: new THREE.Matrix4(), at: new THREE.Vector3(), turn: new THREE.Quaternion(), size: new THREE.Vector3() }
+  const free = { at: new THREE.Vector3(), turn: new THREE.Quaternion(), lean: new THREE.Quaternion() }
 
   // Two ships that have docked for good, and one that is only visiting
-  const ships = ([['GenQuery', '#8fcaff', 1], ['BITS Pilani', '#ffb46b', -1]] as const).map(([name, color, side]) => {
-    const ship = createShip(renderer, materials, name, color, side < 0)
+  const ships = ([['#8fcaff', 1], ['#ffb46b', -1]] as const).map(([color, side]) => {
+    const ship = createShip(renderer, materials, color, side < 0)
     scene.add(ship.root)
     return { ...ship, side, up: 0 }
   })
-  const visitor = createShip(renderer, materials, 'hello', '#7fd39a')
+  const visitor = createShip(renderer, materials, '#7fd39a', false, 'hello')
   scene.add(visitor.root)
   const drift = { at: new THREE.Vector2(), v: new THREE.Vector2(), gap: 1 }
   const swarm = createSwarm(materials, small ? 700 : 1150)
@@ -245,12 +250,13 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
     // Ring
     station.group.visible = p.station > 0.002
     station.group.rotation.y = p.spin * rad
+    // Making room for one module, the others rise out of the picture: the further back the camera, the higher.
     station.modules.forEach(({ root, angle }, i) => {
       lift[i] = damp(lift[i], hovered === i ? 1 : 0, 7, dt)
       const near = p[`n${i}` as 'n0']
       const d = DRIFT[i], sway = p.apart * 0.022 * (1 - p.plan) // a drawing lies still
       const up = lift[i] * p.plan * (1 - p.clear), r = RING_R + p.apart * 5 + p.clear * (1 - near) * 24 + up * 1.2
-      root.position.set(Math.sin(angle) * r, p.clear * (1 - near) * 17 + p.apart * d.y * (1 - near * p.clear) + up * 1.8 + Math.sin(time * 0.5 + i * 2) * sway * 6, Math.cos(angle) * r)
+      root.position.set(Math.sin(angle) * r, p.clear * (1 - near) * 17 * Math.max(1, p.view / 12) + p.apart * d.y * (1 - near * p.clear) + up * 1.8 + Math.sin(time * 0.5 + i * 2) * sway * 6, Math.cos(angle) * r)
       const roll = p.apart * (1 - near * p.clear * 0.75)
       root.rotation.set(
         d.r[0] * roll + Math.sin(time * 0.31 + i) * sway,
@@ -275,16 +281,28 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
     // Letters stand upright whichever way the ring is turned.
     for (const n of station.notes.children) if (n.userData.letter) n.quaternion.setFromEuler(turned.set(-Math.PI / 2 + 0.75, 0, 0)).premultiply(facing.setFromAxisAngle(up, -p.spin * rad))
 
-    satellite.root.visible = p.satellite > 0.02
-    const off = (1 - p.satellite) ** 2
-    satellite.root.position.set(SATELLITE[0] + off * 80, SATELLITE[1] + off * 34, SATELLITE[2] - off * 30)
-    satellite.update(p.open, time, dt)
+    satellite.root.visible = p.satellite > 0.001 || (station.group.visible && p.clear < 0.98)
+    if (satellite.root.visible) {
+      const home = station.modules[MODULES - 1].root, go = THREE.MathUtils.smootherstep(p.satellite, 0.16, 1)
+      home.updateWorldMatrix(true, false)
+      berth.m.multiplyMatrices(home.matrixWorld, port).decompose(berth.at, berth.turn, berth.size)
+      // Straight up off the port first, then across. For the drawing of a single module it leaves the sheet.
+      berth.at.addScaledVector(turned3.set(0, 1, 0).applyQuaternion(berth.turn), 2.6 * THREE.MathUtils.smootherstep(p.satellite, 0, 0.4) + p.clear * 26)
+      free.turn.setFromEuler(turned.set(0.02, 0.52 + Math.sin(time * 0.21) * 0.07, Math.sin(time * 0.17) * 0.015))
+      // In a tall window it lies on its side, where there is more room for it.
+      if (camera.aspect < 0.85) free.turn.premultiply(free.lean.setFromAxisAngle(turned3.set(0, 0, 1), Math.PI / 2))
+      free.at.set(...SATELLITE).sub(turned3.set(0, 3.45, 0).applyQuaternion(free.turn))
+      satellite.root.position.lerpVectors(berth.at, free.at, go)
+      satellite.root.quaternion.slerpQuaternions(berth.turn, free.turn, THREE.MathUtils.smoothstep(p.satellite, 0.2, 0.95))
+      satellite.root.scale.setScalar(THREE.MathUtils.lerp(berth.size.x, 1, go))
+      satellite.update(p.open, time, dt, p.plan === 1)
+    }
     // Two ships at one joint of the ring. The one being read about lets go and floats free a little.
     const joint = (a: number) => at.set(Math.sin((a + p.spin) * rad) * RING_R, 0, Math.cos((a + p.spin) * rad) * RING_R)
     ships.forEach((s, i) => {
       s.root.visible = p.ships > 0.01
       s.up = damp(s.up, called === i ? 1 : 0, 4, dt)
-      s.root.position.copy(joint(30)).setY(s.side * (NODE + (1 - p.ships) * 9 + s.up * 0.45))
+      s.root.position.copy(joint(150)).setY(s.side * (NODE + (1 - p.ships) * 9 + s.up * 0.45))
       s.root.rotation.set(s.side < 0 ? Math.PI : 0, s.side * (0.36 + (1 - p.ships) * 1.6 + s.up * 0.22), 0)
       s.thrust(called === i && s.up < 0.9 ? 1 : 0, 0)
     })
@@ -297,7 +315,7 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
       drift.v.x += ax * dt
       drift.v.y += az * dt
       drift.at.addScaledVector(drift.v, dt)
-      visitor.root.position.copy(joint(90)).add(turned3.set(drift.at.x, NODE + drift.gap + (contact ? 0 : Math.sin(time * 0.8) * 0.05), drift.at.y))
+      visitor.root.position.copy(joint(210)).add(turned3.set(drift.at.x, NODE + drift.gap + (contact ? 0 : Math.sin(time * 0.8) * 0.05), drift.at.y))
       visitor.root.rotation.set(drift.v.y * 0.14, 1.5, -drift.v.x * 0.14)
       visitor.thrust(ax * 0.7, az * 0.7)
     }

@@ -38,7 +38,7 @@ export const taskflow: BuildGear = (materials, color) => {
   }
   root.add(deck.build(own))
   /** Where each robot works: two loose rows above the bay. */
-  const posts = Array.from({ length: MAX }, (_, i) => new THREE.Vector3(1.0 + (i % 3) * 2.0 + (i < 3 ? 0.4 : 0), i < 3 ? 3.85 : 2.3, i < 3 ? 0.1 : 0.7))
+  const posts = Array.from({ length: MAX }, (_, i) => new THREE.Vector3(0.9 + (i % 3) * 1.9 + (i < 3 ? 0.4 : 0), i < 3 ? 3.85 : 2.3, i < 3 ? 0.1 : 0.7))
 
   // A robot: white shell, dark visor, a thruster on each side, two arms that hold a container
   const robot = new Kit()
@@ -97,8 +97,8 @@ export const taskflow: BuildGear = (materials, color) => {
   function addCrate(id: number) {
     const body = crateBody.clone()
     root.add(body)
-    // Uploads come in from the left, out of the dark.
-    const c = { body, at: new THREE.Vector3(-13 - random() * 4, 3 + random() * 4, 3 + random() * 2) }
+    // Uploads come in from the left.
+    const c = { body, at: new THREE.Vector3(-13 - random() * 4, 0.6 + random() * 2, 3 + random() * 2) }
     crates.set(id, c)
     return c
   }
@@ -116,7 +116,8 @@ export const taskflow: BuildGear = (materials, color) => {
   return {
     root,
     seconds: [8, 11, 9],
-    mark: (k) => (k === 2 ? spot.copy(flagAt).add(hold.set(0.3, 0.6, 0)) : spot.copy(posts[k ? 2 : 1]).add(hold.set(0.55, 0.3, 0.3))),
+    // The leader's flag, or a robot at work
+    mark: (k) => (k === 2 ? spot.copy(flagAt).add(hold.set(0.3, 0.6, 0)) : spot.copy([...bots.values()].find((b) => b.slot === k + 1 && !b.down)?.at ?? posts[k + 1]).add(hold.set(0.55, 0.3, 0.3))),
     play(k) {
       point = k
       clock = 0
@@ -213,12 +214,12 @@ export const taskflow: BuildGear = (materials, color) => {
         c.body.rotation.set(Math.sin(time * 0.6 + id) * 0.5 * far, Math.sin(time * 0.5 + id * 2) * 0.6 * far, 0)
       }
       for (let i = finished.length - 1; i >= 0; i--) {
-        // Done: off to the right and away
+        // Done: straight up and away
         const f = finished[i]
         f.t += dt
-        f.body.position.copy(f.at).add(want.set(f.t * f.t * 3.6, f.t * f.t * 2.2, -f.t * 1.2))
-        f.body.scale.setScalar(Math.max(0.001, 1 - ease((f.t - 0.6) / 0.9)))
-        if (f.t > 1.5) {
+        f.body.position.copy(f.at).add(want.set(0, f.t * f.t * 1.5, -f.t * 2.4))
+        f.body.scale.setScalar(Math.max(0.001, 1 - ease((f.t - 0.3) / 0.8)))
+        if (f.t > 1.1) {
           root.remove(f.body)
           finished.splice(i, 1)
         }

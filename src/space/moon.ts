@@ -39,7 +39,8 @@ uniform float uDay;
 varying vec3 vDir;
 const float K1 = 2.3, K2 = 9.1, K3 = 37.;
 
-float height(vec2 p) { return texture2D(tGround, p * K1).r + texture2D(tGround, p * K2).g * .30; }
+/** near is the level of detail for the big craters. Asked for outright, a lookup costs a fraction of what a filtered one does at this flat angle. */
+float height(vec2 p, float near) { return textureLod(tGround, p * K1, near).r + textureLod(tGround, p * K2, near + 1.98).g * .30; }
 
 void main() {
   vec3 rd = normalize(vDir), ro = uCam;
@@ -61,11 +62,13 @@ void main() {
   float light = max(dot(bump, s), 0.);
   // Low sun: walk toward it and see whether something stands in the way.
   vec2 way = normalize(s.xz) * .0032;
-  float here = height(p), lift = s.y / max(length(s.xz), .05) * .0032 / .032, dark = 0.;
-  for (float i = 1.; i < 7.; i++) dark = max(dark, height(p + way * i * i * .42) - here - lift * i * i * .42);
+  vec2 px = dFdx(p) * K1, py = dFdy(p) * K1;
+  float near = .5 * log2(max(length(px) * length(py), 1e-12)) + log2(float(textureSize(tGround, 0).x));
+  float here = height(p, near), lift = s.y / max(length(s.xz), .05) * .0032 / .032, dark = 0.;
+  for (float i = 1.; i < 7.; i++) dark = max(dark, height(p + way * i * i * .42, near) - here - lift * i * i * .42);
   light *= smoothstep(.075, .0, dark);
   float look = max(dot(bump, v), 0.);
-  float albedo = mix(.085, .19, smoothstep(.25, .8, texture2D(tGround, p * .9).b)) + max(-h, 0.) * .0 + max(m, 0.) * .10;
+  float albedo = mix(.085, .19, smoothstep(.25, .8, texture2D(tGround, p * .9).b)) + max(m, 0.) * .10;
   // Moon dust throws light back rather evenly, so the far ground does not fade as a ball would.
   vec3 col = vec3(1., .975, .94) * albedo * light / (light + look + .12) * 6.2;
   col += vec3(.020, .032, .058) * albedo * 4. * max(bump.y, 0.);

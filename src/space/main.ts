@@ -30,10 +30,14 @@ try {
 const { pose, pointer } = world
 const aspect = () => innerWidth / innerHeight
 const tall = () => aspect() < 0.85
-/** The scene for a page in this window, with a project's drawing between its title and its notes. */
+/** The scene for a page in this window, with a project's drawing in the space its words leave. */
 function framed(page: number) {
-  const title = pages[page].querySelector<HTMLElement>('.title .links'), notes = pages[page].querySelector<HTMLElement>('.notes')
-  return title && notes ? poseFor(page, aspect(), [(title.offsetTop + title.offsetHeight) / innerHeight, notes.offsetTop / innerHeight]) : poseFor(page, aspect())
+  const [title, links, notes, facts, copy] = ['.title', '.title .links', '.notes', '.facts', '.copy'].map((q) => pages[page].querySelector<HTMLElement>(q)!)
+  if (!title) return poseFor(page, aspect(), tall() && copy ? [0, 1, 0.07, copy.offsetTop / innerHeight] : undefined)
+  const rem = parseFloat(getComputedStyle(html).fontSize), top = links.offsetTop + links.offsetHeight
+  // Notes stand to the right of the drawing, or below it on a phone. The active one slides out 1.3rem, and its number stands out by another one.
+  const room = tall() ? [0, innerWidth, top, notes.offsetTop] : [title.offsetLeft * 0.7, notes.offsetLeft - 2.9 * rem, title.offsetTop + top + 0.4 * rem, facts.offsetTop]
+  return poseFor(page, aspect(), room.map((v, i) => v / (i < 2 ? innerWidth : innerHeight)))
 }
 
 // ---- Moving between pages. Every move is one anime.js timeline over the numbers in `pose`.
@@ -43,7 +47,7 @@ let stale = false
 const CAMERA = ['x', 'y', 'z', 'yaw', 'pitch', 'view', 'fov', 'sx', 'sy', 'spin'] as const
 const SKY = ['tilt', 'swing', 'turn', 'east', 'north', 'day', 'cloud', 'sunAz', 'sunEl', 'key', 'rim', 'fill', 'stars'] as const
 /** Things that arrive and leave on their own time rather than with the camera. */
-const GUESTS = ['word', 'satellite', 'open', 'ships', 'swarm', 'station'] as const
+const GUESTS = ['word', 'ships', 'swarm', 'station'] as const
 const MACHINES = ['n0', 'n1', 'n2', 'n3', 'n4', 'n5'] as const
 const pick = (from: Pose, keys: readonly (keyof Pose)[]) => Object.fromEntries(keys.map((k) => [k, from[k]])) as Partial<Pose>
 
@@ -69,6 +73,10 @@ function swap(tl: Timeline, to: Pose, arrive: number) {
     if (to[k] < pose[k]) tl.add(pose, { [k]: to[k], duration: 1100, ease: 'in(1.8)' }, 0)
     else if (to[k] > pose[k]) tl.add(pose, { [k]: to[k], duration: 1900, ease: 'out(3)' }, arrive)
   }
+  // The satellite lets go of the station while the camera is still close, and comes apart once it is clear of it.
+  // On the way back it closes up first.
+  if (to.satellite !== pose.satellite) tl.add(pose, { satellite: to.satellite, duration: to.satellite ? arrive + 900 : 2700, ease: 'inOut(1.8)' }, to.satellite ? 0 : 200)
+  if (to.open !== pose.open) tl.add(pose, { open: to.open, duration: to.open ? 2300 : 1100, ease: 'inOut(2)' }, to.open ? arrive + 100 : 0)
   if (to.dock !== pose.dock) tl.add(pose, { dock: to.dock, duration: to.dock ? 1100 : 2400, ease: to.dock ? 'in(2)' : 'inOut(2)' }, to.dock ? 0 : arrive - 900)
   // While the ring is together it makes no difference which module is in front, so that can change unseen.
   // From one project to the next the coming module takes its place on the ring first, then the ring turns.
@@ -104,7 +112,7 @@ function travel(to: number, from: number, instant: boolean) {
   else if (target.plan < pose.plan) build(tl, target)
   else {
     // To the Moon and back takes longer than round the ring.
-    const time = placeOf(to) === placeOf(from) ? 2800 : 4300, ring = target.clear > 0.5 && pose.clear > 0.5
+    const time = placeOf(to) !== placeOf(from) ? 4300 : target.satellite !== pose.satellite ? 3800 : 2800, ring = target.clear > 0.5 && pose.clear > 0.5
     fly(tl, target, 0, time, ring ? 1.42 : time > 3000 ? 1.3 : 1.14)
     drift(tl, target, 0, time)
     if (target.moon !== pose.moon) tl.add(pose, { moon: target.moon, duration: 2900, ease: target.moon ? 'out(2.6)' : 'in(2.2)' }, target.moon ? time - 2900 : 0)
@@ -120,7 +128,7 @@ function arrive(tl: Timeline, to: number, target: Pose) {
     Object.assign(pose, target, { light: 0 })
     return tl.add(pose, { light: 1, duration: 1400, ease: 'out(2)' })
   }
-  Object.assign(pose, target, { word: 0, apart: 2.1, view: target.view * 1.75, pitch: target.pitch + 20, spin: -95, sunEl: -26, sunAz: 40 })
+  Object.assign(pose, target, { word: 0, apart: 2.1, view: target.view * 1.75, pitch: target.pitch + 20, spin: target.spin - 95, sunEl: -26, sunAz: 40 })
   return tl
     .add(pose, { sunEl: target.sunEl, sunAz: target.sunAz, duration: 3800, ease: 'inOut(2)' }, 100)
     .add(pose, { view: target.view, pitch: target.pitch, spin: target.spin, duration: 4000, ease: 'inOut(3)' }, 0)
@@ -174,6 +182,9 @@ function show(page: HTMLElement) {
   const heading = [...titles].find(([h]) => page.contains(h))
   if (heading) waapi.animate(heading[1], { transform: ['scaleX(0)', 'scaleX(1)'], opacity: [0, 1], duration: 620, delay: stagger(26), ease: 'out(3)' })
   waapi.animate(lines.get(page)!, { transform: ['translateY(1.1rem)', 'translateY(0)'], opacity: [0, 1], duration: 760, delay: stagger(85, { start: heading ? 240 : 0 }), ease: 'out(3)' })
+  // Then a marker goes over the words that matter.
+  const key = $$('mark', page)
+  if (key.length) waapi.animate(key, { backgroundSize: ['0% 0.42em', '100% 0.42em'], duration: 640, delay: stagger(150, { start: 950 }), ease: 'inOut(2)' })
   // Notes are laid down one by one, each opening from the edge that faces the drawing.
   const notes = $$('.notes li, .title .axis', page)
   if (notes.length) waapi.animate(notes, { transform: ['perspective(70rem) rotateY(82deg)', 'perspective(70rem) rotateY(0deg)'], opacity: [0, 1], duration: 820, delay: stagger(170), ease: 'out(3)' })
@@ -324,7 +335,7 @@ function pinParts(over: number) {
   $('.labels').classList.toggle('is-choosing', over >= 0)
 }
 
-// The stack, beside the satellite's decks
+// The stack, beside the satellite's sections
 const layers = $$('.layer')
 let layer = -1
 layers.forEach((el, i) => {
@@ -338,8 +349,8 @@ function pinLayers() {
     el.classList.toggle('is-hot', i === layer)
     if (tall()) return
     const p = world.toScreen(world.satellite.edge(i))
-    // The words keep still while their deck moves.
-    if (!el.style.top || pinned !== 1) el.style.top = `${p.y + (i === 3 ? 12 : -14)}px`
+    // The words keep still while their section moves.
+    if (!el.style.top || pinned !== 1) el.style.top = `${p.y - 14}px`
     lead[i].draw($('dt', el), p, 1 - drawnAt(i), i === layer)
   })
 }
@@ -404,6 +415,8 @@ function ink() {
 }
 
 function layout() {
+  // Where the words of a page begin, for the shade they stand on
+  for (const p of pages) p.style.setProperty('--words', `${$('.copy', p)?.offsetTop ?? 0}px`)
   world.resize()
   world.letters.layout(tall() ? 2 : 1, tall() ? 4.5 : 2.9)
   // Mid-move, the new framing waits until the move is over.
@@ -435,6 +448,8 @@ function frame(ms: number) {
   if (settled && machine) act(dt)
   world.nudge = deck.pull
   next.style.setProperty('--pull', Math.max(0, deck.pull).toFixed(3))
+  // Before drawing: a change of resolution empties the canvas.
+  if (settled) keepPace(gap)
   world.update(clock.time, dt)
   ink()
 
@@ -446,8 +461,6 @@ function frame(ms: number) {
   pin.style.display = pointing ? '' : 'none'
   if (pointing) pinNote(front, dt)
   if (settled) pinned = at
-
-  if (settled) keepPace(gap)
 }
 
 layout()

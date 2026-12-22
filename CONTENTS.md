@@ -38,7 +38,7 @@ My projects explore background task processing, developer tools, and multiplayer
 - **Languages:** C, C++, Go, Python, Rust, TypeScript
 - **Databases:** PostgreSQL, Redis, MySQL
 - **Infrastructure:** Docker, Kubernetes
-- **Frameworks:** FastAPI, Django, Next.js
+- **Frameworks:** FastAPI, Django, Next.js, PyTorch
 
 ## Projects
 

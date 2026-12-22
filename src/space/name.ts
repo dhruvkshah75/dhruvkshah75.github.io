@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { seeded } from '../random.ts'
 // Outlines of "Dhruv Shah" set in Hubot Sans (width 125, weight 800), kerned, in ems.
-import outlines from './name.json'
+import outlines from './name.json' with { type: 'json' }
 
 type Glyph = { x: number; w: number; d: (string | number)[][] }
 const glyphs = outlines.glyphs as Glyph[]

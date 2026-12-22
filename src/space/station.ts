@@ -17,7 +17,7 @@ const HALF = 27.4
 /** Radius of the pressure hull, and half the angle of the bay in its middle. */
 const TUBE = 0.74, BAY = 17
 
-export function stationMaterials() {
+export function stationMaterials(renderer: THREE.WebGLRenderer) {
   const plates = hullTextures(), solar = solarTexture()
   solar.repeat.set(3.2, 3.2)
   const ribs = ribNormal()
@@ -28,8 +28,9 @@ export function stationMaterials() {
     hull: lit({ ...blanketTextures(), color: 0xd9d8d2, roughness: 0.92, metalness: 0, normalScale: new THREE.Vector2(0.85, 0.85) }),
     metal: lit({ map: plates.map, ...skin, color: 0xa9b4c0, metalness: 0.78, roughness: 0.72 }),
     wire: lit({ color: 0xa9b4c0, metalness: 0.78, roughness: 0.5 }),
+    copper: lit({ color: 0xb06f3a, metalness: 0.8, roughness: 0.55 }),
     dark: lit({ ...skin, color: 0x2f343c, metalness: 0.7, roughness: 0.85 }),
-    foil: lit({ normalMap: foilNormal(), color: 0xe2a24c, metalness: 1, roughness: 0.32 }),
+    foil: lit({ normalMap: foilNormal(renderer), color: 0xe2a24c, metalness: 1, roughness: 0.32 }),
     solar: lit({ map: solar, metalness: 0.45, roughness: 0.28, side: THREE.DoubleSide }),
     radiator: lit({ normalMap: ribs, color: 0xaeb9c4, metalness: 0.15, roughness: 0.5 }),
     paint: lit({ ...skin, color: 0xffffff, metalness: 0.15, roughness: 0.75 }),
@@ -38,7 +39,7 @@ export function stationMaterials() {
     led: new THREE.MeshBasicMaterial({ vertexColors: true }),
   } satisfies Materials
   // How each one is drawn on paper; paint and lights keep their own colour.
-  const plan = { hull: '#fffdf8', metal: '#dfe8f4', dark: '#9fb1cf', foil: '#f3cf8d', solar: '#a9c6ee', radiator: '#eaf5f1', glass: '#c5e2f5' }
+  const plan = { hull: '#fffdf8', metal: '#dfe8f4', dark: '#9fb1cf', foil: '#f3cf8d', copper: '#f3cf8d', solar: '#a9c6ee', radiator: '#eaf5f1', glass: '#c5e2f5' }
   for (const [name, color] of Object.entries(plan)) all[name as keyof typeof plan].userData.plan = { color, lines: name === 'solar' } satisfies OnPaper
   all.wire.userData.plan = { color: '#4a66a0', stroke: true } satisfies OnPaper
   return all
@@ -165,7 +166,7 @@ function buildHull(materials: Materials, seed: number) {
     const r0 = 13.12, r1 = radiator ? 14.7 : 15.25, y = -0.24, slope = Math.tan((12 + random() * 5) * deg), drop = (r1 - r0) * slope
     const mid = (a0 + a1) / 2
     kit.add(radiator ? 'radiator' : 'solar', arc([[r0, y - 0.016], [r1, y - drop - 0.016], [r1, y - drop], [r0, y]], a0, a1, 6), radiator ? 0.95 : tone(0.9))
-    for (const [r, w] of [[r0 - 0.03, 0.035], [r1 + 0.03, 0.03]]) kit.add(radiator ? 'metal' : 'foil', arc(bar(r - w, r + w, y - (r - r0) * slope - 0.03, y - (r - r0) * slope + 0.02), a0, a1, 6), radiator ? 1 : '#d08b4a')
+    for (const [r, w] of [[r0 - 0.03, 0.035], [r1 + 0.03, 0.03]]) kit.add(radiator ? 'metal' : 'copper', arc(bar(r - w, r + w, y - (r - r0) * slope - 0.03, y - (r - r0) * slope + 0.02), a0, a1, 6))
     for (const a of radiator ? [a0, mid, a1] : [a0, (a0 * 2 + a1) / 3, (a0 + a1 * 2) / 3, a1])
       kit.box('metal', [0.028, 0.03, (r1 - r0) / Math.cos(Math.atan(slope))], ring(a, (r0 + r1) / 2, y - drop / 2 + 0.005, Math.atan(slope)), 1)
     // Hinge arms back to the hull

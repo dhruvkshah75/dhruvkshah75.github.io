@@ -26,8 +26,10 @@ export const about = {
     { label: 'Languages', items: ['C', 'C++', 'Go', 'Python', 'Rust', 'TypeScript'] },
     { label: 'Databases', items: ['PostgreSQL', 'Redis', 'MySQL'] },
     { label: 'Infrastructure', items: ['Docker', 'Kubernetes'] },
-    { label: 'Frameworks', items: ['FastAPI', 'Django', 'Next.js'] },
+    { label: 'Frameworks', items: ['FastAPI', 'Django', 'Next.js', 'PyTorch'] },
   ],
+  /** What should stand out in the text above. */
+  key: ['computer science student', 'BITS Pilani, Goa', 'distributed systems', 'backend architecture', 'background task processing', 'developer tools', 'multiplayer networking'],
 }
 
 export interface Project {

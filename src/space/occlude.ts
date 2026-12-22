@@ -25,8 +25,11 @@ export function occlude(renderer: THREE.WebGLRenderer, model: THREE.Object3D, st
   let start = 0
   for (const m of meshes) {
     const solid = new THREE.Mesh(m.geometry, plain)
+    // The same corners without the faces, so that each is counted once
+    const bare = new THREE.BufferGeometry()
+    for (const name of ['position', 'normal']) bare.setAttribute(name, m.geometry.attributes[name])
     const points = new THREE.Points(
-      m.geometry,
+      bare,
       new THREE.ShaderMaterial({
         uniforms: { ...uniforms, uStart: { value: start } },
         blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true, depthTest: false, depthWrite: false,

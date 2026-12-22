@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { seeded } from '../random.ts'
+import { bake } from './earth.ts'
 
 const canvas = (w: number, h = w) => {
   const c = document.createElement('canvas')
@@ -222,25 +223,85 @@ export function solarTexture(size = 512) {
   return texture(c, true)
 }
 
-/** Crinkled foil. */
-export function foilNormal(size = 256) {
-  const random = seeded(3)
-  const c = canvas(size)
-  c.fillStyle = '#808080'
-  c.fillRect(0, 0, size, size)
-  for (let i = 0; i < 420; i++) {
-    const x = random() * size, y = random() * size, r = 8 + random() * 34, a = random() * 7
-    const g = c.createLinearGradient(x, y, x + Math.cos(a) * r, y + Math.sin(a) * r)
-    const v = random() > 0.5 ? 255 : 0
-    g.addColorStop(0, `rgba(${v},${v},${v},.24)`)
-    g.addColorStop(1, `rgba(${v},${v},${v},0)`)
-    c.fillStyle = g
-    for (const ox of [-size, 0, size])
-      for (const oy of [-size, 0, size]) {
-        c.beginPath()
-        for (let k = 0; k < 3; k++) c.lineTo(x + ox + Math.cos(a + (k - 1) * 1.1) * r * (k ? 1 : 0.1), y + oy + Math.sin(a + (k - 1) * 1.1) * r * (k ? 1 : 0.1))
-        c.fill()
-      }
-  }
-  return normals(c, 3.4)
+/** One whole solar panel, 0.84 by 1.87: strings of cells with clipped corners, their contacts, and the frame round them. */
+export function arrayTexture(w = 416, h = 926) {
+  const random = seeded(12), c = canvas(w, h), across = 6, along = 17, edge = 13
+  c.fillStyle = '#141a26'
+  c.fillRect(0, 0, w, h)
+  c.strokeStyle = '#8f9aa8'
+  c.lineWidth = 5
+  c.strokeRect(2.5, 2.5, w - 5, h - 5)
+  const cw = (w - edge * 2) / across, ch = (h - edge * 2) / along
+  for (let i = 0; i < across; i++)
+    for (let j = 0; j < along; j++) {
+      const x = edge + i * cw + (i % 2 ? 1 : 3.5), y = edge + j * ch + 1.4, a = cw - 4.5, b = ch - 2.8, v = random(), cut = 9
+      const g = c.createLinearGradient(x, y, x + a, y + b)
+      g.addColorStop(0, `rgb(${26 + v * 16},${52 + v * 22},${124 + v * 40})`)
+      g.addColorStop(1, `rgb(${12 + v * 8},${26 + v * 14},${76 + v * 28})`)
+      c.fillStyle = g
+      c.beginPath()
+      c.moveTo(x + cut, y)
+      c.lineTo(x + a - cut, y)
+      c.lineTo(x + a, y + cut)
+      c.lineTo(x + a, y + b)
+      c.lineTo(x, y + b)
+      c.lineTo(x, y + cut)
+      c.fill()
+      c.fillStyle = 'rgba(176,196,226,.20)'
+      for (let k = 1; k < 7; k++) c.fillRect(x + 2, y + (b * k) / 7, a - 4, 1)
+      c.fillStyle = 'rgba(214,224,238,.62)'
+      for (const k of [0.3, 0.7]) c.fillRect(x + a * k - 1, y + 1, 2, b - 1)
+    }
+  return texture(c, true)
 }
+
+/** Mirror tiles on a radiator: small, square, no two quite level. */
+export function tileTexture(size = 256) {
+  const random = seeded(4), c = canvas(size), n = 8, s = size / n
+  c.fillStyle = '#6f7a88'
+  c.fillRect(0, 0, size, size)
+  for (let i = 0; i < n * n; i++) {
+    const v = 226 + random() * 26
+    c.fillStyle = `rgb(${v - 5},${v},${v + 3})`
+    c.fillRect((i % n) * s + 1, Math.floor(i / n) * s + 1, s - 2, s - 2)
+  }
+  return texture(c, true)
+}
+
+/** Fibre wound round a pressure tank, one way and then the other. */
+export function woundTexture(size = 256) {
+  const random = seeded(17), c = canvas(size), n = 14
+  c.fillStyle = '#5a3a20'
+  c.fillRect(0, 0, size, size)
+  for (let i = 0; i < n * 2; i++) {
+    const x = ((i >> 1) * size) / n, slope = i % 2 ? size : -size, v = random()
+    c.strokeStyle = `rgba(${150 + v * 70},${92 + v * 48},${44 + v * 26},.62)`
+    c.lineWidth = (size / n) * 0.62
+    c.beginPath()
+    for (const ox of [-size, 0, size]) {
+      c.moveTo(x + ox, 0)
+      c.lineTo(x + ox + slope, size)
+    }
+    c.stroke()
+  }
+  return texture(c, true)
+}
+
+/** Crinkled foil: small faces that each lean their own way, with a sharp fold wherever two of them meet. */
+export const foilNormal = (renderer: THREE.WebGLRenderer) =>
+  bake(renderer, 1024, true, /* glsl */ `
+    float folds(vec2 x, float per) {
+      vec2 i = floor(x), f = fract(x);
+      float h = -9.;
+      for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+        vec2 o = vec2(a, b), id = mod(i + o, per), d = f - o - hash2(id);
+        h = max(h, dot(hash2(id + 31.) * 2. - 1., d) * .7 - dot(d, d));
+      }
+      return h;
+    }
+    float height(vec2 p) { return folds(p * 13., 13.) / 13. + folds(p * 34., 34.) / 34. * .55; }
+    void main() {
+      vec2 e = vec2(1. / 1024., 0.);
+      vec2 d = vec2(height(vUv + e) - height(vUv - e), height(vUv + e.yx) - height(vUv - e.yx)) / (2. * e.x);
+      gl_FragColor = vec4(normalize(vec3(-d * .55, 1.)) * .5 + .5, 1.);
+    }`)

@@ -12,7 +12,7 @@ export function createSwarm(materials: StationMaterials, count: number) {
   const random = seeded(64)
   const kit = new Kit()
   kit.box('radiator', [0.13, 0.13, 0.14], put(0, 0, 0), 1.5)
-  kit.box('foil', [0.132, 0.035, 0.142], put(0, -0.03, 0), 1.2)
+  kit.box('copper', [0.132, 0.035, 0.142], put(0, -0.03, 0), 1.1)
   for (const s of [-1, 1]) kit.box('radiator', [0.13, 0.016, 0.12], put(s * 0.135, 0, 0, 1.1), 1.35)
   const group = new THREE.Group()
   const parts = kit.build(materials, false).children.map((o) => {
