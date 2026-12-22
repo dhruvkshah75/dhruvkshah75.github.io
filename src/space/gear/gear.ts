@@ -38,11 +38,28 @@ export const near = (a: number, b: number, rate: number, dt: number) => a + (b -
 export const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace'
 export const SANS = '"Hubot Sans Variable", system-ui, sans-serif'
 
+/**
+ * Everything on a display is measured in scene units, so its letters are a fraction of a pixel high before the canvas
+ * enlarges them. Safari cannot set type that small. Here it is set at its true size and only then put in place.
+ */
+function trueType(c: CanvasRenderingContext2D, scale: number) {
+  const plain = CanvasRenderingContext2D.prototype, font = Object.getOwnPropertyDescriptor(plain, 'font')!
+  Object.defineProperty(c, 'font', { get: () => font.get!.call(c), set: (v: string) => font.set!.call(c, v.replace(/([\d.]+)px/, (_, size) => `${size * scale}px`)) })
+  c.measureText = (text) => ({ width: plain.measureText.call(c, text).width / scale }) as TextMetrics
+  c.fillText = (text, x, y, most) => {
+    c.save()
+    c.scale(1 / scale, 1 / scale)
+    plain.fillText.call(c, text, x * scale, y * scale, ...(most === undefined ? [] : [most * scale]) as [number?])
+    c.restore()
+  }
+}
+
 /** A lit display, `w` by `h` units, that is redrawn only when what it shows has changed. */
 export function display(w: number, h: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, density = 150, more: THREE.MeshBasicMaterialParameters = {}) {
   const c = document.createElement('canvas').getContext('2d')!
   c.canvas.width = Math.round(w * density)
   c.canvas.height = Math.round(h * density)
+  trueType(c, density)
   const map = new THREE.CanvasTexture(c.canvas)
   map.colorSpace = THREE.SRGBColorSpace
   map.anisotropy = 8

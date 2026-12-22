@@ -19,6 +19,20 @@ import { LIVERY } from './livery.ts'
 import { createStation, MODULES, RING_R, stationMaterials } from './station.ts'
 
 const rad = Math.PI / 180
+
+// Surfaces are looked at one step finer than usual, which brings out seams and rivets. What would shimmer is smoothed at
+// the edges while things move, and added up once they rest.
+{
+  const chunks = THREE.ShaderChunk as Record<string, string>
+  for (const [name, look] of [['map_fragment', 'map, vMapUv'], ['normal_fragment_maps', 'normalMap, vNormalMapUv'], ['roughnessmap_fragment', 'roughnessMap, vRoughnessMapUv']])
+    chunks[name] = chunks[name].replaceAll(`${look} )`, `${look}, -0.8 )`)
+}
+/** The nth of a series of numbers from 0 to 1 that fills the gaps evenly. */
+const halton = (n: number, base: number) => {
+  let f = 1, r = 0
+  for (; n > 0; n = Math.floor(n / base)) r += (f /= base) * (n % base)
+  return r
+}
 const damp = THREE.MathUtils.damp
 
 /** The middle of the satellite while it flies free for the About page, seen from the station. Far enough off that the station is behind the camera. */
@@ -68,8 +82,9 @@ const DRIFT = [
   { y: 1.1, r: [-0.08, 0.06, 0.08] }, { y: -1.3, r: [0.1, 0.12, -0.12] }, { y: 0.9, r: [-0.12, -0.06, 0.1] },
 ]
 
-export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
-  const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' })
+/** `small` is for phones, `tight` for whatever has far less graphics memory than its screen suggests: phones and tablets. */
+export function createWorld(canvas: HTMLCanvasElement, small: boolean, tight = small) {
+  const renderer = new THREE.WebGLRenderer({ canvas })
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace // draft.ts does the final conversion itself
   renderer.shadowMap.enabled = true
   renderer.setClearColor(0, 1)
@@ -142,7 +157,9 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
   })
   const visitor = createShip(renderer, materials, '#7fd39a', false, 'hello')
   scene.add(visitor.root)
-  const drift = { at: new THREE.Vector2(), v: new THREE.Vector2(), gap: 1 }
+  visitor.root.rotation.y = 1.5
+  visitor.thrust(0, 0)
+  let gap = 1
   const swarm = createSwarm(materials, small ? 700 : 1150)
   scene.add(swarm.group)
 
@@ -165,56 +182,69 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
   const geo = new THREE.Matrix4()
   const step = new THREE.Matrix4()
   const toEarth = new THREE.Vector3()
-  /** Pointer, -1 to 1, and the eased copy the camera follows. */
+  /** Pointer, -1 to 1. */
   const pointer = Object.assign(new THREE.Vector2(), { on: false })
-  const eased = new THREE.Vector2()
   const up = new THREE.Vector3(0, 1, 0)
   const at = new THREE.Vector3(), turned3 = new THREE.Vector3()
   const turned = new THREE.Euler(), facing = new THREE.Quaternion()
   const lift = new Float32Array(MODULES)
   const open = new Float32Array(MODULES)
   let hovered = -1
-  /** 0 to 1: how much the camera is exposing for the thing under the pointer. */
-  let focus = 0, focusing = false
-  let nudge = 0, given = 0
   /** Which docked ship is being pointed at, and whether the visitor should make contact. */
   let called = -1, contact = false
   /** The module that shows as real in the middle of the drawing, and how far it does. */
   let real = 0, reality = 0
-  let scale = 1
+  /** Has the page come to rest? Then it is always drawn with every dot the screen has; only a picture on the move may do with fewer. */
+  let settled = false, brisk = 1, ratio = 1
+  /** On the drawing board there are more dots than the screen has, `fine` of them for every one, for finer lines. */
+  const FINE = tight ? 1.25 : 1.7
+  let fine = FINE
+  /** The camera without the shift that finer pictures need: what is pinned to the scene must not shake with it. */
+  const view = new THREE.Matrix4()
   let width = 1
   let height = 1
+  let frames = 0
 
   function resize() {
     width = canvas.clientWidth
     height = canvas.clientHeight
-    renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.75 : 1.5) * scale)
+    // At rest as many dots as the screen has, up to four million. A picture on the move costs far more memory for each of
+    // them, which tablets and phones are short of.
+    const upTo = (dots: number, most: number) => Math.min(devicePixelRatio, most, Math.sqrt(dots / (width * height)))
+    const moving = Math.max(upTo(tight ? 1.6e6 : 3.7e6, 1.5), Math.min(devicePixelRatio, 1))
+    ratio = !settled ? moving * brisk : pose.plan === 1 ? Math.max(moving, Math.min(devicePixelRatio * fine, 2, Math.sqrt((tight ? 2.6e6 : 6e6) / (width * height)))) : Math.max(moving, upTo(4e6, 2))
+    renderer.setPixelRatio(ratio)
     renderer.setSize(width, height, false)
     const px = renderer.getPixelRatio()
     sky.uniforms.uPx.value = px
-    draft.setSize(canvas.width, canvas.height, px)
+    draft.setSize(canvas.width, canvas.height, px, px >= devicePixelRatio * 1.4 ? 0 : 2)
     camera.aspect = width / height
   }
 
   const sphere = (az: number, el: number, out: THREE.Vector3) =>
     out.set(Math.sin(az * rad) * Math.cos(el * rad), Math.sin(el * rad), -Math.cos(az * rad) * Math.cos(el * rad))
 
-  function update(time: number, dt: number, draw = true) {
+  /** `resting` counts the pictures since everything came to a stop. They are added up into one that is finer than any of them. */
+  function update(time: number, dt: number, draw = true, resting = 0) {
     const p = pose
-    focus = damp(focus, focusing ? 1 : 0, 3, dt)
-    given = damp(given, nudge, 12, dt)
-    eased.set(damp(eased.x, pointer.x, 3, dt), damp(eased.y, pointer.y, 3, dt))
 
     // Camera
-    const yaw = (p.yaw + eased.x * 2.2) * rad, pitch = (p.pitch - eased.y * 1.4) * rad
+    const yaw = p.yaw * rad, pitch = p.pitch * rad
     target.set(p.x, p.y, p.z)
-    const dist = (p.view * (1 + Math.abs(given) * 0.07)) / 2 / Math.tan((p.fov * rad) / 2)
+    const dist = p.view / 2 / Math.tan((p.fov * rad) / 2)
     camera.position.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist).add(target)
     camera.up.set(0, 1, 0)
     camera.lookAt(target)
     camera.fov = p.fov
     camera.setViewOffset(width, height, -p.sx * width, p.sy * height, width, height)
     camera.updateMatrixWorld()
+    view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    if (resting && p.plan === 0) {
+      camera.projectionMatrix.elements[8] += ((halton(resting, 2) - 0.5) * 2) / canvas.width
+      camera.projectionMatrix.elements[9] += ((halton(resting, 3) - 0.5) * 2) / canvas.height
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+    }
+    earth.uniforms.uShake.value = resting * 0.618
 
     // Earth
     const tilt = p.tilt * rad, swing = -p.swing * rad
@@ -223,9 +253,8 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
     earth.uniforms.uGeo.value.setFromMatrix4(geo)
     earth.uniforms.uTime.value = time
     earth.uniforms.uCover.value = p.cloud
-    // Point at something and the exposure follows it: the Earth steps back.
-    earth.uniforms.uDay.value = p.day * (1 - 0.42 * focus)
-    const sun = sphere(p.sunAz + eased.x * 9, p.sunEl + eased.y * 4, earth.uniforms.uSun.value)
+    earth.uniforms.uDay.value = p.day
+    const sun = sphere(p.sunAz, p.sunEl, earth.uniforms.uSun.value)
     earth.update(camera, center)
 
     // Sky
@@ -239,7 +268,12 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
     sky.uniforms.uGain.value = p.stars
     sky.stars.visible = p.stars > 0.002
 
-    // Light
+    // Light. Its shadows are as fine as the piece in view is small.
+    const reach = p.clear > 0.99 ? 9 : 17
+    if (key.shadow.camera.right !== reach) {
+      Object.assign(key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach })
+      key.shadow.camera.updateProjectionMatrix()
+    }
     key.target.position.copy(target)
     key.position.copy(sun).multiplyScalar(42).add(target)
     key.intensity = p.key * THREE.MathUtils.smoothstep(p.sunEl, -24, -8)
@@ -291,7 +325,7 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
       berth.m.multiplyMatrices(home.matrixWorld, port).decompose(berth.at, berth.turn, berth.size)
       // Straight up off the port first, then across. For the drawing of a single module it leaves the sheet.
       berth.at.addScaledVector(turned3.set(0, 1, 0).applyQuaternion(berth.turn), 2.6 * THREE.MathUtils.smootherstep(p.satellite, 0, 0.4) + p.clear * 26)
-      free.turn.setFromEuler(turned.set(0.02, 0.52 + Math.sin(time * 0.21) * 0.07, Math.sin(time * 0.17) * 0.015))
+      free.turn.setFromEuler(turned.set(0.02, 0.52, 0))
       // In a tall window it lies on its side, where there is more room for it.
       if (camera.aspect < 0.85) free.turn.premultiply(free.lean.setFromAxisAngle(turned3.set(0, 0, 1), Math.PI / 2))
       free.at.set(...SATELLITE).sub(turned3.set(0, 3.45, 0).applyQuaternion(free.turn))
@@ -310,27 +344,22 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
       s.root.rotation.set(s.side < 0 ? Math.PI : 0, s.side * (0.36 + (1 - p.ships) * 1.6 + s.up * 0.22), 0)
       s.thrust(called === i && s.up < 0.9 ? 1 : 0, 0)
     })
-    // The visitor holds just off the port and is steered by the pointer. It closes in when it is called.
+    // The visitor holds just off the port, and closes in when it is called.
     visitor.root.visible = p.dock < 0.99
     if (visitor.root.visible) {
-      const want = contact ? 0 : 0.62 + p.dock * 7
-      drift.gap = damp(drift.gap, want, contact ? 3.2 : 2.2, dt)
-      const tx = contact ? 0 : eased.x * 0.5, tz = contact ? 0 : -eased.y * 0.4, ax = (tx - drift.at.x) * 9 - drift.v.x * 4.6, az = (tz - drift.at.y) * 9 - drift.v.y * 4.6
-      drift.v.x += ax * dt
-      drift.v.y += az * dt
-      drift.at.addScaledVector(drift.v, dt)
-      visitor.root.position.copy(joint(210)).add(turned3.set(drift.at.x, NODE + drift.gap + (contact ? 0 : Math.sin(time * 0.8) * 0.05), drift.at.y))
-      visitor.root.rotation.set(drift.v.y * 0.14, 1.5, -drift.v.x * 0.14)
-      visitor.thrust(ax * 0.7, az * 0.7)
+      gap = damp(gap, contact ? 0 : 0.62 + p.dock * 7, contact ? 4.5 : 3, dt)
+      visitor.root.position.copy(joint(210)).add(turned3.set(0, NODE + gap, 0))
     }
     swarm.update(p.swarm, Math.min(1, (p.view * camera.aspect) / 21), time, dt, camera, pointer.on ? pointer : null)
-    letters.update(p.word, time, dt, camera, pointer.on ? pointer : null)
+    letters.update(p.word, dt, camera, pointer.on ? pointer : null)
 
     // The sheet slides along with the ring, as if it were all one long drawing.
-    draft.uniforms.uPaper.value.set(-p.spin * 9 + eased.x * 10, eased.y * 8)
+    draft.uniforms.uPaper.value.set(-p.spin * 9, 0)
     if (!draw) return
     draft.uniforms.uFade.value = p.light
-    draft.render(scene, camera, p.plan, [sky.stars, moon.mesh], station.notes, dist, alone, reality)
+    // On the move a shadow may be one picture late: nobody sees it, and it saves drawing the station twice every time.
+    renderer.shadowMap.autoUpdate = !resting && (settled || ++frames % 2 === 0)
+    draft.render(scene, camera, p.plan, [sky.stars, moon.mesh], station.notes, dist, alone, reality, resting, brisk < 1)
   }
 
   // Where the pointer meets the plane of the ring tells which module it is over.
@@ -352,34 +381,44 @@ export function createWorld(canvas: HTMLCanvasElement, small: boolean) {
   /** Screen position, in CSS pixels, of a point in the scene. */
   const screen = new THREE.Vector3()
   function toScreen(point: THREE.Vector3) {
-    screen.copy(point).project(camera)
+    screen.copy(point).applyMatrix4(view)
     return { x: (screen.x * 0.5 + 0.5) * width, y: (0.5 - screen.y * 0.5) * height, behind: screen.z > 1 }
   }
 
   return {
     pose, renderer, scene, camera, station, satellite, gears, letters, materials, pointer, sky, draft, earth, center, geo,
     resize, update, hover, toScreen,
-    set focusing(on: boolean) { focusing = on },
+    set settled(on: boolean) {
+      if (on === settled) return
+      settled = on
+      resize()
+      // What only the other kind of page needs would sit in memory for nothing.
+      if (on) draft.free(pose.plan === 1)
+    },
     set called(i: number) { called = i },
     set contact(on: boolean) { contact = on },
     ships, visitor,
-    /** How far a scroll has pulled toward the next page, -1 to 1: the camera gives a little, then springs back. */
-    set nudge(pull: number) { nudge = pull },
-    /** Draws everything there is once, both ways, so that every shader is ready. */
+    /** Draws everything there is once, both ways, wherever it is, so that every shader, shape and texture is ready. */
     warm() {
-      const was: [THREE.Object3D, boolean][] = []
+      const was: [THREE.Object3D, boolean, boolean][] = []
       scene.traverse((o) => {
-        was.push([o, o.visible])
+        was.push([o, o.visible, o.frustumCulled])
         o.visible = true
+        o.frustumCulled = false
       })
       renderer.compile(scene, camera)
       draft.render(scene, camera, 0.5, [], station.notes, 40)
-      for (const [o, visible] of was) o.visible = visible
+      for (const [o, visible, culled] of was) Object.assign(o, { visible, frustumCulled: culled })
     },
-    /** Draws at a lower resolution, for machines that cannot keep up. */
-    ease(by: number) {
-      scale = Math.max(0.55, scale * by)
-      resize()
+    /**
+     * For machines that cannot keep up, and back again when they can: a picture on the move gets coarser, and a drawing gives
+     * up its extra dots. A page at rest always has every dot of the screen.
+     */
+    ease(less: boolean) {
+      const was = brisk + fine
+      if (!settled) brisk = less ? Math.max(0.7, brisk - 0.15) : Math.min(1, brisk + 0.15)
+      else if (pose.plan === 1) fine = less ? Math.max(1, fine * 0.84) : Math.min(FINE, fine / 0.84)
+      if (brisk + fine !== was) resize()
     },
   }
 }

@@ -23,7 +23,7 @@ export function modelView(aspect: number): Pose {
 // One entry per project: how the camera leans, how high it looks, and how far from there the drawing ever
 // reaches in any of its scenes: left, right, up and down.
 export const SHOTS = [
-  { yaw: -9, pitch: 9, y: 1.9, reach: [6.5, 6.7, 3.5, 3.6] },
+  { yaw: -9, pitch: 9, y: 1.9, reach: [6.5, 6.7, 3.3, 3.6] },
   { yaw: 8, pitch: 8, y: 1.9, reach: [6.7, 6.7, 3.9, 3.4] },
   { yaw: -7, pitch: 8, y: 1.9, reach: [6.6, 6.8, 4.1, 3.5] },
   { yaw: 9, pitch: 23, y: 2.55, reach: [6.5, 6.7, 3.7, 4.3] },
@@ -47,23 +47,23 @@ export function poseFor(page: number, aspect: number, room = [0.03, 0.69, 0.3, 0
     if (tall) Object.assign(p, { fov: 34, view: 18.3 / aspect, pitch: 25, sy: 0.13, tilt: 3, alt: 44 })
   } else if (page === 1) {
     const [x, y, z] = SATELLITE
-    Object.assign(p, { x, y, z, spin: 180, yaw: -22, pitch: 8, fov: 26, view: 12.2 * back, sx: 0.13, sy: -0.02, satellite: 1, open: 1, tilt: 12.5, day: 0.5, east: 9, north: -34, sunAz: 134, key: 4, fill: 1.3 })
+    Object.assign(p, { x, y, z, spin: 180, yaw: -22, pitch: 8, fov: 26, view: 12.2 * Math.max(1, 1.7 / aspect), sx: 0.13, sy: -0.02, satellite: 1, open: 1, tilt: 12.5, day: 0.5, east: 9, north: -34, sunAz: 134, key: 4, fill: 1.3 })
     if (tall) Object.assign(p, { fov: 40, view: Math.max(10.4 / (aspect * 0.92), 8.9 / (room[3] - room[2])), sx: 0.01, sy: 0.5 - (room[2] + room[3]) / 2, yaw: -14, tilt: 6 })
   } else if (page === 2) {
     // The ring on the drawing board, turned so that the first project starts at the top left.
     Object.assign(p, { plan: 1, fov: 14, spin: 210, pitch: 36, yaw: 0, apart: 0.7, view: 41.500 * Math.max(1, 1.6 / aspect), sy: 0.0, tilt: 5.2, alt: 60, north: -6.4, east: -7, key: 5, fill: 2.4 })
-    if (tall) Object.assign(p, { view: 41 / aspect, pitch: 46, sy: aspect > 0.6 ? 0.17 : 0.255 })
+    if (tall) Object.assign(p, { view: Math.max(41 / aspect, 30 / (room[3] - room[2])), pitch: 46, sy: 0.5 - (room[2] + room[3]) / 2 })
   } else if (page <= LAST_PROJECT) {
     const i = page - FIRST_PROJECT, { yaw, pitch, y, reach: [l, r, u, d] } = SHOTS[i], [left, right, top, bottom] = room
     const view = Math.max((l + r) / (aspect * (right - left)), (u + d) / (bottom - top))
     Object.assign(p, { plan: 1, apart: 1, clear: 1, fov: 16, spin: -60 * i, [`n${i}`]: 1, z: 17, y, yaw: tall ? yaw * 0.6 : yaw, pitch, view, sx: (left + right) / 2 + (l - r) / 2 / (aspect * view) - 0.5, sy: 0.5 - (top + bottom) / 2 - (u - d) / 2 / view, tilt: 24.5 - pitch, north: -6, east: -24 + i * 8, key: 5, fill: 2.4 })
   } else if (page === EXPERIENCE) {
     // One joint of the ring, with a ship docked above it and another below
-    Object.assign(p, { ships: 1, spin: -150, x: 0, y: 0, z: 12, yaw: 21, pitch: 5, view: 11.6 * back, fov: 30, sx: 0.2, sy: 0 })
+    Object.assign(p, { ships: 1, spin: -150, x: 0, y: 0, z: 12, yaw: 21, pitch: 5, view: 11.6 * Math.max(1, 1.87 / aspect), fov: 30, ...(aspect < 1.9 ? { sx: 0.26, swing: -32 } : { sx: 0.2 }), sy: 0 })
     if (tall) Object.assign(p, { view: 24, sx: 0, sy: 0.25 })
   } else if (page === CONTACT) {
     // The next joint along, where someone is about to arrive. The satellite stands on the far side, to the right.
-    Object.assign(p, { dock: 0, spin: -150, x: 10.4, y: 1.5, z: 6, yaw: 41, pitch: 7, view: 9.6 * back, fov: 32, sx: 0.23, sy: -0.085, swing: -50, tilt: 94 })
+    Object.assign(p, { dock: 0, spin: -150, x: 10.4, y: 1.5, z: 6, yaw: 41, pitch: 7, view: 9.6 * back, fov: 32, sx: 0.23, sy: -0.13, swing: -50, tilt: 94 })
     if (tall) Object.assign(p, { view: 17.5, sx: 0, sy: 0.2 })
   } else {
     // Home again: the whole Earth, and the swarm in front of it.

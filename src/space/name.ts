@@ -30,10 +30,7 @@ export function nameLetters() {
     return {
       mesh,
       home: new THREE.Vector3(),
-      off: new THREE.Vector3(),
-      vel: new THREE.Vector3(),
-      rot: new THREE.Vector3(),
-      spin: new THREE.Vector3(),
+      lift: 0,
       // Where it goes when the name scatters: outward and past the camera, tumbling.
       away: new THREE.Vector3(Math.cos(a) * 9 + (i - 4) * 3.4, Math.sin(a) * 7 + 3, 16 + random() * 20),
       tumble: new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).multiplyScalar(7),
@@ -59,46 +56,27 @@ export function nameLetters() {
   const ray = new THREE.Raycaster()
   const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
   const at = new THREE.Vector3()
-  const push = new THREE.Vector3()
-  const old = new THREE.Vector3()
 
-  function update(together: number, time: number, dt: number, camera: THREE.Camera, pointer: THREE.Vector2 | null) {
+  /** `pointer` is where the mouse is, if it is on the name. */
+  function update(together: number, dt: number, camera: THREE.Camera, pointer: THREE.Vector2 | null) {
     group.visible = together > 0.004
     if (!group.visible) return
     if (pointer) ray.setFromCamera(pointer, camera)
     const touching = pointer && together > 0.98 && ray.ray.intersectPlane(plane, at)
-    const speed = Math.min(at.distanceTo(old) / Math.max(dt, 0.008), 40)
-    old.copy(at)
-    const h = Math.min(dt, 1 / 30)
-    letters.forEach((l, i) => {
-      // Weightless letters: the pointer shoves them, a spring brings them home.
-      if (touching) {
-        push.copy(l.home).add(l.off).sub(at).setZ(0)
-        const d = push.length(), reach = size * 0.85
-        if (d < reach) {
-          const f = (1 - d / reach) ** 2 * (6 + speed * 1.6)
-          push.normalize().multiplyScalar(f)
-          l.vel.x += push.x * h * 5
-          l.vel.y += push.y * h * 5
-          l.vel.z -= f * h * 9
-          l.spin.x += -push.y * h * 5
-          l.spin.y += push.x * h * 7
-          l.spin.z += (i % 2 ? 1 : -1) * f * h * 0.8
-        }
-      }
-      l.vel.addScaledVector(l.off, -26 * h).multiplyScalar(Math.exp(-3.1 * h))
-      l.spin.addScaledVector(l.rot, -22 * h).multiplyScalar(Math.exp(-2.6 * h))
-      l.off.addScaledVector(l.vel, h)
-      l.rot.addScaledVector(l.spin, h)
-
+    for (const l of letters) {
+      // The letter under the pointer grows from the line it stands on, the ones beside it a little.
+      const near = touching ? Math.max(0, 1 - (Math.hypot(l.home.x - at.x, (l.home.y - at.y) * 0.6) / (size * 0.95)) ** 2) : 0
+      l.lift += (near - l.lift) * (1 - Math.exp(-16 * dt))
       const t = THREE.MathUtils.clamp((1 - together - l.late * 0.5) / (1 - 0.175), 0, 1)
       const gone = t * t * (3 - 2 * t)
-      l.mesh.position.copy(l.home).add(l.off).addScaledVector(l.away, gone)
-      l.mesh.position.y += Math.sin(time * 0.7 + i * 0.9) * 0.02 * size
-      l.mesh.rotation.set(l.rot.x + l.tumble.x * gone, l.rot.y + l.tumble.y * gone + Math.sin(time * 0.4 + i) * 0.02, l.rot.z + l.tumble.z * gone)
-      l.mesh.scale.setScalar(size)
+      l.mesh.position.copy(l.home).addScaledVector(l.away, gone)
+      const grown = l.lift * 0.1
+      l.mesh.position.y += (outlines.cap / 2) * grown * size
+      l.mesh.position.z += l.lift * 0.08 * size
+      l.mesh.rotation.set(l.tumble.x * gone, l.tumble.y * gone, l.tumble.z * gone)
+      l.mesh.scale.setScalar(size * (1 + grown))
       l.mesh.visible = gone < 0.995
-    })
+    }
   }
   return { group, layout, update, material }
 }

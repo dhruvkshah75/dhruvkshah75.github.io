@@ -5,20 +5,35 @@ import { test } from 'node:test'
 Object.assign(globalThis, { matchMedia: () => ({ matches: false }) })
 const { pace, pusher } = await import('./deck.ts')
 
-const feed = (gaps: number[]) => {
-  let times = 0
-  const step = pace(() => times++)
-  for (const g of gaps) step(g)
-  return times
+/** How often less and how often more was asked for. */
+const feed = (gaps: number[], due?: number) => {
+  let less = 0, more = 0
+  const step = pace((l) => (l ? less++ : more++))
+  for (const g of gaps) step(g, due)
+  return [less, more]
 }
 
 test('a machine that keeps up is left alone, a slow one is given less to do', () => {
-  assert.equal(feed(Array(200).fill(1 / 60)), 0)
-  assert.equal(feed(Array(200).fill(1 / 30)), 4)
+  assert.deepEqual(feed(Array(200).fill(1 / 60)), [0, 0])
+  assert.deepEqual(feed(Array(200).fill(1 / 30)), [5, 0])
+})
+
+test('a few long frames are not a slow machine', () => {
+  assert.equal(feed(Array(200).fill(0).map((_, i) => (i % 10 ? 1 / 60 : 0.12)))[0], 0)
+})
+
+test('frames that are meant to be further apart are not late', () => {
+  assert.equal(feed(Array(200).fill(1 / 30), 0.03)[0], 0)
+})
+
+test('what was given up is tried again after a while', () => {
+  const [less, more] = feed([...Array(40).fill(1 / 30), ...Array(900).fill(1 / 60)])
+  assert.equal(less, 1)
+  assert.ok(more > 0)
 })
 
 test('a covered window, where frames come once a second, is not taken for a slow machine', () => {
-  assert.equal(feed(Array(400).fill(0).map((_, i) => (i % 4 ? 0.017 : 1))), 0)
+  assert.equal(feed(Array(400).fill(0).map((_, i) => (i % 4 ? 0.017 : 1)))[0], 0)
 })
 
 /** Feeds [time, delta] pairs and returns the turns made. A turn locks the wheel for `lock` ms, as travel does. */

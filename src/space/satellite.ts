@@ -401,10 +401,10 @@ export function createSatellite(renderer: THREE.WebGLRenderer, base: StationMate
       let shut = 0
       for (let i = sections.length - 1; i >= 0; i--) {
         const s = sections[i], k = THREE.MathUtils.smootherstep(open, 0.04 + (3 - i) * 0.08, 0.72 + (3 - i) * 0.08)
-        s.out = near(s.out, pulled === i ? 1 : 0, 6, dt)
+        s.out = near(s.out, pulled === i ? 1 : 0, 10, dt)
         // Closed, each section sits on the one below; open, they stand evenly apart.
-        s.group.position.copy(TOWARD).multiplyScalar(s.out * 2.4).setY(THREE.MathUtils.lerp(shut, (3 - i) * STEP - 0.6, k) + Math.sin(time * 0.8 + i * 1.3) * 0.04 * open)
-        s.group.quaternion.setFromAxisAngle(ACROSS, s.out * 0.26)
+        s.group.position.copy(TOWARD).multiplyScalar(s.out * 1.6).setY(THREE.MathUtils.lerp(shut, (3 - i) * STEP - 0.6, k))
+        s.group.quaternion.setFromAxisAngle(ACROSS, s.out * 0.2)
         shut += TALL[i]
       }
       if (still) return

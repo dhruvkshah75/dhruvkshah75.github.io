@@ -40,7 +40,9 @@ export function stationMaterials(renderer: THREE.WebGLRenderer) {
   } satisfies Materials
   // How each one is drawn on paper; paint and lights keep their own colour.
   const plan = { hull: '#fffdf8', metal: '#dfe8f4', dark: '#9fb1cf', foil: '#f3cf8d', copper: '#f3cf8d', solar: '#a9c6ee', radiator: '#eaf5f1', glass: '#c5e2f5' }
-  for (const [name, color] of Object.entries(plan)) all[name as keyof typeof plan].userData.plan = { color, lines: name === 'solar' } satisfies OnPaper
+  const relief: Record<string, number> = { hull: 0.6, metal: 0.62, dark: 0.5, radiator: 0.5, foil: 0.4 }
+  for (const [name, color] of Object.entries(plan)) all[name as keyof typeof plan].userData.plan = { color, lines: name === 'solar', relief: relief[name] } satisfies OnPaper
+  all.paint.userData.plan = { relief: 0.35 } satisfies OnPaper
   all.wire.userData.plan = { color: '#4a66a0', stroke: true } satisfies OnPaper
   return all
 }
@@ -129,6 +131,42 @@ function buildHull(materials: Materials, seed: number) {
   // A clean white belt with a painted line above and below
   kit.add('hull', arc(shell(RING_R, 0, -17, 25, TUBE + 0.03, TUBE - 0.01, 8), -10.500, 10.500, 14, false), 1)
   for (const [p0, p1] of [[27, 32], [-24, -19]]) kit.add('paint', arc(shell(RING_R, 0, p0, p1, TUBE + 0.034, TUBE, 3), -BAY + 0.4, BAY - 0.4, 18), 1)
+  // What is fitted to the belt. On `skin`, x runs along the hull, y stands out from it and z goes round it.
+  const stud = (a: number, p: number, out = 0.036) => kit.add('dark', cylinder(0.011, 0.011, 0.014, 6), 2.2, skin(a, p, out))
+  const plate = (material: string, a: number, p: number, size: number[], tone: number | string = 1, out = 0.034) => kit.box(material, size, skin(a, p, out), tone)
+  for (let a = -10.5; a <= 10.6; a += 3.5) {
+    kit.add('metal', arc(shell(RING_R, 0, -17, 25, TUBE + 0.04, TUBE, 8), a - 0.07, a + 0.07, 1), 0.75)
+    for (const s of [-0.32, 0.32]) for (let p = -14; p <= 23; p += 6) if (Math.abs(a + s) < 10.5) stud(a + s, p)
+  }
+  for (const p of [-15.5, 23.5]) for (let a = -9.9; a < 10.3; a += 0.7) stud(a, p)
+  // Two service hatches with hinges and a latch
+  for (const a of [-8.75, 5.25]) {
+    plate('dark', a, 4, [0.5, 0.012, 0.34], 1.5)
+    plate('hull', a, 4, [0.46, 0.03, 0.3], 0.97)
+    for (const x of [-0.13, 0.13]) kit.add('metal', cylinder(0.018, 0.018, 0.09, 10).rotateZ(Math.PI / 2), 0.8, skin(a, 4, 0.045).multiply(put(x, 0, -0.165)))
+    kit.add('paint', cylinder(0.035, 0.035, 0.02, 18), 1, skin(a, 4, 0.055).multiply(put(0, 0, 0.09)))
+    kit.box('metal', [0.09, 0.014, 0.016], skin(a, 4, 0.07).multiply(put(0, 0, 0.09)), 0.6)
+  }
+  // Louvres over a heat exchanger
+  plate('dark', -1.75, 4, [0.56, 0.01, 0.34], 1)
+  for (let i = 0; i < 8; i++) kit.box('metal', [0.52, 0.012, 0.032], skin(-1.75, 4, 0.05).multiply(put(0, 0, -0.145 + i * 0.041, 0.6)), 1.05)
+  // The fixture a robot arm takes hold of: a plate, a pin on three legs, and the mark it aims at
+  kit.add('dark', cylinder(0.15, 0.16, 0.016, 32), 1.6, skin(1.75, 4, 0.036)).add('metal', new THREE.TorusGeometry(0.135, 0.012, 6, 32).rotateX(Math.PI / 2), 1, skin(1.75, 4, 0.048))
+  kit.add('foil', cylinder(0.014, 0.02, 0.14, 10), 1, skin(1.75, 4, 0.11))
+  for (let i = 0; i < 3; i++) kit.box('metal', [0.11, 0.014, 0.022], skin(1.75, 4, 0.052).multiply(new THREE.Matrix4().makeRotationY((i * 2 * Math.PI) / 3)).multiply(put(0.06, 0, 0)), 1)
+  plate('dark', 2.7, 4, [0.09, 0.02, 0.09], 0.8, 0.045)
+  // Two small radiators, a junction box and the cable between them
+  for (const a of [-5.25, 8.75]) {
+    plate('metal', a, 4, [0.54, 0.014, 0.36], 0.8)
+    for (let i = 0; i < 6; i++) plate('hull', a - 1.02 + i * 0.41, 4, [0.07, 0.026, 0.32], 0.94, 0.042)
+  }
+  for (const a of [-3.9, 3.95]) plate('metal', a, 12, [0.13, 0.06, 0.12], 0.9, 0.05).add('foil', cylinder(0.02, 0.02, 0.03, 10), 1, skin(a, 12, 0.09))
+  // Handrails for spacewalks
+  for (const [a0, a1] of [[-9.9, -7.6], [-3, -0.5], [4.1, 6.4]]) {
+    const at = (a: number, out: number) => new THREE.Vector3().setFromMatrixPosition(skin(a, 19.5, out))
+    kit.rod('foil', at(a0, 0.1), at(a1, 0.1), 0.014, '#ffcf70', 8)
+    for (const a of [a0, a1]) kit.rod('metal', at(a, 0.02), at(a, 0.1), 0.012, 0.9, 6)
+  }
   // Ribbon windows facing the hub
   kit.add('dark', arc(shell(RING_R, 0, 164, 188, TUBE + 0.02, TUBE - 0.02, 4), -BAY + 1, BAY - 1, 16), 0.45)
   for (let a = -BAY + 1.9; a < BAY - 1.7; a += 1.02) {

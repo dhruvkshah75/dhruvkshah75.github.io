@@ -1,10 +1,10 @@
 import '@fontsource-variable/hubot-sans/wdth.css'
 import './style.css'
-import { createTimeline, splitText, stagger, waapi, type Timeline } from 'animejs'
+import { createTimeline, splitText, type Timeline } from 'animejs'
 import * as THREE from 'three'
 import { clock, createDeck, pace, reduced } from '../deck.ts'
-import { elastic } from '../elastic.ts'
-import { CONTACT, EXPERIENCE, FIRST_PROJECT, modelView, placeOf, poseFor } from './poses.ts'
+import { near } from './gear/gear.ts'
+import { FIRST_PROJECT, modelView, placeOf, poseFor } from './poses.ts'
 import { createWorld, type Pose, type World } from './world.ts'
 
 const $ = <T extends Element = HTMLElement>(q: string, from: ParentNode = document) => from.querySelector<T>(q)!
@@ -20,7 +20,8 @@ document.body.prepend(canvas)
 await Promise.all(['600', '700', '800'].map((w) => document.fonts.load(`${w} 20px "Hubot Sans Variable"`))).catch(() => {})
 let world: World
 try {
-  world = createWorld(canvas, Math.min(innerWidth, innerHeight) < 600)
+  if (location.search === '?plain') throw new Error('Shown without scenes')
+  world = createWorld(canvas, Math.min(innerWidth, innerHeight) < 600, matchMedia('(pointer: coarse)').matches)
 } catch (error) {
   // No WebGL: the page still reads top to bottom as a plain document.
   html.classList.remove('js')
@@ -28,6 +29,15 @@ try {
   throw error
 }
 const { pose, pointer } = world
+// When a tablet takes its graphics memory back, the page starts over once it is returned. If that happens again within a
+// minute there is not enough of it, and the page does without scenes.
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault()
+  const last = Number(sessionStorage.getItem('lost'))
+  sessionStorage.setItem('lost', String(Date.now()))
+  if (Date.now() - last < 60_000) location.replace(`?plain${location.hash}`)
+})
+canvas.addEventListener('webglcontextrestored', () => location.reload())
 const aspect = () => innerWidth / innerHeight
 const tall = () => aspect() < 0.85
 /** The scene for a page in this window, with a project's drawing in the space its words leave. */
@@ -36,7 +46,7 @@ function framed(page: number) {
   if (!title) return poseFor(page, aspect(), tall() && copy ? [0, 1, 0.07, copy.offsetTop / innerHeight] : undefined)
   const rem = parseFloat(getComputedStyle(html).fontSize), top = links.offsetTop + links.offsetHeight
   // Notes stand to the right of the drawing, or below it on a phone. The active one slides out 1.3rem, and its number stands out by another one.
-  const room = tall() ? [0, innerWidth, top, notes.offsetTop] : [title.offsetLeft * 0.7, notes.offsetLeft - 2.9 * rem, title.offsetTop + top + 0.4 * rem, facts.offsetTop]
+  const room = tall() ? [0, innerWidth, top, notes.offsetTop] : [title.offsetLeft * 0.7, notes.offsetLeft - 2.9 * rem, title.offsetTop + top + 0.2 * rem, facts.offsetTop - 2.2 * rem]
   return poseFor(page, aspect(), room.map((v, i) => v / (i < 2 ? innerWidth : innerHeight)))
 }
 
@@ -101,6 +111,9 @@ function showKey(page: number) {
 
 function travel(to: number, from: number, instant: boolean) {
   const target = framed(to)
+  stir()
+  on = -1
+  pointer.on = false
   html.style.setProperty('--dir', to > from ? '-1' : '1')
   showKey(to)
   playing?.cancel()
@@ -179,22 +192,29 @@ const lines = new Map(pages.map((p) => [p, $$('.copy > :not(h2), .title > :is(.l
 for (const list of lines.values()) for (const el of list) el.classList.add('rise')
 for (const el of $$('.notes li, .axis')) el.classList.add('rise')
 
+/**
+ * Plays things in one after the other, from `from` to how they normally look. They are switched on before they play: Safari
+ * used to lose the last one of every row, a letter or a whole note, at the end of its animation.
+ */
+function reveal(all: HTMLElement[], from: Keyframe, duration: number, each: number, start = 0) {
+  all.forEach((el, i) => {
+    el.style.opacity = '1'
+    el.animate([{ opacity: 0, ...from }, { opacity: 1, transform: 'none' }], { duration, delay: start + i * each, easing: 'cubic-bezier(.2, .9, .3, 1)', fill: 'backwards' })
+  })
+}
 function show(page: HTMLElement) {
   if (reduced.matches) return
   const heading = [...titles].find(([h]) => page.contains(h))
-  if (heading) waapi.animate(heading[1], { transform: ['scaleX(0)', 'scaleX(1)'], opacity: [0, 1], duration: 620, delay: stagger(26), ease: 'out(3)' })
-  waapi.animate(lines.get(page)!, { transform: ['translateY(1.1rem)', 'translateY(0)'], opacity: [0, 1], duration: 760, delay: stagger(85, { start: heading ? 240 : 0 }), ease: 'out(3)' })
-  // Then a marker goes over the words that matter.
-  const key = $$('mark', page)
-  if (key.length) waapi.animate(key, { backgroundSize: ['0% 0.42em', '100% 0.42em'], duration: 640, delay: stagger(150, { start: 950 }), ease: 'inOut(2)' })
+  if (heading) reveal(heading[1], { transform: 'scaleX(0)' }, 620, 26)
+  reveal(lines.get(page)!, { transform: 'translateY(1.1rem)' }, 760, 85, heading ? 240 : 0)
   // Notes are laid down one by one, each opening from the edge that faces the drawing.
-  const notes = $$('.notes li, .title .axis', page)
-  if (notes.length)
-    waapi.animate(notes, {
-      transform: ['perspective(70rem) rotateY(82deg)', 'perspective(70rem) rotateY(0deg)'], opacity: [0, 1], duration: 820, delay: stagger(170), ease: 'out(3)',
-      // Flat on the paper again, and nothing special to the browser any more
-      onComplete: () => notes.forEach((n) => n.style.removeProperty('transform')),
-    })
+  reveal($$('.notes li, .title .axis', page), { transform: 'perspective(70rem) rotateY(82deg)' }, 820, 170)
+  // Last, a marker goes over the words that matter.
+  $$('mark', page).forEach((m, i) => {
+    const drawn = '100% 0.42em'
+    m.style.backgroundSize = drawn
+    m.animate([{ backgroundSize: '0% 0.42em' }, { backgroundSize: drawn }], { duration: 640, delay: 950 + i * 150, easing: 'ease-in-out', fill: 'backwards' })
+  })
 }
 
 const next = $('.next'), nextName = $('.next-name'), index = $$('.index a')
@@ -205,7 +225,7 @@ const deck = createDeck({
     if (stale) Object.assign(pose, framed(i))
     stale = false
     const machine = world.gears[i - FIRST_PROJECT]
-    if (machine) play(0)
+    if (machine) play(0, points[i].length)
     // Still scenes stand still in the middle of what they do, not before it.
     if (reduced.matches) clock.skip((time, dt) => world.update(time, dt, false))
     show(page)
@@ -216,29 +236,28 @@ const deck = createDeck({
   },
 })
 
-const stretchRole = elastic($('.role'))
-
-// ---- A project's notes: the machine acts out one after the other. A marker runs along the heading of the one
-// it is at, and a line leads from that note to the part of the machine that shows it.
+// ---- A project's notes: the machine acts out one after the other, and then stands still. The heading of the one it is at
+// is marked, and a line leads from that note to the part of the machine that shows it.
 
 const points = pages.map((p) => $$('.notes li', p))
 let point = 0, spent = 0, held = -1
-function play(k: number) {
+/** How many more notes the machine acts out before it stands still. */
+let turns = 0
+function play(k: number, more = 1) {
   const machine = world.gears[deck.index - FIRST_PROJECT]
   if (!machine) return
   point = k
   spent = 0
+  turns = reduced.matches && clock.awake <= 0 ? 0 : more
+  stir()
   machine.play(k)
-  points[deck.index].forEach((li, i) => {
-    li.classList.toggle('is-lit', i === k)
-    li.style.setProperty('--done', '0')
-  })
+  points[deck.index].forEach((li, i) => li.classList.toggle('is-lit', i === k))
 }
 for (const list of points)
   list.forEach((li, i) => {
     const hold = () => {
       held = i
-      if (point !== i) play(i)
+      if (point !== i || !turns) play(i)
     }
     li.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && hold())
     li.addEventListener('pointerleave', () => (held = -1))
@@ -250,9 +269,15 @@ for (const list of points)
     })
   })
 function act(dt: number) {
+  if (!dt) return void (turns = 0) // someone who asked for less motion has seen enough
   const { seconds } = world.gears[deck.index - FIRST_PROJECT]
-  if ((spent += dt) > seconds[point]) play(held >= 0 ? held : (point + 1) % seconds.length)
-  points[deck.index][point].style.setProperty('--done', (spent / seconds[point]).toFixed(3))
+  if ((spent += dt) > seconds[point]) {
+    if (turns > 1 && held < 0) play((point + 1) % seconds.length, turns - 1)
+    else {
+      turns = 0
+      spent = seconds[point]
+    }
+  }
 }
 
 // ---- Things pinned to the scene
@@ -284,7 +309,7 @@ const leader = () => {
     /** From the side of `el` to a point on screen; `drawn` is how much of the line is there. */
     draw(el: Element, to: { x: number; y: number }, drawn: number, hot: boolean) {
       const box = el.getBoundingClientRect(), left = box.left + box.width / 2 < to.x
-      const x = left ? box.right + 10 : box.left - 10, y = box.top + Math.min(box.height / 2, 14), knee = x + (left ? 1 : -1) * Math.min(46, Math.abs(to.x - x) * 0.4)
+      const x = left ? box.right + 10 : box.left - 10, y = box.top + box.height / 2, knee = x + (left ? 1 : -1) * Math.min(46, Math.abs(to.x - x) * 0.4)
       path.setAttribute('d', `M${x} ${y}H${knee}L${to.x} ${to.y}`)
       path.style.strokeDashoffset = String(1 - drawn)
       end.setAttribute('x', String(to.x - 3.5))
@@ -346,8 +371,8 @@ function pinParts(over: number) {
 const layers = $$('.layer')
 let layer = -1
 layers.forEach((el, i) => {
-  for (const type of ['pointerenter', 'focus']) el.addEventListener(type, () => (layer = i))
-  for (const type of ['pointerleave', 'blur']) el.addEventListener(type, () => (layer = -1))
+  for (const type of ['pointerenter', 'focus']) el.addEventListener(type, () => ((layer = i), stir()))
+  for (const type of ['pointerleave', 'blur']) el.addEventListener(type, () => ((layer = -1), stir()))
 })
 function pinLayers() {
   world.satellite.pulled = layer
@@ -357,40 +382,53 @@ function pinLayers() {
     if (tall()) return
     const p = world.toScreen(world.satellite.edge(i))
     // The words keep still while their section moves.
-    if (!el.style.top || pinned !== 1) el.style.top = `${p.y - 14}px`
+    if (!el.style.top || pinned !== 1) el.style.top = `${p.y - $('dt', el).offsetHeight / 2}px`
     lead[i].draw($('dt', el), p, 1 - drawnAt(i), i === layer)
   })
 }
 
 // The ship you are reading about lets go of its port for a moment; pointing at a way to get in touch docks the visitor.
 $$('.job').forEach((el, i) => {
-  el.addEventListener('pointerenter', () => ((world.called = i), el.classList.add('is-hot')))
-  el.addEventListener('pointerleave', () => ((world.called = -1), el.classList.remove('is-hot')))
+  el.addEventListener('pointerenter', () => ((world.called = i), el.classList.add('is-hot'), stir(1500)))
+  el.addEventListener('pointerleave', () => ((world.called = -1), el.classList.remove('is-hot'), stir(1500)))
 })
 for (const a of $$('.contact .link')) {
-  for (const type of ['pointerenter', 'focus']) a.addEventListener(type, () => (world.contact = true))
-  for (const type of ['pointerleave', 'blur']) a.addEventListener(type, () => (world.contact = false))
+  for (const type of ['pointerenter', 'focus']) a.addEventListener(type, () => ((world.contact = true), stir(1500)))
+  for (const type of ['pointerleave', 'blur']) a.addEventListener(type, () => ((world.contact = false), stir(1500)))
 }
 
 // ---- Input
 
-let mouse = false
-addEventListener('pointermove', (e) => {
-  pointer.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2)
-  pointer.on = true
-  mouse = e.pointerType === 'mouse'
-})
-const letGo = (e: PointerEvent) => {
-  if (e.type === 'pointerleave' || e.pointerType !== 'mouse') pointer.on = mouse = false
+/** What the mouse is on: a letter of the name, a piece of the ring, the machine, the swarm. Only that reacts, and only then is anything drawn. */
+let mouse = false, on = -1
+function pointAt(what: number, ms = 800) {
+  if (what < 0 && on < 0) return
+  // The name and the swarm follow the pointer, a piece or a machine only has to know that it is meant.
+  if (what !== on || deck.index === 0 || deck.index === pages.length - 1) stir(ms)
+  if (what >= 0 && on < 0 && world.gears[deck.index - FIRST_PROJECT] && !turns && !reduced.matches) play((point + 1) % points[deck.index].length)
+  on = what
 }
-addEventListener('pointerup', letGo)
-addEventListener('pointercancel', letGo)
-document.addEventListener('pointerleave', letGo)
+addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return
+  mouse = true
+  pointer.set((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2)
+  if (deck.busy) return
+  const at = deck.index, front = at - FIRST_PROJECT
+  if (at === 0) pointAt(name.contains(e.target as Node) ? 0 : -1, 500)
+  else if (at === 2) pointAt(world.hover(true))
+  else if (world.gears[front]) pointAt(onDrawing(front) ? front : -1)
+  else if (at === pages.length - 1) pointAt(Math.abs(pointer.y - 0.3) < 0.35 ? 0 : -1, 1600)
+  pointer.on = on >= 0
+})
+document.addEventListener('pointerleave', () => {
+  mouse = pointer.on = false
+  pointAt(-1)
+})
 
 document.addEventListener('click', (e) => {
-  const on = e.target as Element
-  if (on.closest('.next')) deck.index === pages.length - 1 ? deck.go(0) : deck.step(1)
-  else if (on.closest('a, button, .title, .notes, .facts, .key, .copy') || deck.busy) return
+  const el = e.target as Element
+  if (el.closest('.next')) deck.index === pages.length - 1 ? deck.go(0) : deck.step(1)
+  else if (el.closest('a, button, .title, .notes, .facts, .key, .copy') || deck.busy) return
   else if (world.gears[deck.index - FIRST_PROJECT]) play((point + 1) % points[deck.index].length)
   else if (deck.index === 2) {
     const i = world.hover(true)
@@ -400,8 +438,8 @@ document.addEventListener('click', (e) => {
 /** A label under the pointer or in focus stands for its module. */
 let named = -1
 labels.forEach((a, i) => {
-  for (const type of ['pointerenter', 'focus']) a.addEventListener(type, () => (named = i))
-  for (const type of ['pointerleave', 'blur']) a.addEventListener(type, () => (named = -1))
+  for (const type of ['pointerenter', 'focus']) a.addEventListener(type, () => ((named = i), stir()))
+  for (const type of ['pointerleave', 'blur']) a.addEventListener(type, () => ((named = -1), stir()))
 })
 
 // ---- Every frame
@@ -434,30 +472,61 @@ function layout() {
     c.at = ((b.left + b.width / 2) / innerWidth) * 0.94 + (1 - (b.top + b.height / 2) / innerHeight) * 0.06
   }
   pinned = -1
+  stir(100)
 }
 addEventListener('resize', layout)
+document.addEventListener('visibilitychange', () => document.hidden || stir(50))
+
+/** The line under the way to the next page fills as you scroll. */
+let pulling = false
+function showPull() {
+  const pull = Math.max(0, deck.pull)
+  next.style.setProperty('--pull', pull.toFixed(3))
+  pulling = pull > 0.004
+  if (pulling) requestAnimationFrame(showPull)
+}
+for (const type of ['wheel', 'touchmove']) addEventListener(type, () => pulling || showPull(), { passive: true })
+
+// ---- Drawing. The scene is only drawn while it changes: during a move, while a machine is at work, and for a moment after
+// something was pointed at. A few last pictures are added up into one fine one, and then nothing runs at all.
+
+let running = false, until = 0, rested = 0, flow = 1
+/** Something is about to change: draw for at least so many milliseconds. */
+function stir(ms = 800) {
+  until = Math.max(until, performance.now() + ms)
+  if (running) return
+  running = true
+  last = performance.now() - 16
+  world.renderer.setAnimationLoop(frame)
+}
 
 let last = 0
 let pinned = -1
-// If this machine cannot keep up, trade sharpness for smoothness.
-const keepPace = pace(() => world.ease(0.84))
+// What a machine cannot keep up with on the move says nothing about a page at rest, and the other way round.
+const atRest = pace((less) => world.ease(less)), onTheMove = pace((less) => world.ease(less))
 function frame(ms: number) {
-  const gap = (ms - last) / 1000, dt = clock.tick(Math.min(gap, 0.1))
-  last = ms
   const at = deck.index, settled = !!pages[at]?.classList.contains('is-on')
+  const front = at - FIRST_PROJECT, machine = world.gears[front], acting = settled && !!machine && turns > 0
+  // A move gets up to some seventy pictures a second, also on screens that ask for twice as many. Thirty do for a machine at work.
+  const due = acting && ms > until ? 31 : 12.5
+  if (ms - last < due) return
+  const gap = (ms - last) / 1000
+  last = ms
+  // What sways or turns by itself winds down once a page has opened.
+  flow = settled && !acting ? near(flow, 0, 3.5, gap) : 1
+  const dt = clock.tick(Math.min(gap, 0.1), flow)
   since = settled ? since + (reduced.matches ? 1 : dt) : 0
+  const busy = !settled || acting || ms < until || since < 2.2 || (flow > 0.02 && !reduced.matches) || (at === pages.length - 1 && since < 4)
+  rested = busy ? 0 : rested + 1
   // On the drawing of the ring one piece turns real; on a project's own page the machine does.
-  const front = at - FIRST_PROJECT, machine = world.gears[front]
-  const over = machine ? world.hover(false, settled && mouse && onDrawing(front) ? front : -1) : world.hover(mouse && settled && at === 2, settled && at === 2 ? named : -1)
+  const over = machine ? world.hover(false, settled && mouse && on >= 0 ? front : -1) : world.hover(mouse && settled && at === 2, settled && at === 2 ? named : -1)
   html.style.cursor = over >= 0 ? 'pointer' : ''
-  world.focusing = settled && ((mouse && at === 0 && name.matches(':hover')) || (at === 1 && layer >= 0) || ((at === EXPERIENCE || at === CONTACT) && !!document.querySelector('.job:hover, .contact .link:hover')))
-  if (at === 0 && settled) stretchRole()
-  if (settled && machine) act(dt)
-  world.nudge = deck.pull
-  next.style.setProperty('--pull', Math.max(0, deck.pull).toFixed(3))
+  if (acting) act(dt)
   // Before drawing: a change of resolution empties the canvas.
-  if (settled) keepPace(gap)
-  world.update(clock.time, dt)
+  world.settled = settled
+  if (acting) atRest(gap, due / 1000)
+  else if (!settled && ms > 3000) onTheMove(gap)
+  world.update(clock.time, rested ? 0 : dt, true, rested)
   ink()
 
   if (at === 0 && (settled || pinned !== 0)) pinHero()
@@ -468,6 +537,10 @@ function frame(ms: number) {
   pin.style.display = pointing ? '' : 'none'
   if (pointing) pinNote(front, dt)
   if (settled) pinned = at
+  if (rested >= (pose.plan === 1 ? 1 : 16)) {
+    running = false
+    world.renderer.setAnimationLoop(null)
+  }
 }
 
 layout()
@@ -475,5 +548,4 @@ layout()
 world.warm()
 deck.start()
 if (reduced.matches) html.classList.add('still')
-world.renderer.setAnimationLoop(frame)
 if (import.meta.env.DEV) Object.assign(window, { world, deck })
