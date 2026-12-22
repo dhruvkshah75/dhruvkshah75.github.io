@@ -76,7 +76,7 @@ A neural image codec written from scratch in PyTorch and C++.
 **Topics:** deep learning, image compression, hyperprior, range coding
 
 - Source code: https://github.com/dhruvkshah75/LatentZip
-- Live demo: https://dhruvkshah75.github.io/LatentZip/demo/
+- Live demo: https://latentzip.vercel.app
 
 ---
 
