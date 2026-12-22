@@ -1,22 +1,6 @@
-# dependencies
-node_modules/
-
-# build output
-dist/
+node_modules
+dist
+.tools
 *.local
-
-# editor / agent tooling
-.agents/
-.claude/
-.vscode/
-.idea/
-
-# logs and env
-*.log
-npm-debug.log*
-.env
-.env.*
-
-# OS files
 .DS_Store
-Thumbs.db
+.claude/skills

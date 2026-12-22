@@ -1,0 +1,1220 @@
+/* Two looks. In space: white on black. On the drawing board: ink on paper. */
+:root {
+  --fg: #eef2f6;
+  --soft: #bcc8d4;
+  --line: rgb(238 242 246 / 0.34);
+  --accent: #8fcaff;
+  --pad: clamp(1.25rem, 4.6vw, 7rem);
+  color-scheme: dark;
+  /* Type follows the window, so every page fits on one screen. */
+  font-size: clamp(12px, min(1.11vw, 1.95vh), 26px);
+}
+.is-paper,
+.parts,
+.project {
+  --fg: #10265c;
+  --soft: #22326a;
+  --line: #8ea0c8;
+  --accent: #1c4fd0;
+}
+@media (max-width: 700px) {
+  :root {
+    font-size: clamp(11px, min(3.9vw, 1.83vh), 19px);
+    --pad: 1.4rem;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+}
+html {
+  background: #000;
+  color: var(--fg);
+  font-family: 'Hubot Sans Variable', system-ui, sans-serif;
+  font-weight: 400;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.deck,
+.deck body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+ul {
+  list-style: none;
+  padding: 0;
+}
+a {
+  color: inherit;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0.35em;
+  border-radius: 0.2em;
+}
+.page:focus {
+  outline: none;
+}
+h1,
+h2,
+.role,
+.closing {
+  font-stretch: 125%;
+  text-wrap: balance;
+}
+h2 {
+  font-size: 3.3rem;
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.014em;
+}
+h3 {
+  font-size: 1.16rem;
+  font-weight: 680;
+  font-stretch: 112%;
+  line-height: 1.22;
+}
+.word {
+  white-space: nowrap;
+}
+.char {
+  display: inline-block;
+  transform-origin: 0 50%;
+}
+
+.scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.skip {
+  position: fixed;
+  z-index: 9;
+  left: 1rem;
+  top: -4rem;
+  padding: 0.6rem 1rem;
+  background: var(--fg);
+  color: #000;
+}
+.skip:focus {
+  top: 1rem;
+}
+
+/* ---- Links: the line under a word folds up into two latches that close round it. */
+.link {
+  position: relative;
+  display: inline-block;
+  padding: 0.36em 0.6em;
+  font-weight: 640;
+  text-decoration: none;
+  transition: color 0.3s;
+}
+.link::before,
+.link::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 50%;
+  height: 0;
+  border: 0 solid currentColor;
+  border-bottom-width: 1.5px;
+  transition: height 0.26s cubic-bezier(0.3, 0, 0.2, 1), width 0.3s cubic-bezier(0.3, 0, 0.2, 1) 0.16s, border-width 0s 0.28s;
+  pointer-events: none;
+}
+.link::before {
+  left: 0;
+}
+.link::after {
+  right: 0;
+}
+.link:is(:hover, :focus-visible)::before,
+.link:is(:hover, :focus-visible)::after {
+  width: 0.42em;
+  height: 100%;
+  border-width: 2px;
+  transition: width 0.24s cubic-bezier(0.3, 0, 0.2, 1), height 0.42s cubic-bezier(0.2, 1.5, 0.4, 1) 0.14s, border-width 0s 0.12s;
+}
+.link::before,
+.link:is(:hover, :focus-visible)::before {
+  border-right-width: 0;
+}
+.link::after,
+.link:is(:hover, :focus-visible)::after {
+  border-left-width: 0;
+}
+.link > span {
+  display: inline-block;
+  transition: transform 0.42s cubic-bezier(0.2, 1.5, 0.4, 1) 0.1s;
+}
+.link:is(:hover, :focus-visible) {
+  color: var(--accent);
+}
+.link:is(:hover, :focus-visible) > span {
+  transform: scale(1.05);
+}
+.link:active > span {
+  transform: scale(0.97);
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.7rem;
+  margin-left: -0.6em;
+}
+
+/* ---- Header */
+.top {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem 2rem;
+  flex-wrap: wrap;
+  padding: 1.4rem var(--pad);
+}
+.deck .top {
+  position: fixed;
+  inset: 0 0 auto;
+}
+/* A little shade behind the menu, except on paper */
+.deck .top::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -1.5rem;
+  background: linear-gradient(rgb(0 3 9 / 0.86), rgb(0 3 9 / 0.62) 45%, transparent);
+  pointer-events: none;
+  opacity: var(--shade, 1);
+}
+.top nav {
+  display: flex;
+  gap: 0.9rem;
+  margin-right: -0.6em;
+}
+.top nav .link {
+  font-weight: 500;
+  color: var(--fg);
+}
+.top nav .link:not(:hover, :focus-visible, [aria-current])::before,
+.top nav .link:not(:hover, :focus-visible, [aria-current])::after {
+  width: 0;
+}
+.top nav .link::before {
+  transform-origin: 0 100%;
+}
+.brand {
+  font-weight: 700;
+  font-stretch: 125%;
+  text-decoration: none;
+  color: var(--fg);
+  padding: 0.35rem 0;
+  transition: opacity 0.4s;
+}
+[data-page='top'] .brand {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* ---- Pages */
+.page {
+  position: relative;
+  padding: 5.6rem var(--pad) 4.6rem;
+}
+.deck .page {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  color: var(--fg);
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  translate: 0 calc(var(--dir, -1) * 1.6rem);
+  transition: opacity 0.38s ease-in, translate 0.42s cubic-bezier(0.5, 0, 0.9, 0.4), visibility 0s 0.42s;
+}
+.deck .page.is-on {
+  visibility: visible;
+  opacity: 1;
+  translate: none;
+  transition: none;
+}
+.deck .page.is-on :is(a, button, .copy, .title, .notes, .facts, .name, .role, .intro, .layer) {
+  pointer-events: auto;
+}
+/* Words wait for the scene to settle; anime.js brings them in. */
+.deck :is(.rise, .char) {
+  opacity: 0;
+}
+.deck .role .char,
+.still :is(.rise, .char) {
+  opacity: 1;
+}
+
+.lead {
+  font-size: 1.34rem;
+  line-height: 1.4;
+  margin-top: 1rem;
+  text-wrap: pretty;
+}
+.copy p {
+  text-wrap: pretty;
+}
+.copy .links {
+  margin-top: 1.8rem;
+}
+
+/* ---- Start */
+.hero h1 {
+  font-size: 13vw;
+  line-height: 0.95;
+}
+.deck .name {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  color: transparent;
+  font-size: 4vw;
+}
+.role {
+  font-size: 4.5rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.deck .role {
+  position: absolute;
+  left: var(--pad);
+  bottom: 3.6rem;
+  font-stretch: 100%;
+  cursor: default;
+}
+.deck .intro {
+  position: absolute;
+  left: 58%;
+  bottom: 3.7rem;
+  width: 25rem;
+}
+.tagline {
+  text-wrap: balance;
+  font-size: 1.36rem;
+  font-weight: 660;
+  font-stretch: 112%;
+  line-height: 1.3;
+}
+.intro p + p {
+  margin-top: 0.3rem;
+  font-size: 1.08rem;
+}
+/* The Earth is dimmed a little more where words lie on it. */
+.deck .hero::after {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 55% 0 0;
+  background: linear-gradient(transparent, rgb(0 8 20 / 0.45) 75%);
+  pointer-events: none;
+}
+
+/* ---- About */
+.deck :is(.about, .experience, .contact) {
+  display: grid;
+  align-content: center;
+}
+.about .copy {
+  width: min(100%, 30rem);
+}
+mark {
+  color: #fff;
+  font-weight: 680;
+  background: linear-gradient(rgb(72 140 226 / 0.62), rgb(72 140 226 / 0.62)) 0 88% / 100% 0.42em no-repeat;
+}
+.deck mark {
+  background-size: 0 0.42em;
+}
+.still mark {
+  background-size: 100% 0.42em;
+}
+.about .copy > p:not(.lead) {
+  margin-top: 0.95rem;
+  font-size: 1.08rem;
+  color: #d5dee7;
+}
+.stack {
+  margin-top: 1.9rem;
+}
+dt {
+  color: var(--soft);
+}
+.stack dt {
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-stretch: 118%;
+  color: var(--fg);
+  transition: color 0.3s;
+}
+.stack ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.9rem;
+}
+.stack li {
+  font-size: 1.08rem;
+}
+.layer {
+  outline-offset: 0.5rem;
+}
+.layer.is-hot dt {
+  color: var(--accent);
+}
+@media (min-aspect-ratio: 0.85) {
+  .deck .about h2 {
+    font-size: 4rem;
+  }
+  .deck .about .copy {
+    width: 34.500rem;
+  }
+  .deck .about .lead {
+    margin-top: 1.2rem;
+    font-size: 1.66rem;
+    font-weight: 560;
+    line-height: 1.34;
+  }
+  .deck .about .copy > p:not(.lead) {
+    margin-top: 1.15rem;
+    font-size: 1.36rem;
+    line-height: 1.52;
+  }
+  .deck .stack {
+    margin: 0;
+  }
+  .deck .layer {
+    position: absolute;
+    right: calc(var(--pad) + 0.6rem);
+    top: 0;
+    width: 15rem;
+  }
+}
+
+/* ---- The drawing of the whole station */
+.deck .parts {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  padding: 0;
+}
+.deck :is(.parts, .project)::before {
+  content: '';
+  position: fixed;
+  inset: 0.8rem;
+  border: 1px solid var(--line);
+  pointer-events: none;
+}
+.parts .copy {
+  width: 27rem;
+}
+.parts h2 {
+  font-size: 3rem;
+}
+.parts .lead {
+  color: var(--soft);
+}
+.labels a {
+  text-decoration: none;
+  display: block;
+}
+.labels strong {
+  font-size: 1.62rem;
+  font-weight: 720;
+  font-stretch: 118%;
+  line-height: 1.2;
+  padding: 0 0.12em;
+  margin-left: -0.12em;
+  /* A highlighter, drawn along the name */
+  background: linear-gradient(var(--ink), var(--ink)) 0 92% / 0 0.72em no-repeat;
+  transition: background-size 0.45s cubic-bezier(0.3, 0, 0.1, 1);
+}
+.labels span {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--soft);
+  line-height: 1.36;
+}
+.labels a:is(.is-hot, :focus-visible) strong {
+  background-size: 100% 0.72em;
+}
+.labels li {
+  transition: opacity 0.35s;
+}
+.deck .labels.is-choosing a:not(.is-hot) {
+  opacity: 0.38;
+}
+.deck .labels a {
+  transition: opacity 0.35s;
+}
+@media (min-aspect-ratio: 0.85) {
+  .deck .labels li {
+    position: absolute;
+    width: 14.2rem;
+    left: calc(var(--pad) * 0.7);
+    text-align: left;
+  }
+  .deck .labels li:nth-child(n + 4) {
+    left: auto;
+    right: calc(var(--pad) * 0.3 + 2rem);
+  }
+  .deck .labels li:is(:nth-child(1), :nth-child(6)) {
+    top: 15%;
+  }
+  .deck .labels li:is(:nth-child(2), :nth-child(5)) {
+    top: 46%;
+  }
+  .deck .labels li:is(:nth-child(3), :nth-child(4)) {
+    top: 76%;
+  }
+}
+.leaders {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+}
+.leaders path {
+  stroke: #5f78b4;
+  stroke-width: 1.2;
+  stroke-dasharray: 1;
+  transition: stroke 0.25s, stroke-width 0.25s;
+}
+.leaders rect {
+  fill: #10265c;
+  transition: opacity 0.2s;
+}
+.leaders text {
+  font: 760 13px 'Hubot Sans Variable', sans-serif;
+  fill: #10265c;
+  text-anchor: middle;
+}
+.leaders .pin rect {
+  fill: var(--ink);
+  stroke: #10265c;
+  stroke-width: 1.5;
+}
+.leaders path.is-hot {
+  stroke: #10265c;
+  stroke-width: 2.2;
+}
+[data-page='about'] .leaders path {
+  stroke: rgb(238 242 246 / 0.6);
+}
+[data-page='about'] .leaders path.is-hot {
+  stroke: var(--accent);
+}
+[data-page='about'] .leaders rect {
+  fill: var(--fg);
+}
+
+/* The drawing's own small print */
+.deck .strip {
+  position: absolute;
+  left: calc(var(--pad) * 0.7);
+  bottom: 1.6rem;
+  display: flex;
+  border: 1px solid var(--line);
+  font-size: 0.92rem;
+}
+.deck .strip span {
+  padding: 0.2rem 0.7rem;
+}
+.deck .strip span + span {
+  border-left: 1px solid var(--line);
+}
+html:not(.deck) .strip {
+  display: none;
+}
+.deck .parts .copy {
+  background: radial-gradient(closest-side, rgb(244 240 228 / 0.72) 30%, transparent);
+  padding: 2.4rem 1rem;
+}
+
+/* ---- One drawing per project. The title stands on the paper itself, the points are notes pinned beside it. */
+.title {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 1.1rem;
+}
+.axis {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border: 2px solid var(--fg);
+  background: #fdfcf6;
+  font-size: 1.7rem;
+  font-weight: 760;
+  line-height: 1;
+}
+.title h2 {
+  justify-self: start;
+  font-size: 4.5rem;
+  padding: 0 0.06em 0.02em;
+  background: linear-gradient(var(--ink), var(--ink)) 0 86% / 0 0.3em no-repeat;
+  transition: background-size 0.9s cubic-bezier(0.3, 0, 0.1, 1) 0.35s;
+}
+.is-on .title h2 {
+  background-size: 100% 0.3em;
+}
+.title > :is(.lead, .links) {
+  grid-column: 1 / -1;
+}
+.title .lead {
+  margin-top: 0.85rem;
+  max-width: 38rem;
+  font-size: 1.36rem;
+}
+.title .links {
+  margin-top: 0.55rem;
+}
+.notes {
+  display: grid;
+  gap: 1.15rem;
+  counter-reset: note;
+}
+.notes li {
+  position: relative;
+  padding: 0.95rem 1.2rem 1.05rem 1.75rem;
+  counter-increment: note;
+  color: var(--fg);
+  /* A sheet with one corner folded over, and an outline that stops at the fold. The shadow must stay a box shadow:
+     with a drop-shadow filter some graphics cards show a second copy of the text behind the sheet. */
+  --edge: rgb(16 38 92 / 0.42);
+  background:
+    linear-gradient(var(--edge) 0 0) 0 0 / calc(100% - 1.35rem) 1px,
+    linear-gradient(var(--edge) 0 0) 100% 100% / 1px calc(100% - 1.35rem),
+    linear-gradient(var(--edge) 0 0) 0 100% / 100% 1px,
+    linear-gradient(var(--edge) 0 0) 0 0 / 1px 100%,
+    linear-gradient(225deg, transparent 0.95rem, #fdfcf6 0);
+  background-repeat: no-repeat;
+  box-shadow: -0.4rem 0.6rem 1.2rem rgb(16 38 92 / 0.17);
+  transform-origin: 0 50%;
+  cursor: pointer;
+  transition: translate 0.55s cubic-bezier(0.2, 1.3, 0.4, 1), box-shadow 0.4s;
+}
+.notes li::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 1.35rem;
+  height: 1.35rem;
+  background: linear-gradient(225deg, transparent calc(50% - 0.5px), var(--edge) 0 calc(50% + 0.5px), #cbd8ec 0);
+}
+/* The number that ties a note to its place on the drawing */
+.notes li::before {
+  content: counter(note);
+  position: absolute;
+  left: -0.95rem;
+  top: 0.8rem;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 1.5px solid var(--fg);
+  background: #fdfcf6;
+  font-weight: 760;
+  transition: background 0.3s;
+}
+.notes .is-lit::before {
+  background: var(--ink);
+}
+.notes li:is(.is-lit, :hover) {
+  translate: -1.3rem 0;
+  box-shadow: -0.7rem 1.1rem 1.7rem rgb(16 38 92 / 0.26);
+}
+.notes h3 {
+  font-size: 1.24rem;
+}
+/* A marker runs along the heading for as long as the machine acts it out. */
+.notes h3 span {
+  padding: 0 0.1em;
+  margin-left: -0.1em;
+  background: linear-gradient(var(--ink), var(--ink)) 0 86% / calc(var(--done, 0) * 100%) 0.52em no-repeat;
+}
+.notes p {
+  margin-top: 0.3rem;
+  font-size: 1.04rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+/* The parts list */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.1rem;
+}
+.facts > div {
+  display: flex;
+  border: 1.5px solid var(--fg);
+  background: #fdfcf6;
+}
+.facts dt {
+  padding: 0.28rem 0.75rem;
+  background: var(--fg);
+  color: #fff;
+  font-weight: 600;
+}
+.facts ul {
+  display: flex;
+  flex-wrap: wrap;
+}
+.facts li {
+  padding: 0.28rem 0.75rem;
+  font-weight: 600;
+  background: linear-gradient(var(--ink), var(--ink)) 0 100% / 100% 0 no-repeat;
+  transition: background-size 0.3s;
+}
+.facts li + li {
+  border-left: 1px solid var(--line);
+}
+.facts li:hover {
+  background-size: 100% 100%;
+}
+@media (min-aspect-ratio: 0.85) {
+  .deck .title {
+    position: absolute;
+    left: var(--pad);
+    top: 5.3rem;
+  }
+  .deck .notes {
+    position: absolute;
+    right: calc(var(--pad) + 1.2rem);
+    top: 6.2rem;
+    width: 19.500rem;
+  }
+  .deck .facts {
+    position: absolute;
+    left: var(--pad);
+    bottom: 3.7rem;
+    max-width: calc(100% - var(--pad) * 2 - 9rem);
+  }
+}
+
+/* The key plan: which piece of the station this is, and a way to the others */
+.key {
+  display: none;
+}
+@media (min-aspect-ratio: 0.85) {
+  .deck .key {
+    display: block;
+    position: fixed;
+    z-index: 5;
+    right: calc(var(--pad) + 1.2rem);
+    bottom: 2.6rem;
+    width: 6rem;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.4s, visibility 0s 0.4s;
+  }
+  .deck .key.is-on {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.6s 0.7s;
+  }
+}
+.key svg {
+  display: block;
+  overflow: visible;
+}
+.key path {
+  fill: #fdfcf6;
+  stroke: #10265c;
+  stroke-width: 1.6;
+  transition: fill 0.3s, transform 0.4s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+.key a:is(:hover, :focus-visible) path {
+  transform: scale(1.09);
+}
+.key a:is(:hover, :focus-visible, [aria-current]) path {
+  fill: var(--ink);
+}
+.key-letter {
+  font-size: 26px;
+  font-weight: 760;
+  fill: #10265c;
+}
+
+/* Words on the left get a little shade to stand on, and so does the foot of every dark page. */
+.deck :is(.about, .experience, .contact)::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, rgb(0 3 9 / 0.74) 22%, transparent 56%);
+  pointer-events: none;
+}
+.deck :is(.about, .experience, .contact)::after {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: auto 0 0;
+  height: 7rem;
+  background: linear-gradient(transparent, rgb(0 3 9 / 0.7));
+  pointer-events: none;
+}
+
+/* ---- Experience */
+.experience .copy {
+  width: min(100%, 32rem);
+}
+.job {
+  position: relative;
+  margin-top: 1.7rem;
+  padding-left: 1.3rem;
+  border-left: 3px solid var(--line);
+  transition: border-color 0.3s;
+}
+.job.is-hot {
+  border-color: var(--accent);
+}
+.job .kind {
+  color: var(--accent);
+  font-weight: 600;
+}
+.job h3 {
+  font-size: 1.5rem;
+}
+.job .place {
+  font-weight: 600;
+  margin-top: 0.1rem;
+}
+.job > p:last-child {
+  margin-top: 0.4rem;
+  color: #d5dee7;
+}
+
+/* ---- Contact: the words in the clear sky, above the station */
+@media (min-aspect-ratio: 0.85) {
+  .deck .contact {
+    align-content: start;
+    padding-top: 8rem;
+  }
+}
+.contact h2 {
+  font-size: 4.7rem;
+}
+.contact .copy {
+  width: min(100%, 33rem);
+}
+.contact .lead {
+  font-size: 1.5rem;
+}
+.contact .link {
+  font-size: 1.36rem;
+}
+
+/* ---- Footer */
+.end {
+  text-align: center;
+}
+.closing {
+  font-size: 2.1rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.end .links {
+  justify-content: center;
+  margin: 1.2rem 0 0;
+}
+.deck .end {
+  display: grid;
+  align-content: end;
+  padding-bottom: 4rem;
+}
+.deck .end::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 62% 0 0;
+  background: linear-gradient(transparent, rgb(0 6 16 / 0.78) 62%);
+}
+
+/* ---- Index of pages, at the edge */
+.index {
+  display: none;
+}
+@media (min-width: 900px) {
+  .deck .index {
+    position: fixed;
+    z-index: 5;
+    right: 1.15rem;
+    top: 50%;
+    translate: 0 -50%;
+    display: grid;
+    justify-items: end;
+    color: var(--fg);
+  }
+}
+.index a {
+  position: relative;
+  width: 2.2rem;
+  height: 1.35rem;
+}
+.index a::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 0.75rem;
+  height: 2px;
+  background: currentColor;
+  opacity: 0.45;
+  transition: width 0.4s cubic-bezier(0.2, 1.4, 0.4, 1), opacity 0.3s;
+}
+.index a:is(:hover, :focus-visible, [aria-current])::before {
+  width: 1.7rem;
+  opacity: 1;
+}
+.index span {
+  position: absolute;
+  right: 2.3rem;
+  top: 50%;
+  translate: 0.4rem -50%;
+  padding: 0.15rem 0.55rem;
+  background: var(--fg);
+  color: #000;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, translate 0.3s;
+}
+.index.is-paper span {
+  color: #fff;
+}
+.index a:is(:hover, :focus-visible) span {
+  opacity: 1;
+  translate: none;
+}
+
+/* ---- Next page. The line fills as you scroll: at the end, the page turns. */
+.next {
+  display: none;
+}
+.deck .next {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  bottom: 1.05rem;
+  translate: -50% 0;
+  padding: 0.25rem 0.5rem;
+  color: var(--fg);
+  font-weight: 600;
+}
+.next::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(var(--pull, 0));
+}
+.next::after {
+  content: '';
+  width: 0.55rem;
+  height: 0.55rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-0.12rem) rotate(45deg);
+  transition: transform 0.4s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.next.is-back::after {
+  transform: translateY(0.12rem) rotate(-135deg);
+}
+.next:hover::after {
+  transform: translateY(0.14rem) rotate(45deg);
+}
+.next.is-back:hover::after {
+  transform: translateY(-0.14rem) rotate(-135deg);
+}
+
+/* ---- Phones and tall windows: the scene above, the words below */
+@media (max-width: 700px), (max-aspect-ratio: 0.85) {
+  h2 {
+    font-size: 2.4rem;
+  }
+  .top {
+    padding-block: 0.8rem;
+  }
+  .top nav {
+    gap: 0.2rem;
+  }
+  .page {
+    padding: 3.6rem var(--pad) 1.6rem;
+  }
+  .deck .brand,
+  .deck .next-name {
+    display: none;
+  }
+  .deck .top {
+    justify-content: center;
+  }
+  .deck :is(.about, .experience, .contact) {
+    align-content: end;
+  }
+  .deck .next {
+    left: auto;
+    right: 0.7rem;
+    bottom: 0.8rem;
+    translate: none;
+    padding: 0.8rem;
+  }
+  .next::after {
+    width: 0.8rem;
+    height: 0.8rem;
+  }
+  .lead {
+    font-size: 1.14rem;
+    margin-top: 0.6rem;
+  }
+  .deck .role {
+    bottom: 11.3rem;
+    font-size: min(2.6rem, 9.1vw);
+  }
+  .deck .intro {
+    left: var(--pad);
+    bottom: 3.1rem;
+    width: calc(100% - var(--pad) * 2 - 1rem);
+  }
+  /* The scene fades out behind the words. */
+  .deck :is(.about, .experience, .contact)::before {
+    content: '';
+    position: fixed;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(transparent calc(var(--words) - 4rem), rgb(0 4 10 / 0.84) calc(var(--words) + 5rem));
+  }
+  .deck :is(.about, .experience, .contact) {
+    padding-bottom: 3.4rem;
+  }
+  .stack {
+    margin-top: 1rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem 1rem;
+  }
+  .stack dt {
+    font-size: 1.08rem;
+  }
+  .parts h2 {
+    font-size: 1.9rem;
+  }
+  .parts .lead {
+    font-size: 1rem;
+    margin-top: 0.3rem;
+  }
+  .deck .parts {
+    align-content: end;
+    justify-content: stretch;
+    text-align: left;
+    padding: 3.6rem var(--pad) 3.2rem;
+  }
+  .deck .parts .copy {
+    width: auto;
+  }
+  .labels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.7rem 1.2rem;
+    margin-top: 1rem;
+  }
+  .labels strong {
+    font-size: 1.24rem;
+  }
+  .labels span {
+    font-size: 0.95rem;
+    line-height: 1.3;
+  }
+  .leaders,
+  .deck .strip {
+    display: none;
+  }
+  .deck .parts .copy {
+    background: none;
+    padding: 0;
+  }
+  /* Title, drawing, notes, parts, links: one column, in that order */
+  .deck .project {
+    display: flex;
+    flex-direction: column;
+    padding: 3.4rem 1.3rem 0.9rem;
+  }
+  .title {
+    flex: 1;
+    align-content: start;
+    column-gap: 0.7rem;
+  }
+  .axis {
+    width: 2.1rem;
+    height: 2.1rem;
+    font-size: 1.2rem;
+  }
+  .title h2 {
+    font-size: 2.6rem;
+  }
+  .title .lead {
+    margin-top: 0.4rem;
+    font-size: 1.08rem;
+  }
+  .title .links {
+    margin: 0.1rem 0 0 -0.6em;
+    gap: 0 0.6rem;
+  }
+  .notes {
+    gap: 0.5rem;
+    margin-left: 0.7rem;
+  }
+  .notes li {
+    padding: 0.5rem 0.9rem 0.55rem 1.3rem;
+  }
+  .notes li:is(.is-lit, :hover) {
+    translate: none;
+  }
+  .notes li::before {
+    left: -0.8rem;
+    top: 0.5rem;
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+  .notes h3 {
+    font-size: 1.1rem;
+  }
+  .notes p {
+    margin-top: 0.1rem;
+    font-size: 1rem;
+    line-height: 1.34;
+  }
+  .facts {
+    margin-top: 0.6rem;
+    padding-right: 2.6rem;
+    gap: 0.35rem;
+    font-size: 0.94rem;
+  }
+  .facts > div {
+    width: 100%;
+  }
+  .facts :is(dt, li) {
+    padding: 0.14rem 0.5rem;
+  }
+  .facts dt {
+    min-width: 5.6rem;
+  }
+  .facts li + li {
+    border-left: 0;
+  }
+  .job {
+    margin-top: 0.9rem;
+    padding-left: 0.9rem;
+  }
+  .job h3 {
+    font-size: 1.2rem;
+  }
+  .contact h2 {
+    font-size: 3.2rem;
+  }
+  .contact .lead {
+    font-size: 1.2rem;
+  }
+  .copy .links {
+    margin-top: 0.9rem;
+    gap: 0.3rem 1rem;
+  }
+  .contact .link {
+    font-size: 1.2rem;
+  }
+  .closing {
+    font-size: 1.6rem;
+  }
+  .deck .end .links {
+    gap: 0.3rem 0.9rem;
+  }
+}
+
+/* Short windows give up their margins first. */
+@media (max-height: 660px) and (min-aspect-ratio: 0.85) {
+  .page {
+    padding: 4rem var(--pad) 1.6rem;
+  }
+}
+
+/* Without the scenes: a plain dark document. */
+html:not(.deck) :is(.index, .key, .axis) {
+  display: none;
+}
+html:not(.deck) :is(.parts, .project) {
+  --fg: #eef2f6;
+  --soft: #bcc8d4;
+  --line: rgb(238 242 246 / 0.34);
+}
+html:not(.deck) .title {
+  display: block;
+}
+html:not(.deck) .notes li {
+  padding: 0.3rem 0;
+  background: none;
+  box-shadow: none;
+  cursor: auto;
+}
+html:not(.deck) .notes li::before,
+html:not(.deck) .notes li::after {
+  display: none;
+}
+html:not(.deck) .notes {
+  gap: 0.6rem;
+  margin: 1.2rem 0;
+}
+html:not(.deck) .facts > div {
+  border: 0;
+  background: none;
+}
+html:not(.deck) .facts dt {
+  padding: 0 0.6rem 0 0;
+  background: none;
+  color: var(--soft);
+}
+html:not(.deck) .facts li {
+  padding: 0 0.6rem 0 0;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
