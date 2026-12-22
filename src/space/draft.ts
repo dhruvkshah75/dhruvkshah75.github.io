@@ -63,6 +63,12 @@ function onPaper(o: THREE.Object3D, src: THREE.Material & { color?: THREE.Color;
         vAt = uv;
         vec4 mv = modelViewMatrix * p;
         gl_Position = projectionMatrix * mv;
+        // What has been put away is only made very small. Its outline would still leave a dot, so it is left out.
+        mat4 whole = modelMatrix;
+        #ifdef USE_INSTANCING
+          whole = whole * instanceMatrix;
+        #endif
+        if (max(length(whole[0].xyz), max(length(whole[1].xyz), length(whole[2].xyz))) < .02) gl_Position = vec4(0., 0., 2., 1.);
         #ifdef DOTS
           gl_PointSize = uSize * uScale / -mv.z;
         #endif

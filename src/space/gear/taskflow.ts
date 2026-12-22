@@ -102,6 +102,11 @@ export const taskflow: BuildGear = (materials, color) => {
     crates.set(id, c)
     return c
   }
+  /** Shrinks something on its way out. It goes before it is so small that only the ink of its outline is left. */
+  const shrink = (body: THREE.Object3D, size: number) => {
+    body.scale.setScalar(size)
+    body.visible = size > 0.12
+  }
   const finished: { body: THREE.Object3D; at: THREE.Vector3; t: number }[] = []
   queue.onDone = (task) => {
     const c = crates.get(task.id)
@@ -198,7 +203,7 @@ export const taskflow: BuildGear = (materials, color) => {
         // Off shift: back down the hatch. A dead one is lost to space.
         bot.gone += dt
         if (!bot.down) bot.body.position.lerpVectors(bot.at, homes[bot.slot], ease(bot.gone / 1.1))
-        bot.body.scale.setScalar(Math.max(0.001, 1 - ease((bot.gone - 0.5) / 0.7)))
+        shrink(bot.body, 1 - ease((bot.gone - 0.5) / 0.7))
         if (bot.gone > 1.2) {
           root.remove(bot.body)
           bots.delete(id)
@@ -218,7 +223,7 @@ export const taskflow: BuildGear = (materials, color) => {
         const f = finished[i]
         f.t += dt
         f.body.position.copy(f.at).add(want.set(0, f.t * f.t * 1.5, -f.t * 2.4))
-        f.body.scale.setScalar(Math.max(0.001, 1 - ease((f.t - 0.3) / 0.8)))
+        shrink(f.body, 1 - ease((f.t - 0.3) / 0.8))
         if (f.t > 1.1) {
           root.remove(f.body)
           finished.splice(i, 1)
