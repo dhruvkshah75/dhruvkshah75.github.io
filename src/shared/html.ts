@@ -1,4 +1,4 @@
-// Small pieces of HTML that both sites are put together from. This runs when the site is built, not in the browser.
+// Small pieces of HTML that the site is put together from. This runs when the site is built, not in the browser.
 import { person, profiles } from './content.ts'
 import { logos } from './logos.ts'
 
@@ -6,21 +6,18 @@ import { logos } from './logos.ts'
 export const link = ({ label, href }: { label: string; href: string }, cls = 'link', of = '') =>
   `<a class="${cls}" href="${href}"${of && ` aria-label="${label}, ${of}"`}${href.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${label}</a>`
 
-export const list = (items: string[], cls = '') => `<ul${cls && ` class="${cls}"`}>${items.map((i) => `<li>${i}</li>`).join('')}</ul>`
+const list = (items: string[]) => `<ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul>`
 
 /** The tech stack: a group for each kind of tool, with everything lined up in the same columns. */
 export const stack = (groups: { label: string; items: string[] }[]) => `<dl class="stack">
         ${groups.map(({ label, items }) => `<div><dt>${label}</dt><dd><ul>${items.map((i) => `<li><svg viewBox="${logos[i].box}" aria-hidden="true"><path d="${logos[i].path}"/></svg>${i}</li>`).join('')}</ul></dd></div>`).join('\n        ')}
       </dl>`
 
-/** What a project is made with, as a row of labels. */
+/** What a project is made with, as one plain line. */
 export const built = (items: string[]) => `<div class="built"><p>Built with</p>${list(items)}</div>`
 
 /** Gives the mark at the end of a heading its own colour. */
 export const ending = (text: string) => text.replace(/[.?]$/, '<span class="end">$&</span>')
-
-/** Wraps each word, so a heading can be moved into place word by word. */
-export const words = (text: string) => text.split(' ').map((w) => `<span class="w"><span>${w}</span></span>`).join(' ')
 
 /** The place for a project's drawing, with a button to stop it. `shows` describes it for people who do not see it. */
 export const drawing = (slug: string, shows: string) => `

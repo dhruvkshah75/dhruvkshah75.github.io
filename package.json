@@ -10,8 +10,6 @@
   },
   "dependencies": {
     "@fontsource-variable/commissioner": "^6.0.2",
-    "@fontsource-variable/special-gothic": "^6.0.1",
-    "@fontsource/special-gothic-condensed-one": "^6.0.1",
     "animejs": "^5.1.0",
     "p5": "^2.4.0",
     "three": "^0.188.0"

@@ -76,8 +76,8 @@ export const latentzip = (): Drawing => {
     return { x: jars[jar].x + (col - (ACROSS - 1) / 2 + (row % 2 ? 0.16 : -0.16) + off.x * 0.2) * grain * 0.96, y: floor - jw * 0.06 - (row + 0.5) * grain * 0.93 }
   }
   /** The glass of a jar, as a path. */
-  function glass(g: CanvasRenderingContext2D, look: Look, x: number) {
-    const top = floor - jh, neck = jh * 0.09, r = jw * (look.round ? 0.2 : 0.07), n = jw * 0.38, b = jw / 2
+  function glass(g: CanvasRenderingContext2D, x: number) {
+    const top = floor - jh, neck = jh * 0.09, r = jw * 0.2, n = jw * 0.38, b = jw / 2
     g.beginPath()
     g.moveTo(x - n, top)
     g.lineTo(x - n, top + neck * 0.7)
@@ -95,7 +95,7 @@ export const latentzip = (): Drawing => {
     fit({ w, h, em, look }) {
       left = clamp(w * 0.085, 18, 64)
       line = h - em * 2.1
-      const wide = w - left * 2, top = clamp(h * 0.105, look.roof(), 100), foot = em * 6, room = h - top - foot, tall = h > w * 0.8, ratio = 1.3
+      const wide = w - left * 2, top = clamp(h * 0.105, 26, 100), foot = em * 6, room = h - top - foot, tall = h > w * 0.8, ratio = 1.3
       floor = h - foot
       // The photo stands above the jars, or beside them on a wide page.
       const across = tall ? wide : wide * 0.6, high = room * (!tall ? 0.94 : h > w * 1.2 ? 0.53 : 0.46)
@@ -151,7 +151,7 @@ export const latentzip = (): Drawing => {
 
       // The glass from behind
       for (const { x } of jars) {
-        glass(g, look, x)
+        glass(g, x)
         g.closePath()
         g.fillStyle = look.paper
         g.globalAlpha = 0.16
@@ -190,7 +190,7 @@ export const latentzip = (): Drawing => {
         g.globalAlpha = 0.5
         block(paper, look.paper, x - jw * 0.37, floor - jh * 0.47, jw * 0.05, jh * 0.42)
         g.globalAlpha = 1
-        glass(g, look, x)
+        glass(g, x)
         g.strokeStyle = look.ink
         g.lineWidth = rim
         g.lineJoin = 'round'

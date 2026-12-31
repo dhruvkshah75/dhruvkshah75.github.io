@@ -60,10 +60,10 @@ export const groundtruth = (): Drawing => {
   }
 
   return {
-    fit({ w, h, em, look }) {
+    fit({ w, h, em }) {
       left = clamp(w * 0.085, 18, 64)
       line = h - em * 2.1
-      const top = clamp(h * 0.105, look.roof(), 100), room = h - top - em * 4.2
+      const top = clamp(h * 0.105, 26, 100), room = h - top - em * 4.2
       mw = w - left * 2
       mh = Math.min(room, mw * 1.32)
       u = Math.min(mw, mh * 1.05)
@@ -90,7 +90,7 @@ export const groundtruth = (): Drawing => {
       block(paper, look.paper, 0, 0, mw, mh)
       g.save()
       g.beginPath()
-      g.roundRect(-mw / 2, -mh / 2, mw, mh, look.round ? look.most ?? 14 : 0)
+      g.roundRect(-mw / 2, -mh / 2, mw, mh, look.most)
       g.clip()
       g.strokeStyle = look.soft
       g.lineWidth = 1

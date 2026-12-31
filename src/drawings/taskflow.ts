@@ -100,10 +100,10 @@ export const taskflow = (): Drawing => {
   }
 
   return {
-    fit({ w, h, em, look }) {
+    fit({ w, h, em }) {
       left = clamp(w * 0.085, 18, 64)
       line = h - em * 2.1
-      const wide = w - left * 2, top = clamp(h * 0.105, look.roof(), 100), foot = em * 4.4, room = h - top - foot
+      const wide = w - left * 2, top = clamp(h * 0.105, 26, 100), foot = em * 4.4, room = h - top - foot
       body = Math.min((wide / 3) * 0.82, (room * 0.5) / 1.32)
       floor = h - foot
       desks = [0, 1, 2].map((i) => ({ x: left + wide * ((i + 0.5) / 3) }))
@@ -142,7 +142,7 @@ export const taskflow = (): Drawing => {
         g.stroke()
       }
       g.lineJoin = 'round'
-      g.lineCap = look.round ? 'round' : 'square'
+      g.lineCap = 'round'
       g.strokeStyle = look.soft
       g.lineWidth = band
       path(1)

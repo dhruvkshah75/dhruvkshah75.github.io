@@ -1,16 +1,16 @@
 import { about, contactLead, contactTitle, experience, person, projects, projectsLead, projectsTitle, slogan } from '../shared/content.ts'
 import { SHOWS } from '../shared/shows.ts'
-import { drawing, footer, ending, link, list, menu, profileLinks, section, stack } from '../shared/html.ts'
+import { drawing, footer, built, ending, link, menu, profileLinks, section, stack } from '../shared/html.ts'
 
 /** The colours of each project's page and of the screen on it, and the side that its columns come from. */
 const LOOK: Record<string, { tone: string; cut: string }> = {
-  taskflow: { tone: 'paper on-ultra', cut: 'right' },
-  latentzip: { tone: 'ultra on-sky', cut: 'left' },
-  oxidrop: { tone: 'ice on-blue', cut: 'right' },
-  groundtruth: { tone: 'ultra on-orange', cut: 'left' },
-  cfast: { tone: 'sky on-ultra', cut: 'right' },
-  droptray: { tone: 'ultra on-sky', cut: 'left' },
-  pageparse: { tone: 'ice on-ultra', cut: 'right' },
+  taskflow: { tone: 'pale on-main', cut: 'right' },
+  latentzip: { tone: 'main on-tint', cut: 'left' },
+  oxidrop: { tone: 'light on-mid', cut: 'right' },
+  groundtruth: { tone: 'main on-spark', cut: 'left' },
+  cfast: { tone: 'tint on-main', cut: 'right' },
+  droptray: { tone: 'main on-tint', cut: 'left' },
+  pageparse: { tone: 'light on-main', cut: 'right' },
 }
 
 const strong = (text: string) => about.key.reduce((t, words) => t.replace(words, '<strong>$&</strong>'), text)
@@ -28,7 +28,7 @@ const job = ({ title, place, text }: (typeof experience)['work'], kind: string) 
 export const page = `${menu}
 <main>
 ${section({
-  id: 'home', tone: 'ice', cls: 'hero', label: `${person.name}, ${person.role}`,
+  id: 'home', tone: 'light', cls: 'hero', label: `${person.name}, ${person.role}`,
   html: `
       <h1 class="name" translate="no"><span><b>Dhruv</b></span> <span><b>Shah</b></span></h1>
       <canvas class="scene" aria-hidden="true"></canvas>
@@ -41,7 +41,7 @@ ${section({
       </div>`,
 })}
 ${section({
-  id: 'about', tone: 'ultra on-ice', cut: 'right', cls: 'about',
+  id: 'about', tone: 'pale on-main', cut: 'right', cls: 'about',
   html: `
       <div class="copy">
         <h2 id="about-title">${ending(about.title)}</h2>
@@ -53,7 +53,7 @@ ${section({
       </div>`,
 })}
 ${section({
-  id: 'projects', tone: 'ice', cut: 'out', cls: 'index',
+  id: 'projects', tone: 'main', cut: 'out', cls: 'index',
   html: `
       <div class="copy">
         <h2 id="projects-title">${ending(projectsTitle)}</h2>
@@ -73,7 +73,7 @@ ${projects
         <ul class="points">
           ${p.points.map((q) => `<li><h4>${q.title}</h4><p>${q.text}</p></li>`).join('\n          ')}
         </ul>
-        <div class="built"><p>Built with</p>${list(p.built)}</div>
+        ${built(p.built)}
         <p class="links">${p.links.map((l) => link(l, 'button', p.name)).join(' ')}</p>
       </div>
       <div class="plate show">${drawing(p.slug, SHOWS[p.slug])}
@@ -81,7 +81,7 @@ ${projects
   }))
   .join('')}
 ${section({
-  id: 'experience', tone: 'paper', cut: 'left', cls: 'experience',
+  id: 'experience', tone: 'pale', cut: 'left', cls: 'experience',
   html: `
       <div class="copy">
         <h2 id="experience-title">${ending(experience.title)}</h2>
@@ -91,7 +91,7 @@ ${section({
       </div>`,
 })}
 ${section({
-  id: 'contact', tone: 'ultra', cut: 'in', cls: 'contact',
+  id: 'contact', tone: 'main', cut: 'in', cls: 'contact',
   html: `
       <div class="copy">
         <h2 id="contact-title">${ending(contactTitle)}</h2>

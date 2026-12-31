@@ -2,25 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Two versions of the portfolio</title>
-    <meta name="robots" content="noindex" />
-    <link rel="icon" href="/builder.svg" />
-    <style>
-      * { box-sizing: border-box; margin: 0 }
-      body { min-height: 100svh; display: grid; grid-template-columns: 1fr 1fr; font: 500 clamp(1.1rem, 1.6vw, 1.5rem) / 1.35 system-ui, sans-serif }
-      a { display: grid; align-content: end; gap: .5rem; padding: clamp(1.5rem, 4vw, 4rem); text-decoration: none; transition: padding .4s cubic-bezier(.2, .8, .3, 1) }
-      a:hover, a:focus-visible { padding-bottom: clamp(3rem, 9vw, 9rem); outline: none }
-      strong { font-size: clamp(2.2rem, 5.4vw, 5.5rem); line-height: .95; letter-spacing: -.03em }
-      a:first-child { background: #6e0b2f; color: #ffb0c6 }
-      a:first-child strong { color: #cff23f }
-      a:last-child { background: #c3d9ff; color: #1d22c9 }
-      a:last-child strong { color: #ff5a1f }
-      @media (max-width: 40rem) { body { grid-template-columns: 1fr } }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Dhruv Shah, software developer</title>
+    <meta name="description" content="Dhruv Shah is a computer science student at BITS Pilani, Goa, building distributed systems, backend architecture and developer tools." />
+    <meta property="og:title" content="Dhruv Shah, software developer" />
+    <meta property="og:description" content="Distributed systems, backend architecture and developer tools." />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#c3d9ff" />
+    <link rel="icon" href="/robot.svg" />
+    <link rel="preload" href="/node_modules/@fontsource-variable/commissioner/files/commissioner-latin-full-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/src/robot/style.css" />
+    <script>
+      document.documentElement.classList.add('js')
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('paged')
+    </script>
+    <script type="module" src="/src/robot/main.ts"></script>
   </head>
   <body>
-    <a href="./builder/index.html"><strong>The Builder</strong>A robot arm puts your name together.</a>
-    <a href="./robot/index.html"><strong>The Robot</strong>A robot looks at you and shows what is behind its face.</a>
+    <!--content-->
   </body>
 </html>

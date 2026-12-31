@@ -3,6 +3,7 @@
 import { animate, createTimeline } from 'animejs'
 import { PerspectiveCamera, Scene } from 'three'
 import { createLoop, createRenderer, gentle } from '../shared/render.ts'
+import type { Colours } from './colours.ts'
 import { loadRobot } from './model.ts'
 import { createRobot } from './robot.ts'
 import file from './robot.bin?url'
@@ -35,8 +36,8 @@ class Spring {
   }
 }
 
-export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Promise<Hero> {
-  const robot = createRobot(await loadRobot(file)), { shared, root } = robot
+export async function createHero(canvas: HTMLCanvasElement, colours: Colours, calm: boolean): Promise<Hero> {
+  const robot = createRobot(await loadRobot(file), colours), { shared, root } = robot
   const renderer = createRenderer(canvas, gentle), scene = new Scene().add(root), camera = new PerspectiveCamera(18, 1, 4, 60)
   const page = canvas.parentElement!, name = page.querySelector<HTMLElement>('.name')!, words = [...name.querySelectorAll<HTMLElement>('b')]
   const turn = new Spring(46, 11), tilt = new Spring(46, 11), gazeX = new Spring(160, 22), gazeY = new Spring(160, 22), lift = new Spring(62, 12.5)

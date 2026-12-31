@@ -2,29 +2,18 @@
 // the model; what is added here is what depends on where one looks from: the shine of paint, metal and glass, and the
 // two eyes on its screen. The left half is the right half in a mirror.
 import { BackSide, Color, FrontSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, ShaderMaterial, DataTexture, Vector2, Vector3 } from 'three'
+import { glow, paints, type Colours } from './colours.ts'
 import { EYE, FAN, HINGE, NECK, type Group as Name, type Part } from './model.ts'
 
-/** In the order of scripts/robot.py: colour, how strongly it shines, how blurred that is, and whether it is metal. */
-const PAINTS: [string, number, number, number][] = [
-  ['#1d22c9', 1, 0.7, 0], // ultra
-  ['#eaf1ff', 0.8, 1, 0], // paper
-  ['#ff5a1f', 0.9, 1, 0], // orange
-  ['#0d1050', 0.35, 2.6, 0], // dark
-  ['#090b33', 0.25, 4, 0], // rubber
-  ['#cdd8ee', 1, 2, 1], // steel
-  ['#ff9a5c', 1, 2.6, 1], // copper
-  ['#05062a', 1.15, 0.2, 0], // glass
-  ['#141a86', 0.2, 3, 0], // board
-  ['#ff5a1f', 0, 0, 0], // glow
-  ['#05062a', 1.3, 0.2, 0], // lens
-]
+/** How many paints there are, see colours.ts. */
+const PAINTS = 11
 
 const vertex = /* glsl */ `
   attribute vec2 fold;
   attribute vec3 light;
   attribute float open, paint;
   uniform float unit, side, part;
-  uniform vec3 colours[${PAINTS.length}], shine[${PAINTS.length}];
+  uniform vec3 colours[${PAINTS}], shine[${PAINTS}], air;
   uniform vec3 pose, pivot; // the head's turn and tilt, and the body's turn
   varying vec3 vNormal, vAt, vLocal, vLight, vColour, vShine;
   varying float vOpen, vPaint;
@@ -50,7 +39,9 @@ const vertex = /* glsl */ `
     int i = int(paint + .5);
     vNormal = mat3(modelMatrix) * n;
     vAt = at.xyz;
-    vLight = light;
+    // The light was measured among blue paint, under a blue page. What counts is how much of it there is.
+    vLight = light * light;
+    vLight = dot(vLight, vec3(.24, .6, .16)) * air;
     vOpen = open;
     vPaint = paint;
     vColour = colours[i];
@@ -60,7 +51,7 @@ const vertex = /* glsl */ `
 
 const fragment = /* glsl */ `
   uniform sampler2D around;
-  uniform vec3 eye;
+  uniform vec3 eye, glow[2]; // the light of its eyes, and that in their middle
   uniform vec2 gaze;
   uniform float part, blink, joy, power, screen, heart;
   varying vec3 vNormal, vAt, vLocal, vLight, vColour, vShine;
@@ -87,11 +78,11 @@ const fragment = /* glsl */ `
     if (vPaint > 8.5 && vPaint < 9.5) {
       // Lamps
       float on = part < .5 ? heart : power;
-      c = mix(vColour * vLight * vLight * .9, vec3(1.25, .30, .06), on);
+      c = mix(vColour * vLight * .9, glow[0] * vec3(1., 1.1, 1.3), on);
     } else if (vShine.z > .5) {
-      c = vColour * mirror * mix(.3, 1.05, part > 3.5 ? 1. : free) + vColour * vLight * vLight * .25;
+      c = vColour * mirror * mix(.3, 1.05, part > 3.5 ? 1. : free) + vColour * vLight * .25;
     } else {
-      c = vColour * vLight * vLight * (part > 3.5 ? 4.6 : 2.) + mirror * vShine.x * (.04 + .62 * rim) * free;
+      c = vColour * vLight * (part > 3.5 ? 4.6 : 2.) + mirror * vShine.x * (.04 + .62 * rim) * free;
       if (part > 2.5 && part < 3.5 && vPaint > 6.5) {
         // The screen: two eyes made of small lights, and their glow on the glass
         vec2 p = vLocal.xy - vec2(0., .05) - gaze;
@@ -99,9 +90,9 @@ const fragment = /* glsl */ `
         float d = shape(p), e = fwidth(d), in_ = 1. - smoothstep(-e, e, d);
         vec2 cell = abs(fract(vLocal.xy / .36) - .5);
         float net = smoothstep(.40, .5, max(cell.x, cell.y)) * (1. - smoothstep(.05, .16, fwidth(vLocal.x)));
-        vec3 bright = mix(vec3(1.25, .27, .04), vec3(1.4, .46, .13), smoothstep(-.2, -1.2, d)) * (1. - net * .3);
-        float glow = exp(-max(d, 0.) * 1.5) * .2 * (1. - in_) * mix(1., smoothstep(-.6, .9, p.y), joy);
-        c += (vec3(1., .16, .02) * glow + bright * in_) * screen;
+        vec3 bright = mix(glow[0], glow[1], smoothstep(-.2, -1.2, d)) * (1. - net * .3);
+        float halo = exp(-max(d, 0.) * 1.5) * .2 * (1. - in_) * mix(1., smoothstep(-.6, .9, p.y), joy);
+        c += (glow[0] * .8 * halo + bright * in_) * screen;
       }
     }
     // Bright parts roll off softly instead of burning out.
@@ -117,8 +108,8 @@ for (const x of [-1, 1]) LAMPS.push([new Vector3(x * 92, 14, 26), 16, 84, 6.4, [
  * A picture of everything around the robot, for its reflections. It is round: what lies in front is in its middle, what
  * lies behind at its edge. A direction is found in it without any slow maths.
  */
-function surroundings() {
-  const w = 256, h = 256, data = new Uint8Array(w * h * 4), page = new Color('#c3d9ff'), d = new Vector3(), q = new Vector3()
+function surroundings(colour: string) {
+  const w = 256, h = 256, data = new Uint8Array(w * h * 4), page = new Color(colour), d = new Vector3(), q = new Vector3()
   const lamps = LAMPS.map(([at, width, height, power, tint]) => {
     const ahead = new Vector3(0, -8, 0).sub(at).normalize(), right = new Vector3().crossVectors(ahead, new Vector3(0, 1, 0)).normalize()
     return { at, ahead, right, up: new Vector3().crossVectors(right, ahead), width: width / 2, height: height / 2, power, tint }
@@ -153,11 +144,14 @@ function surroundings() {
 
 const PARTS: Name[] = ['body', 'neck', 'head', 'face', 'inside', 'eye', 'fan']
 
-export function createRobot(parts: Record<Name, Part>) {
+export function createRobot(parts: Record<Name, Part>, colours: Colours) {
+  const paint = paints(colours), page = new Color(colours.light), bright = Math.max(page.r, page.g, page.b)
   const shared = {
-    around: { value: surroundings() }, eye: { value: new Vector3() }, pose: { value: new Vector3() }, pivot: { value: NECK },
+    around: { value: surroundings(colours.light) }, glow: { value: glow(colours) },
+    // Half of the light comes from the page around it.
+    air: { value: new Color(1, 1, 1).lerp(page.multiplyScalar(1 / bright), 0.5) }, eye: { value: new Vector3() }, pose: { value: new Vector3() }, pivot: { value: NECK },
     gaze: { value: new Vector2() }, blink: { value: 0 }, joy: { value: 0 }, power: { value: 1 }, screen: { value: 1 }, heart: { value: 1 },
-    colours: { value: PAINTS.map(([c]) => new Color(c)) }, shine: { value: PAINTS.map(([, a, b, c]) => new Vector3(a, b, c)) },
+    colours: { value: paint.map(([c]) => new Color(c)) }, shine: { value: paint.map(([, a, b, c]) => new Vector3(a, b, c)) },
   }
   const half = (name: Name, side: 1 | -1) => {
     const { geometry, unit } = parts[name]

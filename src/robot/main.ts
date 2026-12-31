@@ -1,8 +1,8 @@
 import { cubicBezier, waapi, type WAAPIAnimation } from 'animejs'
-import type { Look } from '../drawings/kit.ts'
 import { mountDrawings } from '../drawings/mount.ts'
 import { build } from '../shared/cuts.ts'
 import { createPages, type Page } from '../shared/pages.ts'
+import { colours, looks } from './colours.ts'
 import { createHero, type Hero } from './hero.ts'
 
 const root = document.documentElement, calm = !root.classList.contains('paged')
@@ -26,20 +26,9 @@ function enter(p: Page, still: boolean) {
   }))
 }
 
-const type = { round: 1, most: 14, roof: () => 26, display: "800 SIZE 'Commissioner Variable'", text: "600 SIZE 'Commissioner Variable'" }
-/** The colours of the drawings. The first is that of the plate they are on, see page.ts. */
-const LOOKS: Record<string, Look> = {
-  taskflow: { ...type, ground: '#1d22c9', ink: '#eaf1ff', soft: '#4350ea', pop: '#ff5a1f', paper: '#c3d9ff' },
-  latentzip: { ...type, ground: '#9dbdff', ink: '#1d22c9', soft: '#7597f4', pop: '#ff5a1f', paper: '#eaf1ff' },
-  oxidrop: { ...type, ground: '#3f4bea', ink: '#eaf1ff', soft: '#6a76f6', pop: '#ff5a1f', paper: '#c3d9ff' },
-  groundtruth: { ...type, ground: '#ff5a1f', ink: '#0b0e5c', soft: '#ff8f66', pop: '#c3d9ff', paper: '#eaf1ff' },
-  cfast: { ...type, ground: '#1d22c9', ink: '#eaf1ff', soft: '#4350ea', pop: '#ff5a1f', paper: '#c3d9ff' },
-  droptray: { ...type, ground: '#9dbdff', ink: '#1d22c9', soft: '#7597f4', pop: '#ff5a1f', paper: '#eaf1ff' },
-  pageparse: { ...type, ground: '#1d22c9', ink: '#eaf1ff', soft: '#4350ea', pop: '#ff5a1f', paper: '#eaf1ff' },
-}
-
 let hero: Hero | undefined
-const draw = mountDrawings((slug) => LOOKS[slug], calm)
+const palette = colours(), look = looks(palette)
+const draw = mountDrawings((slug) => look[slug], calm)
 const { pages } = createPages({
   cuts: build, enter, leave: clear,
   move(pages) {
@@ -48,7 +37,7 @@ const { pages } = createPages({
   },
 })
 
-createHero(document.querySelector<HTMLCanvasElement>('.scene')!, calm)
+createHero(document.querySelector<HTMLCanvasElement>('.scene')!, palette, calm)
   .then((made) => {
     hero = made
     hero.cover(pages[0].covered)

@@ -92,7 +92,7 @@ export function createPages({ cuts, enter, leave, move }: Options) {
     const { id, el } = pages[index]
     root.dataset.page = id
     const look = getComputedStyle(el)
-    for (const [to, from] of [['--nav', '--brand-ink'], ['--nav-side', '--menu-ink'], ['--nav-bg', '--bg'], ['--nav-ink', '--ink'], ['--nav-bar', '--bar'], ['--nav-mark', '--mark'], ['--nav-on', '--on-mark']]) root.style.setProperty(to, look.getPropertyValue(from))
+    for (const [to, from] of [['--nav', '--ink'], ['--nav-bg', '--bg']]) root.style.setProperty(to, look.getPropertyValue(from))
     document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = look.getPropertyValue('--bg')
     const at = `#${el.dataset.group ?? id}`
     for (const a of document.querySelectorAll<HTMLAnchorElement>('.top a[href^="#"]')) {
@@ -207,7 +207,7 @@ export function createPages({ cuts, enter, leave, move }: Options) {
     }
     const layer = document.createElement('div'), look = getComputedStyle(to.el)
     layer.className = 'cut over'
-    for (const name of ['--bg', '--edge', '--soft', '--cut-left', '--cut-right']) layer.style.setProperty(name, look.getPropertyValue(name))
+    for (const name of ['--bg', '--edge']) layer.style.setProperty(name, look.getPropertyValue(name))
     document.body.append(layer)
     const cut = (cuts[to.el.dataset.cut!] ?? cuts.out)(layer), at = { t: 0 }
     over = {

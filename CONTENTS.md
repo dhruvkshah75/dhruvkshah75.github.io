@@ -17,7 +17,7 @@
 
 **Software Developer**
 
-- On the robot’s page: I work on what runs behind the screen.
+I work on what runs behind the screen.
 
 I build systems, tools, and things I’m curious about.
 

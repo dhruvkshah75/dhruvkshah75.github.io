@@ -1,4 +1,4 @@
-/* How the sections of a site are stacked. Used by both sites; colours and type are in their own style.css.
+/* How the sections of the site are stacked. Colours and type are in src/robot/style.css.
 
    Without the class "paged" (no JavaScript, or a visitor who asked for less motion) this is a plain page:
    one section under the other. With it, each section is held in place while the next one opens over it.
@@ -26,7 +26,7 @@ canvas, svg { display: block }
 .pause:hover, .pause:focus-visible { opacity: 1; text-decoration: underline; text-underline-offset: .25em }
 html:not(.paged) .pause { display: none }
 
-.page { position: relative; background: var(--bg); color: var(--ink); --brand-ink: var(--ink); --menu-ink: var(--ink); --bar: var(--bg) }
+.page { position: relative; background: var(--bg); color: var(--ink) }
 .body { position: relative; min-height: 100svh }
 .cut { display: none }
 .stop { position: absolute; inset: 0; pointer-events: none }
@@ -49,17 +49,12 @@ html:not(.paged) .pause { display: none }
 
 /* The menu. Without JavaScript it stays with the first page, as nothing could change its colour. */
 .top { position: fixed; z-index: 10; inset: 0 0 auto; color: var(--nav); transition: color .2s }
-.top nav { color: var(--nav-side); transition: color .2s }
 /* What scrolls by under the menu on a long page does not show through it. */
-.top::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--nav-bar); opacity: 0; transition: opacity .2s }
+.top::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--nav-bg); opacity: 0; transition: opacity .2s }
 .is-deep .top::before { opacity: 1 }
 html:not(.js) .top { position: absolute }
 .skip { position: fixed; z-index: 11; left: 1rem; top: 1rem; padding: .6rem 1rem; background: var(--nav); color: var(--nav-bg); transform: translateY(-300%) }
 .skip:focus { transform: none }
-
-/* Words that are set into place one by one */
-.w { display: inline-block; overflow: clip; overflow-clip-margin: .08em; vertical-align: top; padding-bottom: .16em; margin-bottom: -.16em }
-.w > span { display: inline-block; transform-origin: 0 100% }
 
 /* Going straight to a page: its cut plays over everything but the menu (pages.ts) */
 .over { position: fixed; inset: 0; z-index: 9; overflow: clip; display: block }

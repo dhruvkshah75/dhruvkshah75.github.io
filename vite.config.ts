@@ -1,13 +1,12 @@
 import { defineConfig, type Plugin } from 'vite'
-import { page as builder } from './src/builder/page.ts'
-import { page as robot } from './src/robot/page.ts'
+import { page } from './src/robot/page.ts'
 
 /** The words are written into the HTML when the site is built, so it can be read without JavaScript. */
 const content: Plugin = {
   name: 'content',
   transformIndexHtml: {
     order: 'pre',
-    handler: (html, { path }) => html.replace('<!--content-->', () => (path.includes('builder') ? builder : robot)),
+    handler: (html) => html.replace('<!--content-->', () => page),
   },
 }
 
@@ -34,7 +33,6 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 900,
-    rollupOptions: { input: ['index.html', 'builder/index.html', 'robot/index.html'] },
   },
   // Not part of the site: tools, pictures and other working copies
   server: { watch: { ignored: ['**/.tools/**', '**/.claude/**'] } },

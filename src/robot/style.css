@@ -1,41 +1,44 @@
-/* The Robot. Ultramarine and ice belong together, and orange breaks out of them. */
+/* Two colours belong together, a dark and a light one, and a third breaks out of them. Everything on the site, the robot
+   and the drawings included, takes its colours from this one list (see colours.ts). */
 @import '@fontsource-variable/commissioner/full.css';
 @import '../shared/pages.css';
 
 :root {
-  --peach: #ffb191;
-  --ultra: #1d22c9;
-  --blue: #3f4bea;
-  --sky: #9dbdff;
-  --ice: #c3d9ff;
-  --paper: #eaf1ff;
-  --orange: #ff5a1f;
-  --deep: #0b0e5c;
+  --main: #1d22c9; /* the dark one: names, screens, every second page, and the robot's shell */
+  --mid: #3f4bea; /* a little lighter, to go with it */
+  --tint: #9dbdff;
+  --light: #c3d9ff; /* the light one: the start page */
+  --pale: #eaf1ff; /* text on the dark one, and the lightest pages */
+  --dark: #0b0e5c; /* text */
+  --spark: #ff5a1f; /* the third */
+  --spark-light: var(--spark); /* the third, for small marks on a light page */
+  --spark-text: #ffb191; /* the third, for text on the dark one */
+  --eye: #ff8032; /* the light of the robot's eyes */
   --side: max(clamp(1.25rem, 4.2vw, 4.5rem), env(safe-area-inset-left), env(safe-area-inset-right));
   --menu: calc(5rem + env(safe-area-inset-top));
-  --nav: var(--deep);
-  --nav-side: var(--deep);
+  --nav: var(--dark);
   --text: clamp(1.0625rem, .98rem + .34vw, 1.28rem);
   --lead: clamp(1.3rem, 1rem + 1.05vw, 1.95rem);
-  background: var(--ice);
-  color: var(--deep);
+  background: var(--light);
+  color: var(--dark);
   font: 420 var(--text) / 1.52 'Commissioner Variable', 'Helvetica Neue', Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
-.ice { --bg: var(--ice); --ink: var(--deep); --edge: var(--orange); --soft: var(--ultra) }
-.ultra { --bg: var(--ultra); --ink: var(--paper); --edge: var(--orange); --soft: var(--sky) }
-.paper { --bg: var(--paper); --ink: var(--deep); --edge: var(--orange); --soft: var(--blue) }
-.sky { --bg: var(--sky); --ink: var(--deep); --edge: var(--orange); --soft: var(--ultra) }
+.light { --bg: var(--light); --ink: var(--dark); --mark: var(--spark-light) }
+.pale { --bg: var(--pale); --ink: var(--dark); --mark: var(--spark-light) }
+.tint { --bg: var(--tint); --ink: var(--dark); --mark: var(--spark-light) }
+.main { --bg: var(--main); --ink: var(--pale); --mark: var(--spark) }
+.page { --edge: var(--spark) }
 
 /* The plate on a page: its screen, in a colour of its own */
-.on-ultra { --plate: var(--ultra); --plate-ink: var(--paper) }
-.on-sky { --plate: var(--sky); --plate-ink: var(--deep) }
-.on-ice { --plate: var(--ice); --plate-ink: var(--deep) }
-.on-blue { --plate: var(--blue); --plate-ink: var(--paper) }
-.on-orange { --plate: var(--orange); --plate-ink: var(--deep) }
+.on-main { --plate: var(--main); --plate-ink: var(--pale) }
+.on-tint { --plate: var(--tint); --plate-ink: var(--dark) }
+.on-light { --plate: var(--light); --plate-ink: var(--dark) }
+.on-mid { --plate: var(--mid); --plate-ink: var(--pale) }
+.on-spark { --plate: var(--spark); --plate-ink: var(--dark) }
 
-::selection { background: var(--orange); color: var(--deep) }
+::selection { background: var(--spark); color: var(--dark) }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 4px }
 
 /* The same typeface twice: carved for names and headings, plain for reading. */
@@ -46,24 +49,25 @@ h2 { font-size: clamp(3rem, 7vw, 8rem) }
 h4 { font-size: var(--text); font-weight: 750; line-height: 1.35 }
 p { text-wrap: pretty }
 strong { font-weight: 720 }
-/* Orange is the spark on every page, never its ground: the mark at the end of a heading, and one thing below it. */
-.end { color: var(--orange) }
-.ultra h4 { color: var(--peach) }
+/* The third colour is the spark on every page, never its ground. */
+.end { color: var(--mark) }
+.main h4 { color: var(--spark-text) }
 
 /* Menu */
 .top { display: flex; align-items: center; justify-content: space-between; height: var(--menu); padding: env(safe-area-inset-top) var(--side) 0; font-weight: 620 }
 .top a { text-decoration: none; padding: .5rem 0 }
-.top nav { display: flex; gap: clamp(1rem, 2.4vw, 2.4rem) }
-.top nav a { background: linear-gradient(var(--orange) 0 0) 0 calc(100% - .35rem) / 0 3px no-repeat; transition: background-size .3s cubic-bezier(.2, .8, .3, 1) }
-.top nav a:hover, .top nav a[aria-current] { background-size: 100% 3px }
+.top nav { display: flex; gap: clamp(.15rem, 1.1vw, 1.1rem); margin-right: -.75rem }
+.top nav a { padding: .34rem .75rem .42rem; border-radius: .55em; transition: background .3s, color .2s }
+.top nav a:hover { background: color-mix(in srgb, currentColor 13%, transparent) }
+.top nav a[aria-current] { background: var(--spark); color: var(--dark) }
 .brand { font-size: 1.5rem; transition: opacity .25s }
 [data-page='home'] .brand { opacity: 0; pointer-events: none }
 
 .button { display: inline-block; padding: .7em 1.2em .76em; border-radius: .6em; background: var(--ink); color: var(--bg); font-weight: 650; line-height: 1.2; text-decoration: none; transition: background .2s, color .2s }
-.button:hover, .button:focus-visible { background: var(--pop, var(--orange)); color: var(--deep) }
+.button:hover, .button:focus-visible { background: color-mix(in srgb, var(--ink) 80%, var(--bg)) }
 .links { display: flex; flex-wrap: wrap; gap: .75rem }
-.project .button:first-child { background: var(--orange); color: var(--deep) }
-.project .button:first-child:hover, .project .button:first-child:focus-visible { background: color-mix(in srgb, var(--orange) 72%, white) }
+.project .button:first-child { background: var(--spark); color: var(--dark) }
+.project .button:first-child:hover, .project .button:first-child:focus-visible { background: color-mix(in srgb, var(--spark) 72%, white) }
 
 .body { padding: calc(var(--menu) + 1vh) var(--side) clamp(1.5rem, 4vh, 3.5rem); display: grid }
 
@@ -71,7 +75,7 @@ strong { font-weight: 720 }
 .hero { --big: min(11.25vw, 21svh); padding: 0; overflow: clip; cursor: pointer; align-content: end }
 .scene { position: absolute; z-index: 1; pointer-events: none }
 /* On a squarer screen everything stands lower, so that the page ends before the robot does. */
-.hero .name { position: absolute; inset: max(44.5%, 100% - 3.05 * var(--big)) 0 auto; translate: 0 -50%; display: grid; grid-template-columns: 1fr 1fr; gap: 2.7em; font-size: var(--big); line-height: 1; letter-spacing: -.035em; color: var(--ultra) }
+.hero .name { position: absolute; inset: max(44.5%, 100% - 3.05 * var(--big)) 0 auto; translate: 0 -50%; display: grid; grid-template-columns: 1fr 1fr; gap: 2.7em; font-size: var(--big); line-height: 1; letter-spacing: -.035em; color: var(--main) }
 /* Each word comes out from behind the head, so it is cut off on that side only. */
 .name span { clip-path: inset(-20% 0 -20% -30%); padding-right: .035em }
 .name span:first-child { text-align: right }
@@ -81,7 +85,7 @@ strong { font-weight: 720 }
 .paged:not(.has-scene, .no-scene) .name b { visibility: hidden; animation: appear 0s 3.5s forwards }
 @keyframes appear { to { visibility: visible } }
 .intro { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: end; padding: 0 var(--side) clamp(1.5rem, 5vh, 3.25rem) }
-.role { font-size: clamp(1.7rem, 3.2vw, 3.6rem); color: var(--deep); width: min-content }
+.role { font-size: clamp(1.7rem, 3.2vw, 3.6rem); color: var(--dark); width: min-content }
 /* As wide as the shoulders leave room for */
 .words { width: calc(50vw - var(--side) - 1.95 * var(--big) - 1rem); max-width: 25em }
 .tagline { font-size: var(--lead); font-weight: 700; line-height: 1.2; margin-bottom: .5rem }
@@ -89,28 +93,28 @@ strong { font-weight: 720 }
 /* Text on the left and a screen on the right: about, and every project */
 .about, .project { grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 6rem); padding-top: var(--menu) }
 .about .copy, .project .copy { display: grid; gap: clamp(.9rem, 2.2vh, 1.5rem); align-content: center }
-.plate { position: relative; overflow: clip; background: var(--plate, var(--paper)); color: var(--plate-ink, var(--deep)); border-radius: clamp(1.1rem, 2vw, 2rem) }
+.plate { position: relative; overflow: clip; background: var(--plate, var(--pale)); color: var(--plate-ink, var(--dark)); border-radius: clamp(1.1rem, 2vw, 2rem) }
 
 /* 2. About, with the tech stack on the screen. Its three columns run through all of the groups. */
 .about h2 { font-size: clamp(2.9rem, 6.1vw, 7rem) }
 .about .copy > p:not(.lead) { max-width: 35em }
 .about .plate { display: grid; align-content: center; padding: clamp(1.25rem, 3vw, 3.25rem) }
-.stack > div + div { margin-top: clamp(.9rem, 2.5vh, 1.7rem); padding-top: clamp(.9rem, 2.5vh, 1.7rem); border-top: 2px solid color-mix(in srgb, var(--ultra) 20%, transparent) }
-.stack dt { font-weight: 720; color: var(--ultra); margin-bottom: clamp(.5rem, 1.4vh, .85rem) }
+.stack > div + div { margin-top: clamp(.9rem, 2.5vh, 1.7rem); padding-top: clamp(.9rem, 2.5vh, 1.7rem); border-top: 2px solid color-mix(in srgb, var(--pale) 20%, transparent) }
+.stack dt { font-weight: 720; color: var(--tint); margin-bottom: clamp(.5rem, 1.4vh, .85rem) }
 .stack ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(6.6rem, 30%), 1fr)); gap: clamp(.5rem, 1.5vh, .95rem) .7rem }
 .stack li { display: flex; align-items: center; gap: .5em; font-size: clamp(.84rem, 1.28vw, 1.45rem); font-weight: 650; line-height: 1.2 }
-.stack svg { flex: none; width: 1.6em; height: 1.6em; fill: var(--orange) }
+.stack svg { flex: none; width: 1.6em; height: 1.6em; fill: var(--spark) }
 
 /* 3. The list of projects */
 .index { grid-template-columns: minmax(0, 1fr) minmax(0, 1.42fr); gap: clamp(1.5rem, 4vw, 5rem); align-items: center }
 .index .copy { display: grid; gap: 1.4rem }
 .index h2 { font-size: clamp(3.2rem, 6.6vw, 7.6rem) }
 .names a { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1.5fr); align-items: center; gap: 1.5rem; min-height: clamp(3.4rem, 10vh, 6.5rem); padding: .5rem clamp(1rem, 1.8vw, 2rem); border-radius: clamp(.8rem, 1.4vw, 1.4rem); text-decoration: none; transition: background .35s, color .25s }
-.names a:hover, .names a:focus-visible { background: var(--ultra); color: var(--paper) }
-.names li + li { border-top: 2px solid color-mix(in srgb, var(--ultra) 18%, transparent) }
-.names strong { display: flex; align-items: center; gap: .42em; font-size: clamp(1.75rem, min(3vw, 5.4vh), 3.4rem); color: var(--ultra); transition: color .25s }
-.names strong::before { content: ''; flex: none; width: .34em; height: .34em; border-radius: .1em; background: var(--orange); translate: 0 .06em }
-.names a:hover strong, .names a:focus-visible strong { color: var(--sky) }
+.names a:hover, .names a:focus-visible { background: var(--light); color: var(--dark) }
+.names li + li { border-top: 2px solid color-mix(in srgb, var(--pale) 20%, transparent) }
+.names strong { display: flex; align-items: center; gap: .42em; font-size: clamp(1.75rem, min(3vw, 5.4vh), 3.4rem); transition: color .25s }
+.names strong::before { content: ''; flex: none; width: .34em; height: .34em; border-radius: .1em; background: var(--spark); translate: 0 .06em }
+.names a:hover strong, .names a:focus-visible strong { color: var(--main) }
 .names span { line-height: 1.35; text-wrap: pretty }
 
 /* 4. A project */
@@ -127,10 +131,10 @@ strong { font-weight: 720 }
 .experience .copy { display: grid; gap: 1rem }
 .jobs { display: grid; gap: .7rem }
 .job { padding: clamp(1.5rem, 4vh, 2.75rem) clamp(1.25rem, 3vw, 3.25rem); display: grid; grid-template-columns: 7.5rem minmax(0, 1.1fr) minmax(0, 1fr); gap: .75rem clamp(1.25rem, 3vw, 3.5rem); align-items: baseline }
-.job:first-child { --plate: var(--ultra); --plate-ink: var(--paper); margin-right: 4.5vw }
-.job:last-child { --plate: var(--ice); margin-left: 4.5vw }
+.job:first-child { --plate: var(--main); --plate-ink: var(--pale); margin-right: 4.5vw }
+.job:last-child { --plate: var(--light); margin-left: 4.5vw }
 .job h3 { font-size: clamp(1.8rem, 2.9vw, 3.2rem) }
-.job .kind { justify-self: start; padding: .16em .75em .22em; border-radius: .5em; background: var(--orange); color: var(--deep); font-weight: 720 }
+.job .kind { justify-self: start; padding: .16em .75em .22em; border-radius: .5em; background: var(--spark); color: var(--dark); font-weight: 720 }
 .job .place { font-size: var(--lead); font-weight: 520; line-height: 1.3; margin-top: .5rem }
 
 /* 6. Contact, with the footer as its last line */
@@ -138,10 +142,10 @@ strong { font-weight: 720 }
 .contact .copy { align-self: center; display: grid; gap: clamp(1.25rem, 3.4vh, 2.4rem) }
 .contact h2 { font-size: clamp(3.4rem, 10vw, 11.5rem) }
 /* One colour of the site for each */
-.contact .button { --is: var(--orange); padding: .8em 1.5em .86em; background: var(--is); color: var(--deep); transition: background .4s ease }
-.contact .button:nth-child(2) { --is: var(--sky) }
-.contact .button:nth-child(3) { --is: var(--paper) }
-.contact .button:hover, .contact .button:focus-visible { background: color-mix(in srgb, var(--is) 72%, white); color: var(--deep) }
+.contact .button { --is: var(--spark); padding: .8em 1.5em .86em; background: var(--is); color: var(--dark); transition: background .4s ease }
+.contact .button:nth-child(2) { --is: var(--tint) }
+.contact .button:nth-child(3) { --is: var(--pale) }
+.contact .button:hover, .contact .button:focus-visible { background: color-mix(in srgb, var(--is) 72%, white); color: var(--dark) }
 .foot { padding: 1.15rem 0 calc(1.25rem + env(safe-area-inset-bottom)); border-top: 2px solid color-mix(in srgb, var(--ink) 28%, transparent); display: flex; justify-content: space-between; gap: 1rem; font-weight: 560 }
 .foot a { text-decoration-color: transparent; text-underline-offset: .25em; transition: text-decoration-color .3s }
 .foot a:hover, .foot a:focus-visible { text-decoration-color: currentColor }
@@ -171,7 +175,8 @@ strong { font-weight: 720 }
   :root { --menu: calc(4rem + env(safe-area-inset-top)) }
   .top { font-size: 1rem }
   .brand { display: none }
-  .top nav { gap: .95rem; width: 100%; justify-content: space-between }
+  .top nav { gap: 0; width: calc(100% + 1.3rem); margin: 0 -.65rem; justify-content: space-between }
+  .top nav a { padding-inline: .65rem }
 }
 /* A phone on its side */
 @media (max-height: 30rem) and (min-aspect-ratio: 105/100) {

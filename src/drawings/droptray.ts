@@ -68,7 +68,7 @@ export const droptray = (): Drawing => {
           g.strokeStyle = full > 0 ? look.pop : look.ink
           if (full > 0) g.setLineDash([])
           g.beginPath()
-          g.roundRect(at - w * 0.41, y - h * 0.02, w * 0.4, h * 0.36, look.round ? size * 0.2 : 0)
+          g.roundRect(at - w * 0.41, y - h * 0.02, w * 0.4, h * 0.36, size * 0.2)
           g.stroke()
           g.setLineDash([])
         }

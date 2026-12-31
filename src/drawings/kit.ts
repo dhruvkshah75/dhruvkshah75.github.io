@@ -5,16 +5,12 @@
 import type P5 from 'p5'
 import { gentle } from '../shared/render.ts'
 
-/** The colours and type a site gives its drawings. */
+/** The colours and type of a drawing. */
 export interface Look {
   /** What is behind the drawing, its strongest colour, a quieter one, the one that breaks out, and a light one. */
   ground: string; ink: string; soft: string; pop: string; paper: string
-  /** How round corners are, from 0 (square) to 1 (as round as they go). */
-  round: number
   /** The most a corner is rounded, in pixels. */
-  most?: number
-  /** What has to stay free at the top, in pixels, where the menu lies over the drawing. */
-  roof(): number
+  most: number
   display: string; text: string
 }
 
@@ -58,11 +54,9 @@ export function block({ p, look }: Paper, colour: string, x: number, y: number, 
     x = y = 0
   }
   g.fillStyle = colour
-  if (look.round) {
-    g.beginPath()
-    g.roundRect(x - w / 2, y - h / 2, w, h, Math.min(look.most ?? 1e3, (look.round * Math.min(w, h)) / 2))
-    g.fill()
-  } else g.fillRect(x - w / 2, y - h / 2, w, h)
+  g.beginPath()
+  g.roundRect(x - w / 2, y - h / 2, w, h, Math.min(look.most, w / 2, h / 2))
+  g.fill()
   if (turn) p.pop()
 }
 

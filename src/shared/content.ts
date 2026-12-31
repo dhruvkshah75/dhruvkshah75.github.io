@@ -1,5 +1,5 @@
 // Everything the site says about Dhruv. The wording comes from CONTENTS.md and content.test.ts
-// checks that it stays that way; labels and layout are in each site's page.ts.
+// checks that it stays that way; labels and layout are in src/robot/page.ts.
 
 export const person = {
   name: 'Dhruv Shah',
@@ -9,7 +9,7 @@ export const person = {
     'Dhruv Shah is a computer science student at BITS Pilani, Goa, building distributed systems, backend architecture and developer tools.',
 }
 
-/** The line on the robot's page. */
+/** The line on the start page. */
 export const slogan = 'I work on what runs behind the screen.'
 
 export const profiles = {
