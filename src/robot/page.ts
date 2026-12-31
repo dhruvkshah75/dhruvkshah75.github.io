@@ -1,15 +1,16 @@
-import { about, contactLead, contactTitle, experience, person, projects, projectsLead, projectsTitle, slogans } from '../shared/content.ts'
-import { built, drawing, link, menu, profileLinks, section, stack } from '../shared/html.ts'
+import { about, contactLead, contactTitle, experience, person, projects, projectsLead, projectsTitle, slogan } from '../shared/content.ts'
+import { SHOWS } from '../shared/shows.ts'
+import { drawing, footer, link, list, menu, profileLinks, section, stack } from '../shared/html.ts'
 
-/** What each project's drawing shows. */
-const SHOWS: Record<string, string> = {
-  taskflow: 'Tasks line up in a queue. More workers open as it grows. One worker breaks down and its task goes to another.',
-  latentzip: 'A photo is pressed into a small block beside the bigger JPEG and WebP blocks, then opens again.',
-  oxidrop: 'A file leaves a laptop in pieces, crosses the air and is put together again on a phone.',
-  groundtruth: 'An agent walks over its map. Where a sensor disagrees with the map, the map is corrected.',
-  cfast: 'Test cases run side by side. Each ends in pass or fail, with its time and memory.',
-  droptray: 'Files are dropped into a small tray. The window behind it changes, and one file is dragged out of the tray again.',
-  pageparse: 'A light moves down a scanned page. Its heading, text and table come out as a tidy document on the other side.',
+/** The colours of each project's page and of the screen on it, and the side that its pixels come from. */
+const LOOK: Record<string, { tone: string; cut: string }> = {
+  taskflow: { tone: 'paper on-ultra', cut: 'right' },
+  latentzip: { tone: 'ultra on-sky', cut: 'left' },
+  oxidrop: { tone: 'ice on-blue', cut: 'right' },
+  groundtruth: { tone: 'ultra on-orange', cut: 'left' },
+  cfast: { tone: 'sky on-ultra', cut: 'right' },
+  droptray: { tone: 'ultra on-sky', cut: 'left' },
+  pageparse: { tone: 'ice on-ultra', cut: 'right' },
 }
 
 const strong = (text: string) => about.key.reduce((t, words) => t.replace(words, '<strong>$&</strong>'), text)
@@ -24,23 +25,6 @@ const job = ({ title, place, text }: (typeof experience)['work'], kind: string) 
           <p>${text}</p>
         </article>`
 
-/** The projects lie on top of each other. Every name stays in sight: those already read at the top, the rest at the bottom. */
-const layer = (p: (typeof projects)[number], i: number) => `
-        <div class="spot" id="${p.slug}" style="--i: ${i}"></div>
-        <h3 class="tab" style="--i: ${i}" data-tone="${i}"><a href="#${p.slug}" translate="no">${p.name}</a><span>${p.summary}</span></h3>
-        <article class="layer" style="--i: ${i}" data-tone="${i}" aria-label="${p.name}">
-          <div class="copy">
-            <p class="lead">${p.summary}</p>
-            <ul class="points">
-              ${p.points.map((q) => `<li><h4>${q.title}</h4><p>${q.text}</p></li>`).join('\n              ')}
-            </ul>
-            ${built(p.built)}
-            <p class="links">${p.links.map((l) => link(l, 'button', p.name)).join(' ')}</p>
-          </div>
-          <div class="show">${drawing(p.slug, SHOWS[p.slug])}
-          </div>
-        </article>`
-
 export const page = `${menu}
 <main>
 ${section({
@@ -51,33 +35,53 @@ ${section({
       <div class="intro">
         <p class="role">${person.role}</p>
         <div class="words">
-          <p class="tagline">${slogans.robot}</p>
+          <p class="tagline">${slogan}</p>
           <p>${person.lead}</p>
         </div>
       </div>`,
 })}
 ${section({
-  id: 'about', tone: 'ultra', cut: 'slices', cls: 'about',
+  id: 'about', tone: 'ultra on-ice', cut: 'right', cls: 'about',
   html: `
       <div class="copy">
         <h2 id="about-title">${about.title}</h2>
         <p class="lead">${about.lead}</p>
         ${about.body.map((p) => `<p>${strong(p)}</p>`).join('\n        ')}
       </div>
-      ${stack(about.stack)}`,
+      <div class="plate">
+        ${stack(about.stack)}
+      </div>`,
 })}
 ${section({
-  id: 'projects', tone: 'ice', cut: 'sheets', cls: 'projects',
+  id: 'projects', tone: 'ice', cut: 'out', cls: 'index',
   html: `
       <div class="copy">
         <h2 id="projects-title">${projectsTitle}</h2>
         <p class="lead">${projectsLead}</p>
       </div>
-      <div class="layers" style="--n: ${projects.length}">${projects.map(layer).join('')}
-      </div>`,
+      <ul class="names">
+        ${projects.map((p) => `<li><a href="#${p.slug}"><strong translate="no">${p.name}</strong><span>${p.summary}</span></a></li>`).join('\n        ')}
+      </ul>`,
 })}
+${projects
+  .map((p) => section({
+    id: p.slug, group: 'projects', tone: LOOK[p.slug].tone, cut: LOOK[p.slug].cut, cls: 'project',
+    html: `
+      <div class="copy">
+        <h3 class="title" id="${p.slug}-title" translate="no">${p.name}</h3>
+        <p class="lead">${p.summary}</p>
+        <ul class="points">
+          ${p.points.map((q) => `<li><h4>${q.title}</h4><p>${q.text}</p></li>`).join('\n          ')}
+        </ul>
+        <div class="built"><p>Built with</p>${list(p.built)}</div>
+        <p class="links">${p.links.map((l) => link(l, 'button', p.name)).join(' ')}</p>
+      </div>
+      <div class="plate show">${drawing(p.slug, SHOWS[p.slug])}
+      </div>`,
+  }))
+  .join('')}
 ${section({
-  id: 'experience', tone: 'paper', cut: 'slats', cls: 'experience',
+  id: 'experience', tone: 'paper', cut: 'left', cls: 'experience',
   html: `
       <div class="copy">
         <h2 id="experience-title">${experience.title}</h2>
@@ -87,17 +91,12 @@ ${section({
       </div>`,
 })}
 ${section({
-  id: 'contact', tone: 'orange', cut: 'rings', cls: 'contact',
+  id: 'contact', tone: 'ultra', cut: 'in', cls: 'contact',
   html: `
       <div class="copy">
         <h2 id="contact-title">${contactTitle}</h2>
         <p class="lead">${contactLead}</p>
         <p class="links">${profileLinks.map((l) => link(l, 'button')).join(' ')}</p>
-      </div>
-      <footer class="foot">
-        <p class="foot-name" translate="no">${person.name}</p>
-        <p>${person.role}</p>
-        <a href="#home">Back to the top</a>
-      </footer>`,
+      </div>${footer}`,
 })}
 </main>`

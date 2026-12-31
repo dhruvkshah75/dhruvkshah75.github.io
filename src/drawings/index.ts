@@ -9,10 +9,10 @@ import { taskflow } from './taskflow.ts'
 
 /** The drawing of each project, by its slug, and a moment that tells the story in a single picture. */
 export const drawings: Record<string, { make: () => Drawing; still: number }> = {
-  taskflow: { make: taskflow, still: 4.4 },
-  latentzip: { make: latentzip, still: 6.4 },
+  taskflow: { make: taskflow, still: 3.6 },
+  latentzip: { make: latentzip, still: 5.9 },
   oxidrop: { make: oxidrop, still: 2.6 },
-  groundtruth: { make: groundtruth, still: 5 },
+  groundtruth: { make: groundtruth, still: 3.5 },
   cfast: { make: cfast, still: 4.6 },
   droptray: { make: droptray, still: 2.6 },
   pageparse: { make: pageparse, still: 2.4 },

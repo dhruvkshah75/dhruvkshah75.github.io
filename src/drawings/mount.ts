@@ -3,8 +3,7 @@ import type { Page } from '../shared/pages.ts'
 import { drawings } from './index.ts'
 import { show, type Look, type Running } from './kit.ts'
 
-/** `shown` tells how much of a drawing can be seen, 0 to 1, where a page has more than one. */
-export function mountDrawings(look: (slug: string) => Look, calm: boolean, shown: (holder: HTMLElement) => number = () => 1) {
+export function mountDrawings(look: (slug: string) => Look, calm: boolean) {
   const holders = [...document.querySelectorAll<HTMLElement>('[data-sketch]')].map((holder) => ({ holder, page: holder.closest('.page')! }))
   const running = new Map<HTMLElement, Promise<Running>>()
   // Whoever stops one drawing would rather have none of them move.
@@ -26,7 +25,7 @@ export function mountDrawings(look: (slug: string) => Look, calm: boolean, shown
         const { make, still } = drawings[slug]
         running.set(holder, show(holder, make, look(slug), calm ? still : 0))
       }
-      const on = p.open > 0.6 && p.covered < 0.5 && shown(holder) > 0.35
+      const on = p.open > 0.6 && p.covered < 0.5
       if (holder.dataset.on !== String(on)) {
         holder.dataset.on = String(on)
         update()

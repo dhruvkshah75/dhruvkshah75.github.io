@@ -8,7 +8,7 @@ import { Color, CylinderGeometry, Group, Matrix4, Mesh, PerspectiveCamera, Plane
 import { createLoop, createRenderer } from '../shared/render.ts'
 import { loadSolids, type Solid } from '../shared/solids.ts'
 import { fall, type Box } from './fall.ts'
-import { ARM, reach, SCALE, stand } from './reach.ts'
+import { ARM, elbow, NEAR, stand, type Point } from './reach.ts'
 import file from './scene.bin?url'
 
 /** In the order that scripts/builder.mjs numbers them. */
@@ -127,7 +127,6 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
 
   // The arm, joint by joint
   const arm = new Group()
-  arm.scale.setScalar(SCALE)
   scene.add(arm)
   // The rail throws no shadow: it would run right behind the text.
   const rail = add(arm, solids.rail.geometry, solids.rail.unit, false, false)
@@ -136,11 +135,11 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
   const column = add(cart, new CylinderGeometry(0.36, 0.36, 1, 28).translate(0, -0.5, 0))
   const neck = joint(cart)
   put(neck, 'turret')
-  const upper = joint(neck, -ARM.neck)
+  const upper = joint(arm)
   put(upper, 'upper')
-  const forearm = joint(upper, -ARM.upper)
+  const forearm = joint(arm)
   put(forearm, 'forearm')
-  const hand = joint(forearm, -ARM.forearm)
+  const hand = joint(arm)
   put(hand, 'hand')
   const glint = put(hand, 'glint')
   const front = put(joint(hand, -ARM.hand), 'finger')
@@ -155,7 +154,8 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
   })
 
   // Where everything stands. A tall screen gets the name on two rows, one on top of the other.
-  let wide = 19, side = 9, high = 11, top = 9, gap = 0, rows = 1
+  // The arm is a little smaller (`size`) where there is less room for it to fold.
+  let wide = 19, side = 9, high = 11, top = 9, gap = 0, rows = 1, size = 1
   function layout() {
     const w = canvas.clientWidth, h = canvas.clientHeight, menu = document.querySelector('.top')?.clientHeight ?? 80
     renderer.setSize(w, h, false)
@@ -187,7 +187,10 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
       gap = wide * 0.23
     }
     side = wide / 2
-    const tall = (wide * h) / w, floor = 0.055 * tall
+    // The page's text lies on the floor in front of the letters, or stands above the rail on a tall screen (see
+    // style.css). The arm needs all the room in between, and never has to pass the text.
+    const text = canvas.parentElement!.querySelector<HTMLElement>('.intro')!, below = rows === 1
+    const tall = (wide * h) / w, floor = below ? (text.offsetHeight / h) * tall : 0.055 * tall
     const far = tall / 2 / Math.tan((camera.fov * Math.PI) / 360), mid = tall / 2 - floor
     camera.aspect = w / h
     camera.position.set(0, mid + far * 0.055, far)
@@ -197,12 +200,13 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     eye.copy(camera.position)
-    high = Math.min(tall - floor - (menu / h) * tall - 1.15 * SCALE, rows * TALL + 6.4)
-    top = high - ARM.neck * SCALE
+    const room = tall - floor - ((below ? menu : text.offsetTop + text.offsetHeight) / h) * tall
+    size = Math.min(1.06, Math.max(0.6, below ? (room - 3.55) / 4.5 : (room - 7.1) / 5.15))
+    high = Math.min(room - 1.15 * size, rows * TALL + 6.4)
+    top = high - ARM.neck * size
     arm.position.y = high
-    rail.scale.x = (solids.rail.unit * wide * 1.5) / (18 * SCALE)
-    // The page's text starts below the rail, or stands above it on a phone (see style.css).
-    canvas.parentElement!.style.setProperty('--rail', `${((tall - floor - high - 0.3 * SCALE) / tall) * h}px`)
+    arm.scale.setScalar(size)
+    rail.scale.x = (solids.rail.unit * wide * 1.5) / (18 * size)
     for (const l of letters) if (l.state === 'home') Object.assign(l, l.home)
   }
 
@@ -211,22 +215,37 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
   const slide = { x: 0, v: 0, down: 0 }
   const look = { x: 0, y: 0 }
 
+  /** 0 while the elbow points right, PI while it points left. It always points to the middle of the page. */
+  let swing = 0, turned = 0
+  const x = new Vector3(), y = new Vector3(), z = new Vector3(), frame = new Matrix4()
+  /** Hangs a part of the arm at `from` so that it points to `to`, with its front to the viewer. */
+  function hang(part: Group, from: Point, to: Point) {
+    part.position.set(from.x, from.y, from.z)
+    y.set(from.x - to.x, from.y - to.y, from.z - to.z).normalize()
+    z.set(0, 0, 1).addScaledVector(y, -y.z).normalize()
+    part.quaternion.setFromRotationMatrix(frame.makeBasis(x.crossVectors(y, z), y, z))
+  }
+
   function pose(dt: number) {
-    const wrist = aim.y + Math.cos(aim.tilt) * ARM.hand * SCALE
+    // From here on everything is in units of the arm, seen from the middle of the rail.
+    const wrist = { x: aim.x / size - Math.sin(aim.tilt) * ARM.hand, y: (aim.y - high) / size + Math.cos(aim.tilt) * ARM.hand, z: 0 }
     // The neck comes down out of the carriage when the arm is not long enough.
-    const down = Math.max(0, top - wrist - (ARM.upper + ARM.forearm) * SCALE * 0.96)
+    const down = Math.max(0, -ARM.neck - wrist.y - (ARM.upper + ARM.forearm) * 0.96)
     slide.down += (down - slide.down) * (1 - Math.exp(-dt * 14))
-    const sy = top - slide.down, to = stand(sy, aim.x, aim.y, aim.tilt, wide)
+    const to = wrist.x - Math.cos(swing) * stand(-ARM.neck - slide.down - wrist.y)
     slide.v += ((to - slide.x) * 210 - slide.v * 27) * Math.min(dt, 0.02)
     slide.x += slide.v * Math.min(dt, 0.02)
-    const bend = reach(slide.x, sy, aim.x, aim.y, aim.tilt)
-    cart.position.x = slide.x / SCALE
+    if (Math.abs(wrist.x) > 1.1) turned = wrist.x > 0 ? Math.PI : 0
+    swing += (turned - swing) * (1 - Math.exp(-dt * 7.5))
+    const shoulder = { x: slide.x, y: -ARM.neck - slide.down, z: 0 }, bend = elbow(shoulder.x, shoulder.y, wrist.x, wrist.y, swing)
+    cart.position.x = slide.x
     arm.position.z = aim.z
-    neck.position.y = -slide.down / SCALE
-    column.scale.y = Math.max(0.001, slide.down / SCALE + 0.1)
-    upper.rotation.z = bend.shoulder
-    forearm.rotation.z = bend.elbow
-    hand.rotation.z = bend.wrist
+    neck.position.y = -slide.down
+    column.scale.y = Math.max(0.001, slide.down + 0.1)
+    hang(upper, shoulder, bend)
+    hang(forearm, bend, wrist)
+    hand.position.set(wrist.x, wrist.y, 0)
+    hand.rotation.z = aim.tilt
     front.position.z = 0.25 * aim.open
     back.position.z = -0.25 * aim.open
     glint.position.set(look.x * 0.075, look.y * 0.075, 0)
@@ -248,7 +267,7 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
     l.grip = LETTERS[l.char].grips.reduce((a, b) => (turnBy(l.angle, b, GRIP).y > turnBy(l.angle, a, GRIP).y ? b : a))
     const p = turnBy(l.angle, l.grip, GRIP), at = { x: l.x + p.x, y: l.y + p.y }
     const off = { x: at.x - Math.sin(l.angle) * 1.1, y: at.y + Math.cos(l.angle) * 1.1 }
-    const over = 4.1, home = { x: l.home.x + l.grip, y: l.home.y + GRIP }
+    const over = Math.min(4.1, top - (ARM.hand + NEAR) * size), home = { x: l.home.x + l.grip, y: l.home.y + GRIP }
     const time = (d: number) => 260 + 330 * Math.sqrt(Math.abs(d) / 6)
     const line = createTimeline({ defaults: { ease: 'inOutQuad' }, onComplete: () => (job = null) })
       .add(aim, { y: Math.max(aim.y, over), z: LANE, open: 1, tilt: 0, duration: 250 })
@@ -297,7 +316,8 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
   }
   function kick(l: Letter, from: number) {
     let_go(l)
-    const way = Math.sign(l.x - from) || (Math.random() < 0.5 ? 1 : -1)
+    // The outer letters fall inward, where the arm can get at them.
+    const way = Math.abs(l.x) > side * 0.62 ? -Math.sign(l.x) : Math.sign(l.x - from) || (Math.random() < 0.5 ? 1 : -1)
     Object.assign(l, { state: 'loose', still: 0, vx: way * (1.5 + Math.random() * 3), vy: 9.5 + Math.random() * 2.5, spin: -way * (2.6 + Math.random() * 2.4), lean: 0, swing: 0 })
   }
   if (!calm) {
@@ -358,12 +378,12 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
 
   /** What the arm does between jobs: rest in the gap between the two names, or follow the cursor. */
   function idle(now: number, dt: number) {
-    const resting = rows === 1 ? 1.62 : rows * TALL + 1.1, clear = rows * TALL + 0.75
+    const resting = rows === 1 ? 1.62 : rows * TALL + 1.1, clear = Math.min(rows * TALL + 0.75, top - (ARM.hand + NEAR) * size)
     const follow = now - cursor.seen < 2200 && !drag
     let x = gap, y = resting
     if (follow) {
       x = Math.max(-side + 1, Math.min(side - 1, cursor.x))
-      y = Math.abs(cursor.x - gap) < 0.7 ? resting : Math.max(clear, Math.min(high - 3.6, cursor.y))
+      y = Math.abs(cursor.x - gap) < 0.7 ? resting : Math.max(clear, Math.min(top - (ARM.hand + NEAR) * size, cursor.y))
     }
     // It has to come up out of the gap before it can go sideways, and be over it before it goes down.
     const inGap = Math.abs(aim.x - gap) < 0.12
@@ -422,7 +442,7 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
     look.x += (gx / g - look.x) * (1 - Math.exp(-dt * 10))
     look.y += (gy / g - look.y) * (1 - Math.exp(-dt * 10))
     pose(dt)
-    return busy || Math.abs(slide.v) > 0.01 || now - cursor.seen < 2300
+    return busy || Math.abs(slide.v) > 0.01 || Math.abs(turned - swing) > 0.01 || now - cursor.seen < 2300
   }
   function draw() {
     scene.updateMatrixWorld(true)
@@ -439,7 +459,8 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
   layout()
   if (calm) {
     Object.assign(aim, { x: gap, y: rows === 1 ? 1.62 : rows * TALL + 1.1, open: 0.55 })
-    slide.x = stand(top, aim.x, aim.y, 0, wide)
+    slide.x = aim.x / size
+    for (let i = 0; i < 90; i++) pose(0.02)
     for (let i = 0; i < 3; i++) step(i * 16, 0.016)
     loop.still()
   } else arrive()
@@ -460,7 +481,8 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
     })
     const home = { x: last.home.x + last.grip, y: last.home.y + GRIP }
     Object.assign(aim, { x: side + 3.5, y: home.y + 1.6, z: LANE, tilt: -0.5, open: 0 })
-    slide.x = side + 5
+    slide.x = (side + 4) / size
+    swing = turned = Math.PI
     line.add(aim, { x: home.x, duration: 900, ease: 'outQuart' }, 420)
       .add(aim, { tilt: 0, duration: 760, ease: 'outBack(2.2)' }, 640)
       .add(aim, { y: home.y + 0.22, duration: 420, ease: 'inOutQuad' }, 1010)

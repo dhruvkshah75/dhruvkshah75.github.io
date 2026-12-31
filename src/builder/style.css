@@ -26,16 +26,15 @@
 .wine { --bg: var(--wine); --ink: var(--paper); --edge: var(--lime); --soft: var(--rose); --block: var(--rose); --block-ink: var(--deep); --mark: var(--lime) }
 .rose { --bg: var(--rose); --ink: var(--deep); --edge: var(--lime); --soft: var(--wine); --block: var(--wine); --block-ink: var(--paper); --mark: var(--wine) }
 .paper { --bg: var(--paper); --ink: var(--deep); --edge: var(--lime); --soft: var(--rose); --block: var(--lime); --block-ink: var(--deep); --mark: var(--wine) }
+.blush { --bg: var(--paper); --ink: var(--deep); --edge: var(--lime); --soft: var(--rose); --block: var(--wine); --block-ink: var(--paper); --mark: var(--wine) }
 .lime { --bg: var(--lime); --ink: var(--deep); --edge: var(--wine); --soft: var(--rose); --block: var(--wine); --block-ink: var(--paper); --mark: var(--wine) }
 
-/* Split pages have the menu over their block. */
-.split { --menu-ink: var(--block-ink) }
+/* Split pages have the menu over their block, and the columns that put them up have the colours of both halves (cuts.ts). */
+.split { --menu-ink: var(--block-ink); --cut-right: var(--block) }
+@media (min-width: 60.01rem) { .paged .split:not(.is-open) .block { background: none } }
 
 ::selection { background: var(--lime); color: var(--deep) }
-.lime /* Split pages have the menu over their block. */
-.split { --menu-ink: var(--block-ink) }
-
-::selection { background: var(--wine); color: var(--paper) }
+.lime ::selection { background: var(--wine); color: var(--paper) }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 4px }
 
 h1, h2, .title, .names strong { font-family: var(--display); font-weight: 400; line-height: .9; letter-spacing: -.012em; text-wrap: balance }
@@ -65,28 +64,31 @@ strong { font-weight: 700 }
 /* 1. Start */
 .hero { padding: 0; overflow: clip }
 .scene { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y }
-.hero .name { position: absolute; left: var(--side); bottom: 5vh; font-size: 22.4vw; line-height: .74; white-space: nowrap; text-transform: uppercase; color: var(--rose) }
+/* The text lies on the floor in front of the letters, out of the arm's way. hero.ts reads its height to put the floor there. */
+.hero { align-content: end; --foot: clamp(1.1rem, 3.6vh, 2.4rem) }
+.hero .name { position: absolute; left: var(--side); bottom: calc(var(--foot) * 2 + 7rem); font-size: 22.4vw; line-height: .74; white-space: nowrap; text-transform: uppercase; color: var(--rose) }
 /* The name as plain type, for when there is no scene. It is always there for people who hear the page. */
 .js:not(.no-scene) .hero .name { opacity: 0; pointer-events: none }
-.intro { position: relative; align-self: start; margin: calc(var(--rail, var(--menu)) + clamp(1.25rem, 3.6vh, 2.5rem)) var(--side) 0; width: fit-content; max-width: min(33rem, 100% - var(--side) * 2); display: grid; gap: .5rem; padding: .35rem 1.1rem .7rem 0; pointer-events: none; background: var(--bg) }
-.role { font-family: var(--display); font-size: clamp(2.4rem, 4.3vw, 4.6rem); line-height: .92; color: var(--lime) }
-.tagline { font-size: var(--lead); font-weight: 500; line-height: 1.25; margin-top: .6rem }
-.hint { position: absolute; right: var(--side); top: calc(var(--rail, var(--menu)) + clamp(1.25rem, 3.6vh, 2.5rem)); font-weight: 500; color: var(--rose); pointer-events: none; transition: opacity .4s }
+.intro { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: .3rem clamp(1.75rem, 4vw, 5rem); padding: calc(var(--foot) + .6rem) var(--side) var(--foot); pointer-events: none }
+/* After the name, this is the largest thing on the page. */
+.role { font-family: var(--display); font-size: min(9.4vw, 16svh); line-height: .8; letter-spacing: -.012em; padding-bottom: .09em; margin-left: -.03em; white-space: nowrap; color: var(--lime) }
+.intro .lead { line-height: 1.2 }
+.hint { font-weight: 500; margin-bottom: .35rem; color: var(--rose); transition: opacity .4s }
 .hint::before { content: 'Knock a letter over' }
 html:not(.has-scene) .hint, .has-played .hint { opacity: 0 }
 @media (pointer: coarse) { .hint::before { content: 'Tap a letter' } }
 
 /* 2. About, and the pages split in two */
-.about, .project { grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr); padding: 0 }
-.about .copy, .project .copy { padding: calc(var(--menu) + 2vh) clamp(1.5rem, 3.6vw, 4.5rem) clamp(1.5rem, 5vh, 4rem) var(--side); display: grid; gap: clamp(.9rem, 2.2vh, 1.5rem); align-content: center }
+.about, .project, .experience { grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr); padding: 0 }
+.about .copy, .project .copy, .experience .copy { padding: calc(var(--menu) + 2vh) clamp(1.5rem, 3.6vw, 4.5rem) clamp(1.5rem, 5vh, 4rem) var(--side); display: grid; gap: clamp(.9rem, 2.2vh, 1.5rem); align-content: center }
 .block { background: var(--block); color: var(--block-ink); min-height: 100%; position: relative; overflow: clip }
 .about .copy > p:not(.lead) { max-width: 34em }
 .about h2 { font-size: clamp(3.4rem, 7.6vw, 8.6rem) }
-.stack { min-height: 100%; padding: calc(var(--menu) + 2vh) clamp(1.5rem, 3.4vw, 4rem) clamp(1.5rem, 5vh, 4rem); display: grid; align-content: center; gap: clamp(.8rem, 2.2vh, 1.4rem) }
-.stack > div { padding-top: clamp(.8rem, 2.2vh, 1.4rem); border-top: 2px solid color-mix(in srgb, var(--rose) 32%, transparent) }
+.stack, .jobs { min-height: 100%; padding: calc(var(--menu) + 2vh) clamp(1.5rem, 3.4vw, 4rem) clamp(1.5rem, 5vh, 4rem); display: grid; align-content: center; gap: clamp(.8rem, 2.2vh, 1.4rem) }
+.stack > div, .job + .job { padding-top: clamp(.8rem, 2.2vh, 1.4rem); border-top: 2px solid color-mix(in srgb, var(--rose) 32%, transparent) }
 .stack dt { color: var(--lime); margin-bottom: clamp(.45rem, 1.3vh, .8rem) }
-.stack ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(7.3rem, 30%), 1fr)); gap: clamp(.45rem, 1.4vh, .9rem) .9rem }
-.stack li { display: flex; align-items: center; gap: .55em; font-size: clamp(1rem, 1.3vw, 1.45rem); font-weight: 600; line-height: 1.2 }
+.stack ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(7.05rem, 30%), 1fr)); gap: clamp(.45rem, 1.4vh, .9rem) .9rem }
+.stack li { display: flex; align-items: center; gap: .55em; font-size: clamp(.92rem, 1.3vw, 1.45rem); font-weight: 600; line-height: 1.2 }
 .stack svg { flex: none; width: 1.6em; height: 1.6em; fill: var(--rose) }
 
 /* 3. The list of projects */
@@ -112,60 +114,63 @@ html:not(.has-scene) .hint, .has-played .hint { opacity: 0 }
 .built li { padding: .18em .65em .22em; background: color-mix(in srgb, var(--ink) 13%, transparent); font-weight: 600; line-height: 1.4 }
 .block canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important }
 
-/* 5. Experience */
-.experience { align-content: center; gap: clamp(1.75rem, 6vh, 4.5rem) }
-.experience .copy { display: grid; gap: 1rem }
-.jobs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 calc(var(--side) * -1) 0 }
-.job { padding: clamp(1.5rem, 4vh, 3rem) var(--side); display: grid; gap: .55rem; align-content: start; background: var(--wine); color: var(--paper) }
-.job + .job { background: var(--rose); color: var(--deep) }
-.job h3 { font: 400 clamp(2.2rem, 3.9vw, 4.3rem) / .96 var(--display) }
+/* 5. Experience: the same two halves as every other page, with the work and the studies in the block */
+.experience .copy { gap: clamp(1.25rem, 3.4vh, 2.4rem) }
+.jobs { gap: clamp(1.75rem, 5vh, 3.25rem) }
+.job + .job { padding-top: clamp(1.75rem, 5vh, 3.25rem) }
 .job .kind { color: var(--lime) }
-.job + .job .kind { color: var(--wine) }
-.job .place { font-size: var(--lead); font-weight: 500; line-height: 1.25 }
-.job p:last-child { max-width: 32em; margin-top: .5rem }
+.job h3 { font: 400 clamp(2.3rem, 3.5vw, 4.1rem) / .98 var(--display); text-wrap: balance; margin-top: .3rem }
+.job .place { font-size: var(--lead); font-weight: 500; line-height: 1.25; color: var(--rose); margin: .45rem 0 .9rem }
+.job p:last-child { max-width: 32em }
 
-/* 6. Contact and the footer */
+/* 6. Contact, with the footer as its last line */
 .contact { grid-template-rows: 1fr auto; padding-bottom: 0 }
 .contact .copy { align-self: center; display: grid; gap: clamp(1.25rem, 3.4vh, 2.4rem) }
 .contact h2 { font-size: clamp(4rem, 12.4vw, 14rem) }
-.contact .button { font-size: var(--lead); --on-hover: var(--paper) }
-.foot { margin: 0 calc(var(--side) * -1); padding: 1.4rem var(--side); background: var(--wine); color: var(--paper); display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1.6rem }
-.foot-name { font: 400 1.9rem / 1 var(--display); color: var(--rose) }
-.foot a { margin-left: auto; font-weight: 600; text-underline-offset: .25em }
+/* Quiet until somebody points at them */
+.contact .button { padding: .8em 1.4em .86em; background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); box-shadow: none; transition: background .45s ease, color .3s ease }
+.contact .button:hover, .contact .button:focus-visible { background: var(--ink); color: var(--bg) }
+.foot { padding: 1.15rem 0 calc(1.25rem + env(safe-area-inset-bottom)); border-top: 2px solid color-mix(in srgb, var(--ink) 18%, transparent); display: flex; justify-content: space-between; gap: 1rem; font-weight: 500 }
+.foot a { text-decoration-color: transparent; text-underline-offset: .25em; transition: text-decoration-color .3s }
+.foot a:hover, .foot a:focus-visible { text-decoration-color: currentColor }
 
 @media (max-width: 60rem) {
-  .split { --menu-ink: var(--ink) }
-  .split:has(.project) { --brand-ink: var(--block-ink); --menu-ink: var(--block-ink) }
-  .about, .project, .index, .jobs { grid-template-columns: minmax(0, 1fr) }
-  .about .copy, .project .copy { padding: calc(var(--menu) + 1rem) var(--side) 2rem }
-  .stack { padding: 2.5rem var(--side) 3rem }
+  .split { --menu-ink: var(--ink); --cut-right: var(--bg) }
+  .split:has(.project) { --brand-ink: var(--block-ink); --menu-ink: var(--block-ink); --cut-left: linear-gradient(var(--block) 46svh, var(--bg) 0); --cut-right: var(--cut-left) }
+  .paged .split:not(.is-open) .project .block { background: none }
+  .about, .project, .experience, .index { grid-template-columns: minmax(0, 1fr) }
+  .about .copy, .project .copy, .experience .copy { padding: calc(var(--menu) + 1rem) var(--side) 2rem }
+  .stack, .jobs { padding: 2.5rem var(--side) 3rem }
   .project .block { min-height: 46svh; order: -1 }
   .project .copy { padding-top: 1.75rem }
   .names a { grid-template-columns: minmax(0, 1fr); gap: .25rem }
   .names strong { font-size: clamp(2.2rem, 9vw, 4.5rem) }
   .index { align-content: center }
-  .job { padding-block: 2rem }
 }
+/* A tall screen: the name has two rows, and the text stands above the rail. */
 @media (max-aspect-ratio: 105/100) {
-  .hero .name { font-size: 40vw; line-height: .78 }
+  .hero { align-content: start }
+  .hero .name { bottom: 5vh; font-size: 40vw; line-height: .78 }
   .hero .name span { display: block }
+  .intro { position: static; grid-template-columns: minmax(0, 1fr); margin-top: var(--menu); padding-block: .5rem 1.25rem }
+  /* As wide as the page */
+  .role { font-size: calc((100vw - 2 * var(--side)) / 6.42); margin-bottom: .5rem }
+  .hint { position: absolute; inset: auto 0 .8rem; margin: 0; text-align: center }
 }
 @media (max-width: 40rem) {
+  .contact .links { gap: .5rem }
+  .contact .button { padding-inline: 1em }
   :root { --menu: calc(4rem + env(safe-area-inset-top)) }
   .top { font-size: 1rem }
   .top nav { gap: .95rem }
   .brand { display: none }
-  .intro { margin-top: calc(var(--menu) + .5rem); padding-bottom: 0; gap: .2rem }
-  .role { font-size: 2.5rem }
-  .hint { inset: auto 0 .8rem; text-align: center }
-  .tagline { margin-top: .2rem }
   .top nav { width: 100%; justify-content: space-between }
 }
-/* A phone on its side: the text moves up next to the menu, above the rail */
+/* A phone on its side */
 @media (max-height: 30rem) and (min-aspect-ratio: 105/100) {
-  .intro { margin-top: calc(.7rem + env(safe-area-inset-top)); padding: 0; gap: .05rem }
-  .role { font-size: 1.75rem }
-  .tagline { font-size: 1rem; margin-top: 0 }
-  .intro p:last-child { font-size: .875rem }
+  .hero { --foot: .6rem }
+  .role { font-size: min(9.4vw, 19svh) }
+  .intro .lead { font-size: 1rem }
+  .hint { display: none }
   .project .block { min-height: 15rem }
 }

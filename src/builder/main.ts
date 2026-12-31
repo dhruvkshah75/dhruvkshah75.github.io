@@ -1,19 +1,19 @@
 import { cubicBezier, waapi, type WAAPIAnimation } from 'animejs'
 import type { Look } from '../drawings/kit.ts'
 import { mountDrawings } from '../drawings/mount.ts'
-import * as cuts from '../shared/cuts.ts'
+import { build } from '../shared/cuts.ts'
 import { createPages, type Page } from '../shared/pages.ts'
 import { createHero, type Hero } from './hero.ts'
 
 const land = cubicBezier(0.2, 1.15, 0.4, 1), arrive = cubicBezier(0.2, 0.8, 0.25, 1)
 
-/** One entrance for each page: its block slides in while the heading is set down, word by word, and the text follows. */
+/** One entrance for every page: the heading is set down word by word, and what stands below and beside it follows. */
 const running = new Map<Page, WAAPIAnimation[]>()
 const parts = (p: Page) => ({
-  block: p.el.querySelectorAll<HTMLElement>('.block, .job, .foot'),
+  block: p.el.querySelectorAll<HTMLElement>('[data-sketch], .stack > div, .job'),
   words: p.el.querySelectorAll<HTMLElement>('.w > span'),
   first: p.el.querySelectorAll<HTMLElement>('.copy > .lead'),
-  rest: p.el.querySelectorAll<HTMLElement>('.copy > :not(h2, h3, .lead), .names > li'),
+  rest: p.el.querySelectorAll<HTMLElement>('.copy > :not(h2, h3, .lead), .names > li, .foot'),
 })
 function clear(p: Page) {
   for (const a of running.get(p) ?? []) a.cancel()
@@ -23,11 +23,11 @@ function clear(p: Page) {
 function enter(p: Page, calm: boolean) {
   clear(p)
   if (calm || !p.index) return
-  const { block, words, first, rest } = parts(p), wide = innerWidth > 960
+  const { block, words, first, rest } = parts(p)
   const all = [
     waapi.animate(words, { transform: ['translateY(-112%) rotate(-5deg)', 'none'], duration: 620, ease: land, delay: (_: unknown, i: number) => 40 + 110 * i ** 0.75 }),
   ]
-  if (block.length) all.push(waapi.animate(block, { transform: [wide ? 'translateX(101%)' : 'translateY(40%)', 'none'], duration: 640, ease: arrive, delay: (_: unknown, i: number) => i * 90 }))
+  if (block.length) all.push(waapi.animate(block, { opacity: [0, 1], transform: ['translateY(28px)', 'none'], duration: 520, ease: arrive, delay: (_: unknown, i: number) => 120 + i * 80 }))
   if (first.length) all.push(waapi.animate(first, { opacity: [0, 1], transform: ['translateY(18px)', 'none'], duration: 460, ease: arrive, delay: 170 }))
   if (rest.length) all.push(waapi.animate(rest, { opacity: [0, 1], transform: ['translateY(12px)', 'none'], duration: 420, ease: arrive, delay: (_: unknown, i: number) => 250 + 90 * i ** 0.7 }))
   running.set(p, all)
@@ -45,7 +45,7 @@ const LOOKS: Record<string, Look> = { taskflow: onRose, latentzip: onWine, oxidr
 let hero: Hero | undefined
 const draw = mountDrawings((slug) => LOOKS[slug], calm)
 const { pages } = createPages({
-  cuts, enter, leave: clear,
+  cuts: build, enter, leave: clear,
   move(pages) {
     hero?.cover(pages[0].covered)
     draw(pages)

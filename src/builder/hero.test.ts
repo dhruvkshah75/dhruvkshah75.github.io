@@ -1,24 +1,30 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { fall, wrap, type Box } from './fall.ts'
-import { ARM, handAt, reach, SCALE, stand } from './reach.ts'
+import { ARM, elbow, FAR, NEAR, stand } from './reach.ts'
 import { seeded } from '../shared/random.ts'
 
-test('the hand gets where it is sent, with the tilt it was given', () => {
+test('the arm keeps its lengths wherever the elbow swings, and the wrist gets where it is sent', () => {
   const random = seeded(3)
   for (let i = 0; i < 400; i++) {
-    const x = random() * 16 - 8, y = 0.8 + random() * 4, tilt = (random() - 0.5) * 1.2, sy = 7.6
-    const sx = stand(sy, x, y, tilt, 19), at = handAt(sx, sy, reach(sx, sy, x, y, tilt))
-    assert.ok(Math.hypot(at.x - x, at.y - y) < 0.05, `asked for ${x.toFixed(2)} ${y.toFixed(2)}, got ${at.x.toFixed(2)} ${at.y.toFixed(2)}`)
-    assert.ok(Math.abs(at.tilt - tilt) < 1e-6)
+    const wx = random() * 17 - 8.5, sx = wx + random() - 0.5, far = NEAR + random() * (FAR - NEAR)
+    const wy = -Math.sqrt(Math.max(0, far * far - (wx - sx) ** 2)), e = elbow(sx, 0, wx, wy, random() * Math.PI)
+    assert.ok(Math.abs(Math.hypot(e.x - sx, e.y, e.z) - ARM.upper) < 1e-6)
+    assert.ok(Math.abs(Math.hypot(e.x - wx, e.y - wy, e.z) - ARM.forearm) < 1e-6)
   }
 })
 
-test('out of reach, the arm points at the target and is stretched', () => {
-  const { elbow } = reach(0, 9, 0, -20, 0)
-  assert.ok(Math.abs(elbow) < 0.1)
-  assert.ok(Math.abs(handAt(0, 9, reach(0, 9, 0, -20, 0)).x) < 0.2)
-  assert.ok((ARM.upper + ARM.forearm + ARM.hand) * SCALE < 9)
+test('the elbow points toward the middle, and neither it nor the shoulder leaves the screen or comes up over the rail', () => {
+  for (let wx = -8; wx <= 8; wx += 0.25) for (let deep = NEAR; deep < FAR; deep += 0.25) {
+    const sx = wx + stand(deep) * (wx > 0 ? 1 : -1), e = elbow(sx, -ARM.neck, wx, -ARM.neck - deep, wx > 0 ? Math.PI : 0)
+    assert.ok(Math.abs(sx) < 8.8 && Math.abs(e.x) < 8.7, `elbow at ${e.x.toFixed(2)} for a wrist at ${wx}`)
+    assert.ok(e.y < -ARM.neck, `elbow above the shoulder for a wrist at ${wx}, ${deep.toFixed(2)} below`)
+  }
+})
+
+test('out of reach, the arm is stretched toward the target', () => {
+  const e = elbow(0, 0, 0, -20, 0)
+  assert.ok(Math.abs(e.x) < 1e-3 && Math.abs(e.y + ARM.upper) < 1e-3)
 })
 
 test('a thrown letter always comes to rest on the floor, and never on its head', () => {

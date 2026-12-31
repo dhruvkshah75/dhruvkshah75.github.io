@@ -1,149 +1,95 @@
-// The ways one page gives way to the next. Each builds a few plain coloured shapes and returns an anime.js
-// timeline that ends with the screen filled in the new page's colour. pages.ts moves the timeline with the scroll.
-// Only transforms are animated, so the browser never has to paint while a page changes.
+// How one page gives way to the next. Each site has one way of doing it and keeps to it: The Builder puts the next
+// page up in columns, and The Robot switches it on pixel by pixel, in the same steps. From page to page only the
+// side that it starts from changes.
 //
-// The colours come from the page's own CSS: --bg fills it, --edge runs ahead of it.
-import { createTimeline, cubicBezier, stagger } from 'animejs'
+// A cut fills a layer with the new page's colours as its `progress` goes from 0 to 1. pages.ts sets that from the
+// scroll, or plays it when somebody goes straight to a page. The colours come from the page's own CSS: --bg fills
+// it, --edge and --soft run ahead of it.
+import { createTimeline, cubicBezier } from 'animejs'
+import { seeded } from './random.ts'
 
-export type Cut = (layer: HTMLElement) => ReturnType<typeof createTimeline>
+export type Cut = (layer: HTMLElement) => { progress: number }
 
-const smooth = cubicBezier(0.65, 0, 0.35, 1)
-const land = cubicBezier(0.22, 0.8, 0.3, 1)
-
-type Box = Partial<Record<'left' | 'top' | 'width' | 'height' | 'background' | 'borderRadius' | 'transformOrigin' | 'zIndex', string>>
-
-function shape(layer: HTMLElement, style: Box) {
-  const el = document.createElement('i')
-  Object.assign(el.style, { position: 'absolute', display: 'block', background: 'var(--bg)', willChange: 'transform' }, style)
-  layer.append(el)
-  return el
+/** When each place from left to right starts, from 0 for the first to 1 for the last. `x` goes from 0 to 1. */
+const ORDER = {
+  right: (x: number) => x,
+  left: (x: number) => 1 - x,
+  out: (x: number) => Math.abs(x - 0.5) * 2,
+  in: (x: number) => 1 - Math.abs(x - 0.5) * 2,
 }
-/** Shapes that meet edge to edge overlap by a pixel, so no gap can show between them. */
-const over = (share: number) => `calc(${share * 100}% + 1px)`
-const timeline = () => createTimeline({ autoplay: false, defaults: { ease: smooth, duration: 600 } })
-const count = (wide: number, narrow: number) => (innerWidth > innerHeight ? wide : narrow)
+type Order = (x: number) => number
+/** The same cut from each side: to the right, to the left, out from the middle, in from the sides. */
+const sides = (cut: (order: Order) => Cut) => ({ right: cut(ORDER.right), left: cut(ORDER.left), out: cut(ORDER.out), in: cut(ORDER.in) })
 
-/** Blocks rise from the ground, column by column, each with a cap in the other colour. */
-export const stack: Cut = (layer) => {
-  const n = count(9, 5), order = [4, 2, 6, 1, 7, 3, 5, 0, 8].filter((i) => i < n), t = timeline()
-  order.forEach((i, k) => {
-    const box = { left: `${(i / n) * 100}%`, width: over(1 / n) }
-    const cap = shape(layer, { ...box, top: '0', height: '100%', background: 'var(--edge)' })
-    const block = shape(layer, { ...box, top: '0', height: '100%', zIndex: '1' })
-    const at = (k / (n - 1)) ** 0.8 * 340
-    t.add(cap, { translateY: ['101%', '-12%'], duration: 620 }, at).add(block, { translateY: ['108%', '0%'], duration: 660 }, at)
-  })
-  return t
-}
+/**
+ * The columns of The Builder: their edges, in shares of the width. The fifth edge is where a split page is divided
+ * (1.32fr to 1fr in its style.css), so the page is put up in the colours of both of its halves at once.
+ */
+const SPLIT = 1.32 / 2.32
+const EDGES = [0, 1, 2, 3, 4, 5].map((i) => (i / 5) * SPLIT).concat([1, 2, 3, 4].map((i) => SPLIT + (i / 4) * (1 - SPLIT)))
+const COLUMNS = EDGES.length - 1
 
-/** One heavy slab slides in from the side, pushing two thinner ones ahead of it. */
-const slab = (from: 1 | -1): Cut => (layer) => {
-  const t = timeline(), side = `${from * 101}%`
-  t.add(shape(layer, { left: '0', top: '0', width: '100%', height: '100%', background: 'var(--edge)' }), { translateX: [side, '0%'], duration: 700 }, 0)
-  t.add(shape(layer, { left: '0', top: '0', width: '100%', height: '100%', background: 'var(--soft)' }), { translateX: [side, '0%'], duration: 760 }, 110)
-  t.add(shape(layer, { left: '0', top: '0', width: '100%', height: '100%' }), { translateX: [side, '0%'], duration: 780 }, 220)
-  return t
-}
-export const push = slab(1)
-export const pull = slab(-1)
-
-/** Blocks drop in and pile up row by row, like tasks landing in a queue. */
-export const drop: Cut = (layer) => {
-  const rows = 4, cols = count(5, 3), t = timeline()
-  for (let r = 0; r < rows; r++)
-    for (let c = 0; c < cols; c++) {
-      const el = shape(layer, { left: `${(c / cols) * 100}%`, top: `${((rows - 1 - r) / rows) * 100}%`, width: over(1 / cols), height: over(1 / rows) })
-      const early = shape(layer, { left: el.style.left, top: el.style.top, width: el.style.width, height: el.style.height, background: 'var(--edge)' })
-      layer.prepend(early)
-      const at = r * 150 + ((c * 2 + r) % cols) * 34
-      t.add(early, { translateY: ['-420%', '0%'], ease: 'inQuad', duration: 330 }, at)
-      t.add(el, { translateY: ['-420%', '0%'], ease: 'inQuad', duration: 330 }, at + 60)
-    }
-  return t
-}
-
-/** The old page is pressed flat between two jaws. */
-export const squeeze: Cut = (layer) => {
-  const t = timeline()
-  const jaw = (up: boolean, colour: string, z: string) => shape(layer, { left: '0', width: '100%', top: up ? '0' : '50%', height: over(0.5), background: colour, zIndex: z })
-  t.add(jaw(true, 'var(--edge)', '0'), { translateY: ['-101%', '0%'], duration: 760 }, 0)
-  t.add(jaw(false, 'var(--edge)', '0'), { translateY: ['101%', '0%'], duration: 760 }, 0)
-  t.add(jaw(true, 'var(--bg)', '1'), { translateY: ['-104%', '0%'], duration: 800, ease: land }, 200)
-  t.add(jaw(false, 'var(--bg)', '1'), { translateY: ['104%', '0%'], duration: 800, ease: land }, 200)
-  return t
-}
-
-/** Rings spread out from one corner, like a signal. */
-const spread = (x: number, y: number): Cut => (layer) => {
-  const t = timeline()
-  // Wide enough to reach the far corner on any screen
-  const size = 'calc(200vmax * 1.45)'
-  const ring = (colour: string) => shape(layer, { left: `calc(${x}% - 100vmax * 1.45)`, top: `calc(${y}% - 100vmax * 1.45)`, width: size, height: size, borderRadius: '50%', background: colour })
-  const at = [0, 130, 250, 380]
-  ;['var(--edge)', 'var(--soft)', 'var(--edge)', 'var(--bg)'].forEach((colour, i) => t.add(ring(colour), { scale: [0, 1], duration: 620, ease: 'inQuad' }, at[i]))
-  return t
-}
-export const waves = spread(100, 60)
-export const rings = spread(50, 100)
-
-/** Map tiles turn over from one corner. */
-export const tiles: Cut = (layer) => {
-  const cols = count(8, 4), rows = count(5, 7), all: HTMLElement[] = [], t = timeline()
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++)
-    all.push(shape(layer, { left: `${(c / cols) * 100}%`, top: `${(r / rows) * 100}%`, width: over(1 / cols), height: over(1 / rows), background: (c * 7 + r * 3) % 5 ? 'var(--bg)' : 'var(--edge)' }))
-  t.add(all, { scale: [0, 1], duration: 380, ease: land, delay: stagger(62, { grid: [cols, rows], from: 'first' }) }, 0)
-  // The odd ones turn out right at the end
-  t.add(shape(layer, { left: '0', top: '0', width: '100%', height: '100%' }), { translateX: ['-101%', '0%'], duration: 420 }, '-=300')
-  return t
-}
-
-/** Bars race across, and the last one home fills the screen. */
-export const race: Cut = (layer) => {
-  const n = 7, t = timeline(), pace = [420, 640, 340, 760, 520, 300, 580]
-  for (let i = 0; i < n; i++) {
-    const box = { left: '0', width: '100%', top: `${(i / n) * 100}%`, height: over(1 / n) }
-    t.add(shape(layer, { ...box, background: 'var(--edge)' }), { translateX: ['-101%', '0%'], duration: pace[i], ease: 'inOutQuad' }, 0)
-    t.add(shape(layer, { ...box, zIndex: '1' }), { translateX: ['-101%', '0%'], duration: pace[i], ease: 'inOutQuad' }, 190)
+export const build = sides((order) => (layer) => {
+  const line = createTimeline({ autoplay: false, defaults: { ease: cubicBezier(0.6, 0, 0.3, 1) } })
+  const column = (i: number, background: string, zIndex: string) => {
+    const el = document.createElement('i')
+    // Neighbours overlap by a pixel, so no gap can show between them.
+    const box = { left: `${EDGES[i] * 100}%`, width: `calc(${(EDGES[i + 1] - EDGES[i]) * 100}% + 1px)`, top: '0', height: '100%' }
+    Object.assign(el.style, { position: 'absolute', display: 'block', willChange: 'transform', background, zIndex }, box)
+    layer.append(el)
+    return el
   }
-  return t
-}
-
-/** A square block turns as it is set down, and covers everything. */
-export const turn: Cut = (layer) => {
-  const t = timeline(), size = 'calc(100vmax * 1.5)'
-  const box = { left: 'calc(50% - 75vmax)', top: 'calc(50% - 75vmax)', width: size, height: size }
-  t.add(shape(layer, { ...box, background: 'var(--edge)' }), { scale: [0, 1], rotate: ['-90deg', '0deg'], duration: 800, ease: 'inOutQuad' }, 0)
-  t.add(shape(layer, box), { scale: [0, 1], rotate: ['-90deg', '0deg'], duration: 820, ease: 'inOutQuad' }, 160)
-  return t
-}
-
-/** Layers slide in from alternate sides, the middle ones first. */
-export const slices: Cut = (layer) => {
-  const n = 9, t = timeline()
-  for (let i = 0; i < n; i++) {
-    const side = i % 2 ? '101%' : '-101%', at = Math.abs(i - (n - 1) / 2) * 62
-    const box = { left: '0', width: '100%', top: `${(i / n) * 100}%`, height: over(1 / n) }
-    t.add(shape(layer, { ...box, background: 'var(--edge)' }), { translateX: [side, '0%'], duration: 560 }, at)
-    t.add(shape(layer, { ...box, zIndex: '1' }), { translateX: [side, '0%'], duration: 620 }, at + 110)
+  for (let i = 0; i < COLUMNS; i++) {
+    const at = order(i / (COLUMNS - 1)) * 400
+    line.add(column(i, 'var(--edge)', '0'), { translateY: ['101%', '-9%'], duration: 600 }, at)
+      .add(column(i, EDGES[i] < SPLIT - 0.01 ? 'var(--cut-left, var(--bg))' : 'var(--cut-right, var(--bg))', '1'), { translateY: ['110%', '0%'], duration: 640 }, at + 20)
   }
-  return t
-}
+  return line
+})
 
-/** Sheets come up one over the other, each a little behind the last. */
-export const sheets: Cut = (layer) => {
-  const t = timeline()
-  ;['var(--edge)', 'var(--soft)', 'var(--bg)'].forEach((colour, i) =>
-    t.add(shape(layer, { left: '0', top: '0', width: '100%', height: '100%', background: colour }), { translateY: ['101%', '0%'], duration: 700 }, i * 130))
-  return t
-}
+/** How many pixels fit along the longer side of the screen, and in how many steps they come on. */
+const PIXELS = 24, STEPS = 24
 
-/** Slats turn over in a wave, showing their other colour on the way. */
-export const slats: Cut = (layer) => {
-  const n = count(12, 8), t = timeline()
-  for (let i = 0; i < n; i++) {
-    const box = { left: `${(i / n) * 100}%`, width: over(1 / n), top: '0', height: '100%', transformOrigin: '0 50%' }
-    t.add(shape(layer, { ...box, background: 'var(--edge)' }), { scaleX: [0, 1], duration: 380, ease: 'inOutQuad' }, i * 42)
-    t.add(shape(layer, { ...box, zIndex: '1' }), { scaleX: [0, 1], duration: 420, ease: 'inOutQuad' }, i * 42 + 130)
+/**
+ * The pixels of The Robot. The picture really is that small: one dot for each pixel, which the browser then blows up.
+ * That costs next to nothing, however large the screen is.
+ */
+export const pixels = sides((order) => (layer) => {
+  const canvas = layer.appendChild(document.createElement('canvas')), g = canvas.getContext('2d')!
+  canvas.style.cssText = 'position:absolute;left:0;top:0;image-rendering:pixelated'
+  let wide = 0, high = 0, cols = 0, rows = 0, now = 0
+  /** When each pixel comes on, from 0 to 1, and which colour it has just before that. */
+  let start: number[] = [], spark: boolean[] = [], colours: string[] = []
+  function fit() {
+    wide = layer.clientWidth
+    high = layer.clientHeight
+    const size = Math.max(1, Math.ceil(Math.max(wide, high) / PIXELS)), random = seeded(17)
+    canvas.width = cols = Math.ceil(wide / size)
+    canvas.height = rows = Math.ceil(high / size)
+    canvas.style.width = `${cols * size}px`
+    canvas.style.height = `${rows * size}px`
+    start = Array.from({ length: cols * rows }, (_, i) => 0.42 * order((i % cols) / Math.max(1, cols - 1)) + 0.34 * (1 - Math.floor(i / cols) / Math.max(1, rows - 1)) + 0.24 * random())
+    spark = start.map(() => random() < 0.55)
+    const look = getComputedStyle(layer)
+    colours = ['--bg', '--edge', '--soft'].map((name) => look.getPropertyValue(name))
   }
-  return t
-}
+  return {
+    get progress() { return now },
+    set progress(at) {
+      // It goes on in steps, so there is only something to draw at every other picture or so.
+      const to = Math.ceil(at * STEPS) / STEPS, same = layer.clientWidth === wide && layer.clientHeight === high
+      if (to === now && same) return
+      now = to
+      if (!same) fit()
+      g.clearRect(0, 0, cols, rows)
+      if (to <= 0) return
+      const [bg, edge, soft] = colours, lead = 0.13
+      start.forEach((at, i) => {
+        const age = to - at * (1 - lead)
+        if (age <= 0) return
+        g.fillStyle = age >= lead || to >= 1 ? bg : spark[i] ? soft : edge
+        g.fillRect(i % cols, Math.floor(i / cols), 1, 1)
+      })
+    },
+  }
+})

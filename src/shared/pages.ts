@@ -2,8 +2,9 @@
 //
 // Scrolling is left to the browser: wheel, touch, keyboard, scrollbar and #links all work as usual. Each section
 // is held still with position: sticky (see pages.css) while the next one's cut plays over it, and the cut is
-// an anime.js timeline that is moved to match the scroll position. When nothing scrolls, nothing here runs.
-import { animate, type Timeline } from 'animejs'
+// moved to match the scroll position. When nothing scrolls, nothing here runs.
+import { animate } from 'animejs'
+import type { Cut } from './cuts.ts'
 
 export interface Page {
   el: HTMLElement
@@ -20,15 +21,15 @@ export interface Page {
 interface Measured extends Page {
   stop: HTMLElement
   layer: HTMLElement | null
-  cut: Timeline | null
+  cut: ReturnType<Cut> | null
   /** Scroll position where it starts to open, and how far the scroll goes until it is open. */
   from: number
   run: number
 }
 
 interface Options {
-  /** Builds the shapes that uncover a page, named by its data-cut. The timeline must end with the page fully covered in its colour. */
-  cuts: Record<string, (layer: HTMLElement) => Timeline>
+  /** What uncovers a page, named by its data-cut. It must end with the page fully covered in its colour. */
+  cuts: Record<string, Cut>
   /** Brings a page's text in. `calm` is after a jump, when it should simply be there. */
   enter?(page: Page, calm: boolean): void
   /** The page's text is out of sight again. */
@@ -140,11 +141,11 @@ export function createPages({ cuts, enter, leave, move }: Options) {
     frame = shown === scrollY ? 0 : requestAnimationFrame(follow)
   }
 
-  function settle() {
+  function settle(calm = true) {
     cancelAnimationFrame(frame)
     frame = 0
     shown = scrollY
-    place(shown, true)
+    place(shown, calm)
   }
 
   // A page change that was started is also finished, the way it was going. On touch screens the browser's own
@@ -185,28 +186,42 @@ export function createPages({ cuts, enter, leave, move }: Options) {
     return { index, inside: el && index >= 0 && el !== pages[index].stop ? el : null }
   }
 
-  /** Goes straight to a page, however many lie between. */
+  /** Goes straight to a page, however many lie between: its cut plays over what is on the screen, and then the page is there. */
+  let over: { layer: HTMLElement; run: ReturnType<typeof animate> } | null = null
   function jump(index: number, focus = false, inside: Element | null = null) {
     const to = pages[index]
-    const go = () => {
-      release()
-      scrollTo({ top: rest(to, inside), behavior: 'instant' })
-      settle()
-      if (focus) to.stop.focus({ preventScroll: true })
-    }
-    if (inside && index === current) {
+    over?.run.pause()
+    over?.layer.remove()
+    over = null
+    release()
+    if (index === current) {
       // Not far: the page itself moves.
-      release()
       const at = { y: scrollY }, end = rest(to, inside)
       glide = animate(at, {
         y: end, ease: 'inOut(2.4)', duration: Math.min(900, 380 + Math.abs(end - at.y) * 0.35),
         onUpdate: () => scrollTo({ top: at.y, behavior: 'instant' }), onComplete: () => (glide = null),
       })
-    } else if (document.startViewTransition && index !== current) {
-      root.dataset.way = index > current ? 'on' : 'back'
-      // A second jump cuts the first one short, which is not an error.
-      document.startViewTransition(go).ready.catch(() => {})
-    } else go()
+      return
+    }
+    const layer = document.createElement('div'), look = getComputedStyle(to.el)
+    layer.className = 'cut over'
+    for (const name of ['--bg', '--edge', '--soft', '--cut-left', '--cut-right']) layer.style.setProperty(name, look.getPropertyValue(name))
+    document.body.append(layer)
+    const cut = (cuts[to.el.dataset.cut!] ?? cuts.out)(layer), at = { t: 0 }
+    over = {
+      layer,
+      run: animate(at, {
+        t: 1, ease: 'inOut(1.4)', duration: 640,
+        onUpdate: () => (cut.progress = at.t),
+        onComplete: () => {
+          scrollTo({ top: rest(to, inside), behavior: 'instant' })
+          settle(false)
+          if (focus) to.stop.focus({ preventScroll: true })
+          layer.remove()
+          over = null
+        },
+      }),
+    }
   }
 
   if (!paged) {

@@ -75,6 +75,59 @@ export function write({ p, look }: Paper, text: string, colour: string, x: numbe
   return g.measureText(text).width
 }
 
+export type Point = [number, number]
+/** A smooth way through the points, as many short steps of the same length. */
+export function smooth(points: Point[]) {
+  const fine: Point[] = [], steps = 120
+  for (let i = 0; i < points.length - 1; i++) {
+    const [a, b, c, d] = [points[Math.max(0, i - 1)], points[i], points[i + 1], points[Math.min(points.length - 1, i + 2)]]
+    for (let k = 0; k < 24; k++) {
+      const t = k / 24, f = (n: 0 | 1) => 0.5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t)
+      fine.push([f(0), f(1)])
+    }
+  }
+  fine.push(points.at(-1)!)
+  const far = [0]
+  for (let i = 1; i < fine.length; i++) far.push(far[i - 1] + Math.hypot(fine[i][0] - fine[i - 1][0], fine[i][1] - fine[i - 1][1]))
+  let at = 0
+  return Array.from({ length: steps + 1 }, (_, i): Point => {
+    const want = (i / steps) * far.at(-1)!
+    while (at < fine.length - 2 && far[at + 1] < want) at++
+    const t = clamp((want - far[at]) / (far[at + 1] - far[at] || 1))
+    return [mix(fine[at][0], fine[at + 1][0], t), mix(fine[at][1], fine[at + 1][1], t)]
+  })
+}
+/** The place at `t`, 0 to 1, on such a way. */
+export function on(way: Point[], t: number): Point {
+  const f = clamp(t) * (way.length - 1), i = Math.min(way.length - 2, Math.floor(f)), k = f - i
+  return [mix(way[i][0], way[i + 1][0], k), mix(way[i][1], way[i + 1][1], k)]
+}
+
+/** The darker and the lighter of two #rrggbb colours. */
+const bright = (c: string) => [0.3, 0.59, 0.11].reduce((n, k, i) => n + k * parseInt(c.slice(1 + i * 2, 3 + i * 2), 16), 0)
+export const darker = (a: string, b: string) => (bright(a) < bright(b) ? a : b)
+export const lighter = (a: string, b: string) => (bright(a) < bright(b) ? b : a)
+
+/** A tick or a cross, drawn stroke by stroke as `t` goes from 0 to 1. */
+export function mark({ p }: Paper, kind: 'tick' | 'cross', colour: string, x: number, y: number, size: number, t = 1) {
+  if (t <= 0) return
+  const g = p.drawingContext as CanvasRenderingContext2D, q = size / 2
+  const lines = kind === 'tick' ? [[-q, 0, -q * 0.25, q * 0.8, q * 1.05, -q * 0.8]] : [[-q, -q, q, q], [q, -q, -q, q]]
+  g.strokeStyle = colour
+  g.lineWidth = size * 0.32
+  g.lineCap = 'butt'
+  g.lineJoin = 'miter'
+  lines.forEach((line, i) => {
+    const long = size * 2.4, on = clamp(kind === 'tick' ? t : t * 2 - i)
+    if (on <= 0) return
+    g.setLineDash([long * on, long])
+    g.beginPath()
+    for (let k = 0; k < line.length; k += 2) g.lineTo(x + line[k], y + line[k + 1])
+    g.stroke()
+  })
+  g.setLineDash([])
+}
+
 export interface Running {
   play(on: boolean): void
   remove(): void

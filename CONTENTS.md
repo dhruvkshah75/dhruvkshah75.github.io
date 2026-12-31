@@ -18,7 +18,6 @@
 **Software Developer**
 
 - On the robot’s page: I work on what runs behind the screen.
-- On the builder’s page: If it falls over, it gets back up.
 
 I build systems, tools, and things I’m curious about.
 

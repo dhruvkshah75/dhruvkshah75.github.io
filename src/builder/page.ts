@@ -1,27 +1,28 @@
-import { about, contactLead, contactTitle, experience, person, projects, projectsLead, projectsTitle, slogans } from '../shared/content.ts'
-import { built, drawing, link, menu, profileLinks, section, stack, words } from '../shared/html.ts'
+import { about, contactLead, contactTitle, experience, person, projects, projectsLead, projectsTitle } from '../shared/content.ts'
+import { SHOWS } from '../shared/shows.ts'
+import { built, drawing, footer, link, menu, profileLinks, section, stack, words } from '../shared/html.ts'
 
-/** How each project's page looks and opens, and what its drawing shows. */
+/** The colours of each project's page, where the columns that put it up come from, and what its drawing shows. */
 const LOOK: Record<string, { tone: string; cut: string; shows: string }> = {
-  taskflow: { tone: 'wine', cut: 'drop', shows: 'Tasks line up in a queue. More workers open as it grows. One worker breaks down and its task goes to another.' },
-  latentzip: { tone: 'rose', cut: 'squeeze', shows: 'A photo is pressed into a small block beside the bigger JPEG and WebP blocks, then opens again.' },
-  oxidrop: { tone: 'paper', cut: 'waves', shows: 'A file leaves a laptop in pieces, crosses the air and is put together again on a phone.' },
-  groundtruth: { tone: 'wine', cut: 'tiles', shows: 'An agent walks over its map. Where a sensor disagrees with the map, the map is corrected.' },
-  cfast: { tone: 'rose', cut: 'race', shows: 'Test cases run side by side. Each ends in pass or fail, with its time and memory.' },
-  droptray: { tone: 'paper', cut: 'sheets', shows: 'Files are dropped into a small tray. The window behind it changes, and one file is dragged out of the tray again.' },
-  pageparse: { tone: 'wine', cut: 'slats', shows: 'A light moves down a scanned page. Its heading, text and table come out as a tidy document on the other side.' },
+  taskflow: { tone: 'wine', cut: 'right', shows: SHOWS.taskflow },
+  latentzip: { tone: 'rose', cut: 'left', shows: SHOWS.latentzip },
+  oxidrop: { tone: 'paper', cut: 'right', shows: SHOWS.oxidrop },
+  groundtruth: { tone: 'wine', cut: 'left', shows: SHOWS.groundtruth },
+  cfast: { tone: 'rose', cut: 'right', shows: SHOWS.cfast },
+  droptray: { tone: 'paper', cut: 'left', shows: SHOWS.droptray },
+  pageparse: { tone: 'wine', cut: 'right', shows: SHOWS.pageparse },
 }
 
 /** Makes the phrases listed in the content stand out. */
 const strong = (text: string) => about.key.reduce((t, words) => t.replace(words, '<strong>$&</strong>'), text)
 
 const job = ({ title, place, text }: (typeof experience)['work'], kind: string) => `
-      <article class="job">
-        <p class="kind">${kind}</p>
-        <h3>${title}</h3>
-        <p class="place">${place}</p>
-        <p>${text}</p>
-      </article>`
+          <article class="job">
+            <p class="kind">${kind}</p>
+            <h3>${title}</h3>
+            <p class="place">${place}</p>
+            <p>${text}</p>
+          </article>`
 
 export const page = `${menu}
 <main>
@@ -32,13 +33,14 @@ ${section({
       <h1 class="name" translate="no"><span>Dhruv</span> <span>Shah</span></h1>
       <div class="intro">
         <p class="role">${person.role}</p>
-        <p class="tagline">${slogans.builder}</p>
-        <p>${person.lead}</p>
-      </div>
-      <p class="hint" aria-hidden="true"></p>`,
+        <div class="words">
+          <p class="hint" aria-hidden="true"></p>
+          <p class="lead">${person.lead}</p>
+        </div>
+      </div>`,
 })}
 ${section({
-  id: 'about', tone: 'rose split', cut: 'stack', cls: 'about',
+  id: 'about', tone: 'rose split', cut: 'right', cls: 'about',
   html: `
       <div class="copy">
         <h2 id="about-title">${words(about.title)}</h2>
@@ -50,7 +52,7 @@ ${section({
       </div>`,
 })}
 ${section({
-  id: 'projects', tone: 'lime', cut: 'push', cls: 'index',
+  id: 'projects', tone: 'lime', cut: 'out', cls: 'index',
   html: `
       <div class="copy">
         <h2 id="projects-title">${words(projectsTitle)}</h2>
@@ -78,27 +80,24 @@ ${projects
   }))
   .join('')}
 ${section({
-  id: 'experience', tone: 'paper', cut: 'pull', cls: 'experience',
+  id: 'experience', tone: 'blush split', cut: 'left', cls: 'experience',
   html: `
       <div class="copy">
         <h2 id="experience-title">${words(experience.title)}</h2>
         <p class="lead">${experience.lead}</p>
       </div>
-      <div class="jobs">${job(experience.work, 'Work')}${job(experience.education, 'Education')}
+      <div class="block">
+        <div class="jobs">${job(experience.work, 'Work')}${job(experience.education, 'Education')}
+        </div>
       </div>`,
 })}
 ${section({
-  id: 'contact', tone: 'lime', cut: 'turn', cls: 'contact',
+  id: 'contact', tone: 'lime', cut: 'in', cls: 'contact',
   html: `
       <div class="copy">
         <h2 id="contact-title">${words(contactTitle)}</h2>
         <p class="lead">${contactLead}</p>
         <p class="links">${profileLinks.map((l) => link(l, 'button')).join(' ')}</p>
-      </div>
-      <footer class="foot">
-        <p class="foot-name" translate="no">${person.name}</p>
-        <p>${person.role}</p>
-        <a href="#home">Back to the top</a>
-      </footer>`,
+      </div>${footer}`,
 })}
 </main>`

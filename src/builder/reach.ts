@@ -1,44 +1,33 @@
-// How the arm bends to put its hand somewhere. All angles are in radians, measured from hanging straight down,
-// and positive toward the right of the screen.
+// How the arm bends to put its hand somewhere. Everything here is measured in units of the arm's own model.
 
-/** Lengths of the model in units of the scene, before `SCALE`. They come from the 3D Build. */
+/** The lengths of the model: from the rail to the shoulder, to the elbow, to the wrist, to the tip of the hand. */
 export const ARM = { neck: 0.95, upper: 3.2, forearm: 2.8, hand: 1.65 }
-export const SCALE = 1.06
 
-export interface Bend { shoulder: number; elbow: number; wrist: number }
+export interface Point { x: number; y: number; z: number }
+
+/** The closest and the furthest that the wrist can be from the shoulder. */
+export const NEAR = ARM.upper - ARM.forearm + 0.25, FAR = (ARM.upper + ARM.forearm) * 0.995
 
 /**
- * Joint angles that hold the hand at (x, y), tilted by `tilt`, with the shoulder at (sx, sy). The elbow points right,
- * away from the text.
- * Each angle is relative to the part before it. Out of reach, the arm stretches as far as it goes.
+ * Where the elbow is, with the shoulder at (sx, sy) and the wrist at (wx, wy). It can swing around the line between
+ * them: at a `swing` of 0 it points right, at half a turn left, and in between toward the viewer.
  */
-export function reach(sx: number, sy: number, x: number, y: number, tilt: number): Bend {
-  const a = ARM.upper * SCALE, b = ARM.forearm * SCALE, h = ARM.hand * SCALE
-  const wx = x - Math.sin(tilt) * h, wy = y + Math.cos(tilt) * h
-  const far = Math.min(a + b - 1e-3, Math.max(Math.abs(a - b) + 0.35, Math.hypot(wx - sx, wy - sy)))
-  const line = Math.atan2(wx - sx, sy - wy)
-  const shoulder = line + Math.acos((a * a + far * far - b * b) / (2 * a * far))
-  const elbow = Math.acos((a * a + b * b - far * far) / (2 * a * b)) - Math.PI
-  return { shoulder, elbow, wrist: tilt - shoulder - elbow }
+export function elbow(sx: number, sy: number, wx: number, wy: number, swing: number): Point {
+  const a = ARM.upper, b = ARM.forearm, far = Math.hypot(wx - sx, wy - sy) || 1, c = Math.min(a + b, Math.max(a - b, far))
+  const ux = (wx - sx) / far, uy = (wy - sy) / far, along = (a * a + c * c - b * b) / (2 * c)
+  const out = Math.sqrt(Math.max(0, a * a - along * along)), side = Math.cos(swing) * out
+  return { x: sx + ux * along - uy * side, y: sy + uy * along + ux * side, z: Math.sin(swing) * out }
 }
 
-/** Where the hand ends up for the given angles: the other way round, to check `reach`. */
-export function handAt(sx: number, sy: number, { shoulder, elbow, wrist }: Bend) {
-  let x = sx, y = sy, angle = 0
-  for (const [turn, length] of [[shoulder, ARM.upper], [elbow, ARM.forearm], [wrist, ARM.hand]]) {
-    angle += turn
-    x += Math.sin(angle) * length * SCALE
-    y -= Math.cos(angle) * length * SCALE
-  }
-  return { x, y, tilt: angle }
-}
+/** How far the upper arm is lifted when the hand is high, measured from hanging straight down. */
+const LIFT = 1.26
 
-/** Where along the rail the shoulder should be to reach (x, y) comfortably from height `sy`. */
-export function stand(sy: number, x: number, y: number, tilt: number, wide: number) {
-  const h = ARM.hand * SCALE, wx = x - Math.sin(tilt) * h, wy = y + Math.cos(tilt) * h
-  const most = (ARM.upper + ARM.forearm) * SCALE * 0.985
-  const room = Math.sqrt(Math.max(0, most * most - (sy - wy) ** 2))
-  // Further in from the right edge, so the elbow stays on the screen
-  const back = 0.15 + Math.max(0, wx / wide) * 5
-  return wx - Math.min(back, room * 0.9)
+/**
+ * How far to the side of a wrist that is `deep` below it the shoulder stands, away from the elbow. With the hand
+ * high up this holds the upper arm out to the side, where a shoulder right above the hand would fold it flat.
+ */
+export function stand(deep: number) {
+  const rest = deep - Math.cos(LIFT) * ARM.upper, room = Math.sqrt(Math.max(0, ARM.forearm ** 2 - rest * rest))
+  const low = Math.min(1, Math.max(0, (deep - 3) / 1.6))
+  return Math.min(0.75, Math.sin(LIFT) * ARM.upper - room) * (1 - low * low * (3 - 2 * low))
 }

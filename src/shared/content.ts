@@ -9,11 +9,8 @@ export const person = {
     'Dhruv Shah is a computer science student at BITS Pilani, Goa, building distributed systems, backend architecture and developer tools.',
 }
 
-/** The line under the name. Each version has its own, which goes with what stands there. */
-export const slogans = {
-  builder: 'If it falls over, it gets back up.',
-  robot: 'I work on what runs behind the screen.',
-}
+/** The line on the robot's page. */
+export const slogan = 'I work on what runs behind the screen.'
 
 export const profiles = {
   email: { label: 'Email me', href: 'mailto:dhruvkshah75@gmail.com' },

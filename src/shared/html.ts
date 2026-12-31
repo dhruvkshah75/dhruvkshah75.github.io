@@ -10,7 +10,7 @@ export const list = (items: string[], cls = '') => `<ul${cls && ` class="${cls}"
 
 /** The tech stack: a group for each kind of tool, with everything lined up in the same columns. */
 export const stack = (groups: { label: string; items: string[] }[]) => `<dl class="stack">
-        ${groups.map(({ label, items }) => `<div><dt>${label}</dt><dd><ul>${items.map((i) => `<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${logos[i]}"/></svg>${i}</li>`).join('')}</ul></dd></div>`).join('\n        ')}
+        ${groups.map(({ label, items }) => `<div><dt>${label}</dt><dd><ul>${items.map((i) => `<li><svg viewBox="${logos[i].box}" aria-hidden="true"><path d="${logos[i].path}"/></svg>${i}</li>`).join('')}</ul></dd></div>`).join('\n        ')}
       </dl>`
 
 /** What a project is made with, as a row of labels. */
@@ -23,6 +23,13 @@ export const words = (text: string) => text.split(' ').map((w) => `<span class="
 export const drawing = (slug: string, shows: string) => `
           <figure role="img" aria-label="${shows}" data-sketch="${slug}"></figure>
           <button type="button" class="pause">Pause</button>`
+
+/** One quiet line at the end of the last page. The year is the one in which the site is built. */
+export const footer = `
+      <footer class="foot">
+        <p>© ${new Date().getFullYear()} <span translate="no">${person.name}</span></p>
+        <a href="#home">Back to top</a>
+      </footer>`
 
 export const profileLinks = Object.values(profiles)
 
