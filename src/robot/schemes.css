@@ -1,0 +1,37 @@
+/* Variations to choose from. This file and schemes.ts are only on this branch: what is chosen will move into style.css, and
+   both files go. */
+
+/* 1. The colour that stands out, with a black and a white that lean a very little toward it */
+:is(:root, button)[data-colour='yellow'] { --spark: #ffcb1f }
+:is(:root, button)[data-colour='red'] { --light: #f7f6f7; --pale: #fcfbfc; --tint: #e3e2e4; --main: #232226; --mid: #4a4950; --dark: #141316; --spark: #ff4655; --spark-light: #f52f40; --spark-text: #ff9da4; --eye: #ff5a62 }
+:is(:root, button)[data-colour='pink'] { --light: #f8f6f7; --pale: #fdfbfc; --tint: #e5e1e4; --main: #242226; --mid: #4c4850; --dark: #161418; --spark: #ff5fa2; --spark-light: #f93c89; --spark-text: #ffadcf; --eye: #ff6fa8 }
+:is(:root, button)[data-colour='violet'] { --light: #f7f6f9; --pale: #fcfbfd; --tint: #e2e0e9; --main: #242329; --mid: #4b4954; --dark: #151419; --spark: #a07cff; --spark-light: #8456ff; --spark-text: #cbb8ff; --eye: #ab8bff }
+:is(:root, button)[data-colour='green'] { --light: #f5f7f6; --pale: #fbfcfb; --tint: #dfe4e1; --main: #212523; --mid: #47504c; --dark: #121614; --spark: #35d07f; --spark-light: #14b863; --spark-text: #8ceab5; --eye: #4be391 }
+:is(:root, button)[data-colour='lime'] { --light: #f7f7f3; --pale: #fcfcfa; --tint: #e2e3da; --main: #232521; --mid: #4b4e46; --dark: #151612; --spark: #c7ef3a; --spark-light: #8fb600; --spark-text: #ddf784; --eye: #cdf245 }
+
+/* 2. The robot */
+:root[data-robot='black'] { --shell: #1e1e21; --panel: #37373c }
+:root[data-robot='colour'] { --shell: #1e1e21; --panel: var(--spark); --trim: #f4f3f0 }
+
+/* 3. The pages: all of them light, or some of them black */
+:root[data-pages='light'] .page:not(:first-child) { --bg: var(--pale); --ink: var(--dark); --mark: var(--spark-light); --point: var(--dark); --over: var(--main); --over-ink: var(--pale); --over-name: var(--spark); --last: var(--main); --last-ink: var(--pale) }
+
+/* The panel to choose them with, in the empty corner under the menu */
+.schemes { position: fixed; z-index: 12; right: var(--side); top: calc(var(--menu) + .2rem); font-size: .84rem; line-height: 1.3; color: #161618 }
+.schemes button { font: inherit; font-weight: 620; color: inherit; cursor: pointer; border: 0; background: none }
+.schemes button:focus-visible { outline: 3px solid #161618; outline-offset: 2px }
+.schemes [hidden] { display: none !important }
+.schemes > button, .schemes > div { background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / .12), 0 .3rem 1.2rem rgb(0 0 0 / .16) }
+.schemes > button { display: flex; align-items: center; gap: .5rem; padding: .42rem .95rem .48rem .5rem; border-radius: 2rem }
+.schemes > button::before { content: ''; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: conic-gradient(var(--spark) 0 33.3%, var(--light) 0 66.6%, var(--main) 0); box-shadow: 0 0 0 1px rgb(0 0 0 / .15) }
+.schemes > div { width: 19.5rem; padding: .7rem .95rem 1rem; border-radius: 1rem; display: grid; gap: .7rem }
+.schemes p { margin: 0 0 .32rem; font-weight: 720 }
+.schemes [role='group'] div { display: flex; gap: .35rem }
+.schemes [data-colour] { width: 1.9rem; height: 1.9rem; padding: 0; margin-right: .15rem; border-radius: 50%; background: conic-gradient(var(--spark) 0 50%, var(--main) 0); box-shadow: 0 0 0 1px rgb(0 0 0 / .15) }
+.schemes [data-colour][aria-pressed='true'] { box-shadow: 0 0 0 2px #fff, 0 0 0 5px #161618 }
+.schemes [data-robot], .schemes [data-pages] { padding: .32em .72em .4em; border-radius: .55em; background: #efeeeb; white-space: nowrap }
+.schemes [data-robot][aria-pressed='true'], .schemes [data-pages][aria-pressed='true'] { background: #161618; color: #fff }
+.schemes .close { position: absolute; right: .55rem; top: .45rem; padding: .3em .6em; opacity: .65 }
+.schemes .close:hover { opacity: 1 }
+@media (max-width: 40rem) { .schemes { right: .5rem; top: auto; bottom: .6rem; font-size: .9rem } .schemes [data-colour] { width: 2.15rem; height: 2.15rem } .schemes [data-robot], .schemes [data-pages] { padding: .45em .72em .53em } }
+@media print { .schemes { display: none } }
