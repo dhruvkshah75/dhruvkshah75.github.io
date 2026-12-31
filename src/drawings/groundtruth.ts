@@ -146,8 +146,8 @@ export const groundtruth = (): Drawing => {
       block(paper, look.paper, here.x + ex * 1.35 - s * 0.03, here.y + ey * 1.35 - s * 0.04 - hop, s * 0.1)
 
       const line = y0 + s * rows + em * 2.2
-      write(paper, String(changes), look.ink, x0, line, em * 3, 'left', 'display')
-      write(paper, changes === 1 ? 'belief revised' : 'beliefs revised', look.ink, x0 + em * (changes > 9 ? 3 : 1.9), line + em * 0.4, em)
+      const wide = write(paper, String(changes), look.ink, x0, line, em * 3, 'left', 'display')
+      write(paper, changes === 1 ? 'belief revised' : 'beliefs revised', look.ink, x0 + wide + em * 0.6, line + em * 0.4, em)
     },
   }
 }

@@ -1,48 +1,38 @@
 # Dhruv Shah, software developer
 
-My portfolio: a space station in orbit, where every module is one of my projects.
+My portfolio, in two versions. They share every word and every project; the look and the start page are different. One of them will become the site.
 
-**Live at [dhruvkshah75.github.io](https://dhruvkshah75.github.io)**
-
-[![A ring-shaped space station over the Earth, with the name Dhruv Shah in its middle](docs/start.jpg)](https://dhruvkshah75.github.io)
-
-Everything you see is drawn by code in the browser. There are no 3D model files and no image textures: the station, the satellite, the Earth and the Moon are all generated when the page loads.
-
-## A tour
-
-### About
-
-The satellite undocks from the station and comes apart into four sections, one for each part of my tech stack.
-
-![A satellite taken apart into four sections, labelled languages, databases, infrastructure and frameworks](docs/about.jpg)
-
-### Projects
-
-A sheet of paper is pulled across the scene and the station turns into a blueprint. It is still the same live 3D model, and pointing at a piece turns that piece real again.
-
-![The station as a coloured blueprint, its six modules labelled with project names](docs/projects.jpg)
-
-Each project has its own page, where a machine on the module acts out what the project does. The notes explain it step by step.
-
-![The LatentZip page: a picture is broken into bits that fill three tubes, for JPEG, WebP and .lz](docs/project.jpg)
-
-### Experience and the end
-
-| Over the Moon | The last line |
+| 1. The Builder | 2. The Curious Mind |
 | --- | --- |
-| ![Two ships docked to the station above the surface of the Moon](docs/experience.jpg) | ![Hundreds of small satellites forming the words return 0; above the Earth](docs/footer.jpg) |
+| ![Pink block letters spell Dhruv Shah while a lime robot arm hangs between the two names](docs/builder-start.jpg) | ![A head made of thin blue and orange layers stands between the names Dhruv and Shah](docs/mind-start.jpg) |
+| A robot arm brings the last letter of the name and then looks after all of them. Knock one over and the arm picks it up and puts it back. | A head made of 73 layers comes together, turns to look at the cursor, and glows orange inside whenever it moves. |
+| Wine and rose, with lime breaking out | Ultramarine and ice, with orange breaking out |
 
-### On a phone
+The object is only on the start page. After that both are plain pages to read, one section at a time.
 
-<img src="docs/phone.jpg" alt="The start, About and taskflow pages on a phone" width="720">
+| | |
+| --- | --- |
+| ![About, with the tech stack in a dark block](docs/builder-about.jpg) | ![About, with the tech stack as four plates](docs/mind-about.jpg) |
+| ![The taskflow page: text on the left, tasks running through workers on the right](docs/builder-project.jpg) | ![The projects as coloured layers with every name in sight, groundtruth open](docs/mind-project.jpg) |
+
+Each project has a small drawing that acts out what it does. The queue in taskflow really scales and recovers, and the agent in groundtruth really searches for its way.
+
+## Light on the processor
+
+- Nothing is drawn while nothing moves, and the scene stops once the next page covers it.
+- Each start page is one small scene with one light. There are no textures, shadow maps or effects.
+- Page changes only move plain coloured shapes. Scrolling is the browser's own.
+- p5.js is only fetched near the projects, and only the drawing in view runs.
 
 ## Built with
 
-- [three.js](https://threejs.org) for the scenes, with custom shaders for the planets and the blueprint
-- [anime.js](https://animejs.com) for the moves between pages and the text
+- [three.js](https://threejs.org) for the two scenes
+- [anime.js](https://animejs.com) for the page changes, the headings and the robot arm's work
+- [p5.js](https://p5js.org) for the project drawings
+- Claude 3D Builds for the robot arm
 - TypeScript and [Vite](https://vite.dev)
 
-The page can also be read without JavaScript, and it respects the reduced motion setting.
+Both can be read without JavaScript, by keyboard and with a screen reader, and they hold still for people who ask for less motion.
 
 ## Run it yourself
 
@@ -52,6 +42,8 @@ You need Node.js 22.12 or newer.
 npm install
 npm run dev
 ```
+
+The start page lets you pick a version. They are also at `/builder/` and `/mind/`.
 
 | Command | What it does |
 | --- | --- |
@@ -64,12 +56,11 @@ npm run dev
 
 | Path | What is in it |
 | --- | --- |
-| `CONTENTS.md`, `src/content.ts` | The words on the site. A test checks that the two agree |
-| `src/deck.ts` | Turning pages by scroll, keyboard, touch and links |
-| `src/space/main.ts` | The moves between pages |
-| `src/space/poses.ts` | Where the camera stands on each page |
-| `src/space/draft.ts` | Draws the scene as it really looks, or as a blueprint |
-| `src/space/station.ts`, `src/space/satellite.ts` | The models |
-| `src/space/gear/` | The machine for each project |
+| `CONTENTS.md`, `src/shared/content.ts` | The words on the site. A test checks that the two agree |
+| `src/shared/pages.ts`, `src/shared/pages.css` | How one section opens over the other as you scroll |
+| `src/shared/cuts.ts` | The shapes each page change is made of |
+| `src/drawings/` | The project drawings |
+| `src/builder/`, `src/mind/` | The two versions: page, styles and start scene |
+| `scripts/` | Makes the scene files `src/builder/scene.bin` and `src/mind/head.bin` |
 
 Every push to `main` builds the site and publishes it to GitHub Pages.

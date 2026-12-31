@@ -1,8 +1,9 @@
 // Small pieces of HTML that both sites are put together from. This runs when the site is built, not in the browser.
 import { person, profiles } from './content.ts'
 
-export const link = ({ label, href }: { label: string; href: string }, cls = 'link') =>
-  `<a class="${cls}" href="${href}"${href.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${label}</a>`
+/** `of` is what the link belongs to, for people who hear the page: "Source code, taskflow". */
+export const link = ({ label, href }: { label: string; href: string }, cls = 'link', of = '') =>
+  `<a class="${cls}" href="${href}"${of && ` aria-label="${label}, ${of}"`}${href.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${label}</a>`
 
 export const list = (items: string[], cls = '') => `<ul${cls && ` class="${cls}"`}>${items.map((i) => `<li>${i}</li>`).join('')}</ul>`
 
@@ -12,12 +13,17 @@ export const sentence = (items: string[]) => (items.length > 1 ? `${items.slice(
 /** Wraps each word, so a heading can be moved into place word by word. */
 export const words = (text: string) => text.split(' ').map((w) => `<span class="w"><span>${w}</span></span>`).join(' ')
 
+/** The place for a project's drawing, with a button to stop it. `shows` describes it for people who do not see it. */
+export const drawing = (slug: string, shows: string) => `
+          <figure role="img" aria-label="${shows}" data-sketch="${slug}"></figure>
+          <button type="button" class="pause">Pause</button>`
+
 export const profileLinks = Object.values(profiles)
 
 export const menu = `
 <a class="skip" href="#about">Skip to content</a>
 <header class="top">
-  <a class="brand" href="#home">${person.name}</a>
+  <a class="brand" href="#home" translate="no">${person.name}</a>
   <nav aria-label="Main">
     <a href="#about">About</a>
     <a href="#projects">Projects</a>

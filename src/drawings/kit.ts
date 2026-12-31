@@ -3,6 +3,7 @@
 // p5 is only fetched when a visitor gets near the projects, and only its core and maths. A drawing runs while its
 // page can be seen and stops completely when it cannot.
 import type P5 from 'p5'
+import { gentle } from '../shared/render.ts'
 
 /** The colours and type a site gives its drawings. */
 export interface Look {
@@ -10,6 +11,8 @@ export interface Look {
   ground: string; ink: string; soft: string; pop: string; paper: string
   /** How round corners are, from 0 (square) to 1 (as round as they go). */
   round: number
+  /** The most a corner is rounded, in pixels. */
+  most?: number
   display: string; text: string
 }
 
@@ -55,12 +58,13 @@ export function block({ p, look }: Paper, colour: string, x: number, y: number, 
   g.fillStyle = colour
   if (look.round) {
     g.beginPath()
-    g.roundRect(x - w / 2, y - h / 2, w, h, (look.round * Math.min(w, h)) / 2)
+    g.roundRect(x - w / 2, y - h / 2, w, h, Math.min(look.most ?? 1e3, (look.round * Math.min(w, h)) / 2))
     g.fill()
   } else g.fillRect(x - w / 2, y - h / 2, w, h)
   if (turn) p.pop()
 }
 
+/** Writes a word or two and returns how wide they came out. */
 export function write({ p, look }: Paper, text: string, colour: string, x: number, y: number, size: number, align: CanvasTextAlign = 'left', face: 'display' | 'text' = 'text') {
   const g = p.drawingContext as CanvasRenderingContext2D
   g.fillStyle = colour
@@ -68,6 +72,7 @@ export function write({ p, look }: Paper, text: string, colour: string, x: numbe
   g.textBaseline = 'middle'
   g.font = `${face === 'display' ? look.display : look.text}`.replace('SIZE', `${size}px`)
   g.fillText(text, x, y)
+  return g.measureText(text).width
 }
 
 export interface Running {
@@ -100,6 +105,7 @@ export async function show(holder: HTMLElement, make: () => Drawing, look: Look,
     p.setup = () => {
       p.pixelDensity(Math.min(2, devicePixelRatio))
       p.createCanvas(holder.clientWidth, holder.clientHeight)
+      p.frameRate(gentle ? 30 : 60)
       // It may have been told to play while p5 was still starting.
       if (!on) p.noLoop()
       fit()
@@ -107,9 +113,13 @@ export async function show(holder: HTMLElement, make: () => Drawing, look: Look,
     p.draw = () => {
       const now = performance.now(), dt = calm ? 1 / 30 : Math.min(0.05, shown ? (now - shown) / 1000 : 1 / 60)
       shown = now
-      ;(p.drawingContext as CanvasRenderingContext2D).clearRect(0, 0, paper.w, paper.h)
-      if (calm) for (; time < calm; time += dt) drawing.draw(paper, time, dt)
-      else drawing.draw(paper, (time += dt), dt)
+      const picture = () => {
+        ;(p.drawingContext as CanvasRenderingContext2D).clearRect(0, 0, paper.w, paper.h)
+        drawing.draw(paper, (time += dt), dt)
+      }
+      // A single picture still needs its story played up to that point, only without showing it.
+      do picture()
+      while (time < calm)
     }
     p.windowResized = () => {}
     new ResizeObserver(() => {

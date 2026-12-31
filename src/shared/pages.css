@@ -9,12 +9,22 @@
      after  100lvh   it is pinned again while the next one opens                                               */
 
 *, *::before, *::after { box-sizing: border-box }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent }
+@media (pointer: fine) { html { overscroll-behavior-y: none } }
 body { margin: 0 }
 h1, h2, h3, h4, p, ul, dl, dd, figure { margin: 0 }
 ul { padding: 0; list-style: none }
 a { color: inherit }
+a, button { touch-action: manipulation }
 canvas, svg { display: block }
+/* p5 stops a finger from scrolling the page on its canvas. The drawings are only to look at. */
+[data-sketch] canvas { pointer-events: none; touch-action: auto !important }
+[data-sketch] { position: absolute; inset: 0 }
+.show { position: relative }
+/* Everything that keeps moving can be stopped. */
+.pause { position: absolute; right: .75rem; bottom: .6rem; padding: .5rem .75rem; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; opacity: .75; transition: opacity .2s }
+.pause:hover, .pause:focus-visible { opacity: 1; text-decoration: underline; text-underline-offset: .25em }
+html:not(.paged) .pause { display: none }
 
 .page { position: relative; background: var(--bg); color: var(--ink); --brand-ink: var(--ink); --menu-ink: var(--ink) }
 .body { position: relative; min-height: 100svh }
@@ -37,9 +47,10 @@ canvas, svg { display: block }
 .paged .body { opacity: 0; transition: opacity .13s }
 .paged .is-in .body { opacity: 1; pointer-events: auto; transition: none }
 
-/* The menu */
+/* The menu. Without JavaScript it stays with the first page, as nothing could change its colour. */
 .top { position: fixed; z-index: 10; inset: 0 0 auto; color: var(--nav); transition: color .2s }
 .top nav { color: var(--nav-side); transition: color .2s }
+html:not(.js) .top { position: absolute }
 .skip { position: fixed; z-index: 11; left: 1rem; top: 1rem; padding: .6rem 1rem; background: var(--nav); color: var(--nav-bg); transform: translateY(-300%) }
 .skip:focus { transform: none }
 

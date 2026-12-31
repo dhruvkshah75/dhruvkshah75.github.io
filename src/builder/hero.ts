@@ -4,7 +4,8 @@
 // It is one small scene with one flat light and drawn shadows: no textures, no shadow maps, no effects. It is only
 // drawn while something moves, and not at all once the next page has covered it.
 import { createTimeline } from 'animejs'
-import { Color, CylinderGeometry, Group, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector3, WebGLRenderer, type BufferGeometry, type Object3D } from 'three'
+import { Color, CylinderGeometry, Group, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Vector3, type BufferGeometry, type Object3D } from 'three'
+import { createLoop, createRenderer } from '../shared/render.ts'
 import { loadSolids, type Solid } from '../shared/solids.ts'
 import { fall, type Box } from './fall.ts'
 import { ARM, reach, SCALE, stand } from './reach.ts'
@@ -80,7 +81,7 @@ export interface Hero {
 
 export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Promise<Hero> {
   const solids = await loadSolids(file)
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' })
+  const renderer = createRenderer(canvas)
   const scene = new Scene(), camera = new PerspectiveCamera(20, 1, 10, 200)
   scene.matrixWorldAutoUpdate = false
   const eye = new Vector3()
@@ -378,10 +379,8 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
     return Math.abs(x - aim.x) + Math.abs(y - aim.y) + Math.abs(aim.tilt) > 0.012
   }
 
-  let visible = true, frame = 0, last = 0, playing = !calm
-  function step(now: number) {
-    const dt = Math.min(0.033, (now - last) / 1000 || 0.016)
-    last = now
+  let playing = !calm, covered = 0
+  function step(now: number, dt: number) {
     let busy = playing || !!job || !!drag
     for (const l of letters) {
       if (l.state === 'held') carry(l)
@@ -420,9 +419,7 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
     look.x += (gx / g - look.x) * (1 - Math.exp(-dt * 10))
     look.y += (gy / g - look.y) * (1 - Math.exp(-dt * 10))
     pose(dt)
-    if (Math.abs(slide.v) > 0.01 || now - cursor.seen < 2300) busy = true
-    draw()
-    return busy
+    return busy || Math.abs(slide.v) > 0.01 || now - cursor.seen < 2300
   }
   function draw() {
     scene.updateMatrixWorld(true)
@@ -433,37 +430,15 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
     renderer.render(scene, camera)
   }
 
-  // Draw less finely on a machine that cannot keep up
-  let slow = 0, seen = 0, ratio = Math.min(2, devicePixelRatio)
-  function watch(gap: number) {
-    if (gap > 200 || ratio <= 0.75) return
-    seen++
-    if (gap > 26) slow++
-    if (seen < 40) return
-    if (slow > 24) renderer.setPixelRatio((ratio = Math.max(0.75, ratio * 0.7)))
-    seen = slow = 0
-  }
-  function loop(now: number) {
-    const gap = now - last
-    frame = 0
-    if (!visible) return
-    if (step(now)) {
-      watch(gap)
-      frame = requestAnimationFrame(loop)
-    }
-  }
-  function wake() {
-    if (frame || !visible || calm) return
-    last = performance.now()
-    frame = requestAnimationFrame(loop)
-  }
+  const loop = createLoop(renderer, step, draw)
+  const wake = () => { if (!calm) loop.wake() }
 
-  renderer.setPixelRatio(ratio)
   layout()
   if (calm) {
     Object.assign(aim, { x: gap, y: rows === 1 ? 1.62 : rows * TALL + 1.1, open: 0.55 })
     slide.x = stand(top, aim.x, aim.y, 0, wide)
-    for (let i = 0; i < 4; i++) step(i * 16)
+    for (let i = 0; i < 3; i++) step(i * 16, 0.016)
+    loop.still()
   } else arrive()
 
   /** The letters drop into place, and the arm brings the last one. */
@@ -497,15 +472,15 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
 
   new ResizeObserver(() => {
     layout()
-    if (calm || !frame) step(performance.now())
+    loop.still()
     wake()
   }).observe(canvas)
 
   return {
     cover(share) {
-      const was = visible
-      visible = share < 1
-      if (visible && !was) wake()
+      loop.turn(share < 1)
+      if (share < 1 && covered >= 1) wake()
+      covered = share
     },
   }
 }

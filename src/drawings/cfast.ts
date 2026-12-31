@@ -59,8 +59,8 @@ export const cfast = (): Drawing => {
       })
       const done = part(r, 3.75, 4.05)
       const line = h - em * 1.9
-      write(paper, `${passed} of ${TESTS.length}`, passed === TESTS.length ? look.pop : look.ink, side, line, em * 2.4 * mix(1, 1.12, second ? done * (1 - part(r, 4.1, 4.5)) : 0), 'left', 'display')
-      write(paper, 'passed', look.ink, side + em * 5, line + em * 0.3, em)
+      const long = write(paper, `${passed} of ${TESTS.length}`, passed === TESTS.length ? look.pop : look.ink, side, line, em * 2.4 * mix(1, 1.12, second ? done * (1 - part(r, 4.1, 4.5)) : 0), 'left', 'display')
+      write(paper, 'passed', look.ink, side + long + em * 0.6, line + em * 0.3, em)
     },
   }
 }

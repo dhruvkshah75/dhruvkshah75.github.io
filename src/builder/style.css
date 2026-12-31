@@ -1,6 +1,6 @@
 /* The Builder. Wine and rose belong together, and lime breaks out of them. */
 @import '@fontsource/special-gothic-condensed-one/latin-400.css';
-@import '@fontsource-variable/special-gothic/wdth.css';
+@import '@fontsource-variable/special-gothic/wght.css';
 @import '../shared/pages.css';
 
 :root {
@@ -10,8 +10,10 @@
   --deep: #35041a;
   --paper: #ffe9f0;
   --display: 'Special Gothic Condensed One', 'Arial Narrow', sans-serif;
-  --side: clamp(1.25rem, 4.2vw, 4.5rem);
-  --menu: 5rem;
+  --side: max(clamp(1.25rem, 4.2vw, 4.5rem), env(safe-area-inset-left), env(safe-area-inset-right));
+  --menu: calc(5rem + env(safe-area-inset-top));
+  --nav: var(--paper);
+  --nav-side: var(--paper);
   --body: clamp(1.0625rem, .98rem + .34vw, 1.3rem);
   --lead: clamp(1.3rem, 1rem + 1.15vw, 2.05rem);
   background: var(--wine);
@@ -45,7 +47,7 @@ p { text-wrap: pretty }
 strong { font-weight: 700 }
 
 /* Menu */
-.top { display: flex; align-items: center; justify-content: space-between; height: var(--menu); padding: 0 var(--side); font-weight: 600 }
+.top { display: flex; align-items: center; justify-content: space-between; height: var(--menu); padding: env(safe-area-inset-top) var(--side) 0; font-weight: 600 }
 .top a { text-decoration: none; padding: .5rem 0 }
 .top nav { display: flex; gap: clamp(1rem, 2.4vw, 2.4rem) }
 .top nav a { background: linear-gradient(currentColor 0 0) 0 calc(100% - .35rem) / 0 3px no-repeat; transition: background-size .3s cubic-bezier(.2, .8, .3, 1) }
@@ -63,14 +65,15 @@ strong { font-weight: 700 }
 /* 1. Start */
 .hero { padding: 0; overflow: clip }
 .scene { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y }
-.hero .name { position: absolute; left: var(--side); right: var(--side); bottom: 4vh; font-size: 30vw; line-height: .8; text-transform: uppercase }
-.has-scene .name { opacity: 0; pointer-events: none }
+.hero .name { position: absolute; left: var(--side); bottom: 5vh; font-size: 22.4vw; line-height: .74; white-space: nowrap; text-transform: uppercase; color: var(--rose) }
+/* The name as plain type, for when there is no scene. It is always there for people who hear the page. */
+.js:not(.no-scene) .hero .name { opacity: 0; pointer-events: none }
 .intro { position: relative; align-self: start; margin: calc(var(--rail, var(--menu)) + clamp(1.25rem, 3.6vh, 2.5rem)) var(--side) 0; width: fit-content; max-width: min(33rem, 100% - var(--side) * 2); display: grid; gap: .5rem; padding: .35rem 1.1rem .7rem 0; pointer-events: none; background: var(--bg) }
 .role { font-family: var(--display); font-size: clamp(2.4rem, 4.3vw, 4.6rem); line-height: .92; color: var(--lime) }
 .tagline { font-size: var(--lead); font-weight: 500; line-height: 1.25; margin-top: .6rem }
 .hint { position: absolute; right: var(--side); top: calc(var(--rail, var(--menu)) + clamp(1.25rem, 3.6vh, 2.5rem)); font-weight: 500; color: var(--rose); pointer-events: none; transition: opacity .4s }
 .hint::before { content: 'Knock a letter over' }
-.has-played .hint { opacity: 0 }
+html:not(.has-scene) .hint, .has-played .hint { opacity: 0 }
 @media (pointer: coarse) { .hint::before { content: 'Tap a letter' } }
 
 /* 2. About, and the pages split in two */
@@ -137,8 +140,12 @@ strong { font-weight: 700 }
   .index { align-content: center }
   .job { padding-block: 2rem }
 }
+@media (max-aspect-ratio: 105/100) {
+  .hero .name { font-size: 40vw; line-height: .78 }
+  .hero .name span { display: block }
+}
 @media (max-width: 40rem) {
-  :root { --menu: 4rem }
+  :root { --menu: calc(4rem + env(safe-area-inset-top)) }
   .top { font-size: 1rem }
   .top nav { gap: .95rem }
   .brand { display: none }

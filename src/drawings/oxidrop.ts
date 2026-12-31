@@ -64,8 +64,9 @@ export const oxidrop = (): Drawing => {
         block(paper, colour, mix(a.x, b.x, go) - (tall ? arc * 1.1 : 0), mix(a.y, b.y, go) - arc, mix(tile, small, go) * 0.97 * come * (1 - gone), undefined, go * Math.PI * 2)
       }
       const done = there / (N * N), at = { x: laptop.x - w * 0.62, y: laptop.y + high * 0.46 + em * 2.6 }
-      write(paper, file.name, look.ink, at.x, at.y, em * 1.9, 'left', 'display')
-      write(paper, done >= 1 ? 'Received' : `${Math.round(done * 100)}%`, look.ink, laptop.x + w * 0.62, at.y, em * 1.9, 'right', 'display')
+      const size = Math.min(em * 1.9, w * 0.115)
+      write(paper, file.name, look.ink, at.x, at.y, size, 'left', 'display')
+      write(paper, done >= 1 ? 'Received' : `${Math.round(done * 100)}%`, look.ink, laptop.x + w * 0.62, at.y, size, 'right', 'display')
     },
   }
 }

@@ -1,1 +1,158 @@
+/* The Curious Mind. Ultramarine and ice belong together, and orange breaks out of them. */
+@import '@fontsource-variable/commissioner/full.css';
+@import '../shared/pages.css';
 
+:root {
+  --ultra: #1d22c9;
+  --blue: #3f4bea;
+  --sky: #9dbdff;
+  --ice: #c3d9ff;
+  --paper: #eaf1ff;
+  --orange: #ff5a1f;
+  --deep: #0b0e5c;
+  --side: max(clamp(1.25rem, 4.2vw, 4.5rem), env(safe-area-inset-left), env(safe-area-inset-right));
+  --menu: calc(5rem + env(safe-area-inset-top));
+  --nav: var(--deep);
+  --nav-side: var(--deep);
+  --text: clamp(1.0625rem, .98rem + .34vw, 1.28rem);
+  --lead: clamp(1.3rem, 1rem + 1.05vw, 1.95rem);
+  background: var(--ice);
+  color: var(--deep);
+  font: 420 var(--text) / 1.52 'Commissioner Variable', 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ice { --bg: var(--ice); --ink: var(--deep); --edge: var(--orange); --soft: var(--ultra) }
+.ultra { --bg: var(--ultra); --ink: var(--paper); --edge: var(--orange); --soft: var(--sky) }
+.paper { --bg: var(--paper); --ink: var(--deep); --edge: var(--orange); --soft: var(--blue) }
+.orange { --bg: var(--orange); --ink: var(--deep); --edge: var(--ultra); --soft: var(--ice) }
+
+::selection { background: var(--orange); color: var(--deep) }
+.orange ::selection { background: var(--ultra); color: var(--paper) }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px }
+
+/* The same typeface twice: carved for names and headings, plain for reading. */
+h1, h2, .tab a, .role, .foot-name, .brand, .job h3 { font-variation-settings: 'FLAR' 100, 'VOLM' 100; font-weight: 800; line-height: .96; letter-spacing: -.028em; text-wrap: balance }
+h2 { font-size: clamp(3rem, 7vw, 8rem) }
+.lead { font-size: var(--lead); line-height: 1.32; font-weight: 520; text-wrap: pretty; max-width: 27em }
+h4 { font-size: var(--text); font-weight: 750; line-height: 1.35 }
+p { text-wrap: pretty }
+strong { font-weight: 720 }
+
+/* Menu */
+.top { display: flex; align-items: center; justify-content: space-between; height: var(--menu); padding: env(safe-area-inset-top) var(--side) 0; font-weight: 620 }
+.top a { text-decoration: none; padding: .5rem 0 }
+.top nav { display: flex; gap: clamp(1rem, 2.4vw, 2.4rem) }
+.top nav a { background: linear-gradient(currentColor 0 0) 0 calc(100% - .35rem) / 0 3px no-repeat; transition: background-size .3s cubic-bezier(.2, .8, .3, 1) }
+.top nav a:hover, .top nav a[aria-current] { background-size: 100% 3px }
+.brand { font-size: 1.5rem; transition: opacity .25s }
+[data-page='home'] .brand { opacity: 0; pointer-events: none }
+
+.button { display: inline-block; padding: .7em 1.2em .76em; border-radius: .6em; background: var(--ink); color: var(--bg); font-weight: 650; line-height: 1.2; text-decoration: none; transition: background .2s, color .2s }
+.button:hover, .button:focus-visible { background: var(--pop, var(--orange)); color: var(--deep) }
+.orange .button:hover, .orange .button:focus-visible { background: var(--ultra); color: var(--paper) }
+.links { display: flex; flex-wrap: wrap; gap: .75rem }
+
+.body { padding: calc(var(--menu) + 1vh) var(--side) clamp(1.5rem, 4vh, 3.5rem); display: grid }
+
+/* 1. Start: the neck stands between the two names */
+.hero { padding: 0; overflow: clip; cursor: pointer; grid-template-rows: 1fr auto auto }
+.scene { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none }
+.hero .name { grid-row: 2; display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--neck, 14rem) + 2.2vw); font-size: min(13.2vw, 31vh); line-height: .84; letter-spacing: -.035em; color: var(--ultra); padding: 0 1.2vw 0 0 }
+.name span:first-child { text-align: right }
+.intro { grid-row: 3; z-index: 2; display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--neck, 14rem) + 5vw); padding: clamp(.6rem, 1.8vh, 1.4rem) var(--side) clamp(1.5rem, 5vh, 3.25rem); position: relative; align-items: start }
+.role { font-size: clamp(1.9rem, 3vw, 3.2rem); color: var(--deep) }
+.tagline { font-size: var(--lead); font-weight: 650; line-height: 1.25; margin-bottom: .35rem }
+
+/* 2. About, with the tech stack as four plates */
+.about { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 6rem); align-items: center }
+.about .copy { display: grid; gap: clamp(.9rem, 2.2vh, 1.5rem) }
+.about h2 { font-size: clamp(2.9rem, 6.1vw, 7rem) }
+.about .copy > p:not(.lead) { max-width: 35em }
+.stack { display: grid; gap: clamp(.4rem, 1vh, .7rem); margin-right: 1.5rem }
+.plate { background: var(--plate, var(--paper)); color: var(--plate-ink, var(--deep)); border-radius: .7rem }
+.stack .plate { padding: clamp(.9rem, 2.3vh, 1.5rem) clamp(1.1rem, 2vw, 2rem) clamp(1rem, 2.5vh, 1.6rem); margin-left: calc((var(--i) * 7 + 3) * 1.13rem - round(down, (var(--i) * 7 + 3) / 4, 1) * 4.52rem); margin-right: calc(var(--i) * .5rem - 1rem) }
+.stack dt { font-weight: 700; font-size: var(--text) }
+.stack ul { display: flex; flex-wrap: wrap; gap: 0 .75em; font-size: clamp(1.3rem, 1.95vw, 2.15rem); font-weight: 560; line-height: 1.3; letter-spacing: -.012em }
+.stack :nth-child(1) { --plate: var(--ice) }
+.stack :nth-child(2) { --plate: var(--sky) }
+.stack :nth-child(3) { --plate: var(--orange) }
+.stack :nth-child(4) { --plate: var(--paper) }
+
+/* 3. The projects, one layer over the other */
+.projects { padding: 0; align-content: start }
+/* What has been scrolled past goes behind the menu, not through it. */
+.projects::before { content: ''; position: sticky; top: 0; z-index: 30; height: var(--menu); background: var(--bg) }
+.projects > .copy { padding: 4vh var(--side) 6vh; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 3rem }
+.projects > .copy .lead { max-width: 17em }
+.projects h2 { font-size: clamp(3.4rem, 9vw, 10rem) }
+.layers { --bar: clamp(2.8rem, 6.8vh, 4.4rem); --room: calc(100svh - var(--menu) - var(--n) * var(--bar)); position: relative }
+.spot { scroll-margin-top: calc(var(--menu) + var(--i) * var(--bar)) }
+[data-tone='0'] { --bg: var(--paper); --ink: var(--deep) }
+[data-tone='1'] { --bg: var(--sky); --ink: var(--deep) }
+[data-tone='2'] { --bg: var(--orange); --ink: var(--deep); --pop: var(--ice) }
+[data-tone='3'] { --bg: var(--blue); --ink: #fff }
+[data-tone='4'] { --bg: var(--ultra); --ink: #fff }
+.tab { position: sticky; top: calc(var(--menu) + var(--i) * var(--bar)); bottom: calc((var(--n) - 1 - var(--i)) * var(--bar)); z-index: calc(var(--i) + 10); height: var(--bar); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: 1.5rem; padding: 0 var(--side); background: var(--bg); box-shadow: 0 2px 0 var(--bg); color: var(--ink); font-weight: 480; font-size: var(--text); line-height: 1.24 }
+.tab a { font-size: clamp(1.75rem, 2.9vw, 2.9rem); text-decoration: none; padding: .2em 0 }
+.tab a::before { content: ''; position: absolute; inset: 0 }
+.tab span { text-wrap: balance; font-size: min(1em, var(--bar) * .315) }
+.layer { z-index: calc(var(--i) + 1); min-height: var(--room); display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 5rem); padding: clamp(.75rem, 2.6vh, 2.25rem) var(--side) clamp(1.25rem, 3.6vh, 2.5rem); align-items: center; background: var(--bg); color: var(--ink) }
+/* A layer waits under its own tab while the next one slides over it. main.ts sets --top for one that is taller than the room it has, so that it can be read to the end first. */
+.layer { position: relative }
+.paged .layer { position: sticky; top: var(--top, calc(var(--menu) + (var(--i) + 1) * var(--bar))) }
+.layer .copy { display: grid; gap: clamp(.65rem, 1.7vh, 1.2rem) }
+@media (min-width: 60.01rem) { .layer .lead { display: none } }
+.points { display: grid; gap: clamp(.5rem, 1.35vh, .95rem); max-width: 38em }
+.points p { line-height: 1.42 }
+.built { font-weight: 620 }
+.layer .show { align-self: stretch; min-height: 20rem }
+.layer canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important }
+
+/* 4. Experience */
+.experience { align-content: center; gap: clamp(1.75rem, 6vh, 4rem) }
+.experience .copy { display: grid; gap: 1rem }
+.jobs { display: grid; gap: .7rem }
+.job { padding: clamp(1.5rem, 4vh, 2.75rem) clamp(1.25rem, 3vw, 3.25rem); display: grid; grid-template-columns: 7.5rem minmax(0, 1.1fr) minmax(0, 1fr); gap: .75rem clamp(1.25rem, 3vw, 3.5rem); align-items: baseline }
+.job:first-child { --plate: var(--ultra); --plate-ink: var(--paper); margin-right: 4.5vw }
+.job:last-child { --plate: var(--ice); margin-left: 4.5vw }
+.job h3 { font-size: clamp(1.8rem, 2.9vw, 3.2rem) }
+.job .kind { font-weight: 720 }
+.job:first-child .kind { color: #ffa883 }
+.job .place { font-size: var(--lead); font-weight: 520; line-height: 1.3; margin-top: .5rem }
+
+/* 5. Contact and the footer */
+.contact { grid-template-rows: 1fr auto; padding-bottom: 0 }
+.contact .copy { align-self: center; display: grid; gap: clamp(1.25rem, 3.4vh, 2.4rem) }
+.contact h2 { font-size: clamp(3.4rem, 10vw, 11.5rem) }
+.contact .button { font-size: var(--lead); color: var(--paper) }
+.foot { margin: 0 calc(var(--side) * -1); padding: 1.4rem var(--side); background: var(--ultra); color: var(--paper); display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1.6rem }
+.foot-name { font-size: 1.7rem; color: var(--ice) }
+.foot a { margin-left: auto; font-weight: 620; text-underline-offset: .25em }
+
+@media (max-width: 60rem) {
+  .about, .layer { grid-template-columns: minmax(0, 1fr) }
+  .stack .plate { margin-left: calc(var(--i) * .5rem); margin-right: calc(1.5rem - var(--i) * .5rem) }
+  .stack { margin: 0 }
+  .layer { min-height: 0; padding-block: 1.25rem 2.25rem }
+  .layer .show { order: -1; min-height: 0; height: 42svh; margin: 0 calc(var(--side) * -.4) }
+  .tab { grid-template-columns: minmax(0, 1fr) }
+  .tab span { display: none }
+  .job { grid-template-columns: minmax(0, 1fr) }
+  .job:first-child { margin-right: 1.25rem }
+  .job:last-child { margin-left: 1.25rem }
+}
+/* A tall screen: the head stands on the name */
+@media (max-aspect-ratio: 105/100) {
+  .scene { position: relative; inset: auto; min-height: 0; height: 100% }
+  .hero .name { position: relative; grid-template-columns: auto; gap: 0; font-size: min(33vw, 17vh); line-height: .84; padding: .14em var(--side) .1em; background: var(--ice) }
+  .name span:first-child { text-align: left }
+  .intro { grid-template-columns: auto; gap: .3rem; padding-top: .3rem; padding-bottom: 1.4rem; background: var(--ice) }
+}
+@media (max-width: 40rem) {
+  :root { --menu: calc(4rem + env(safe-area-inset-top)) }
+  .top { font-size: 1rem }
+  .brand { display: none }
+  .top nav { gap: .95rem; width: 100%; justify-content: space-between }
+  .layers { --bar: 2.9rem }
+}

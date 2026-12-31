@@ -1,5 +1,5 @@
 import { about, contactLead, contactTitle, experience, person, projects, projectsLead, projectsTitle } from '../shared/content.ts'
-import { link, list, menu, profileLinks, section, sentence, words } from '../shared/html.ts'
+import { drawing, link, list, menu, profileLinks, section, sentence, words } from '../shared/html.ts'
 
 /** How each project's page looks and opens, and what its drawing shows. */
 const LOOK: Record<string, { tone: string; cut: string; shows: string }> = {
@@ -27,7 +27,7 @@ ${section({
   id: 'home', tone: 'wine', cls: 'hero', label: `${person.name}, ${person.role}`,
   html: `
       <canvas class="scene" aria-hidden="true"></canvas>
-      <h1 class="name"><span>Dhruv</span> <span>Shah</span></h1>
+      <h1 class="name" translate="no"><span>Dhruv</span> <span>Shah</span></h1>
       <div class="intro">
         <p class="role">${person.role}</p>
         <p class="tagline">${person.tagline}</p>
@@ -57,7 +57,7 @@ ${section({
         <p class="lead">${projectsLead}</p>
       </div>
       <ul class="names">
-        ${projects.map((p) => `<li><a href="#${p.slug}"><strong>${p.name}</strong><span>${p.summary}</span></a></li>`).join('\n        ')}
+        ${projects.map((p) => `<li><a href="#${p.slug}"><strong translate="no">${p.name}</strong><span>${p.summary}</span></a></li>`).join('\n        ')}
       </ul>`,
 })}
 ${projects
@@ -65,15 +65,16 @@ ${projects
     id: p.slug, group: 'projects', tone: `${LOOK[p.slug].tone} split`, cut: LOOK[p.slug].cut, cls: 'project',
     html: `
       <div class="copy">
-        <h3 class="title" id="${p.slug}-title">${words(p.name)}</h3>
+        <h3 class="title" id="${p.slug}-title" translate="no">${words(p.name)}</h3>
         <p class="lead">${p.summary}</p>
         <ul class="points">
           ${p.points.map((q) => `<li><h4>${q.title}</h4><p>${q.text}</p></li>`).join('\n          ')}
         </ul>
         <p class="built">Built with ${sentence(p.built)}</p>
-        <p class="links">${p.links.map((l) => link(l, 'button')).join(' ')}</p>
+        <p class="links">${p.links.map((l) => link(l, 'button', p.name)).join(' ')}</p>
       </div>
-      <figure class="block" role="img" aria-label="${LOOK[p.slug].shows}" data-sketch="${p.slug}"></figure>`,
+      <div class="block show">${drawing(p.slug, LOOK[p.slug].shows)}
+      </div>`,
   }))
   .join('')}
 ${section({
@@ -95,7 +96,7 @@ ${section({
         <p class="links">${profileLinks.map((l) => link(l, 'button')).join(' ')}</p>
       </div>
       <footer class="foot">
-        <p class="foot-name">${person.name}</p>
+        <p class="foot-name" translate="no">${person.name}</p>
         <p>${person.role}</p>
         <a href="#home">Back to the top</a>
       </footer>`,

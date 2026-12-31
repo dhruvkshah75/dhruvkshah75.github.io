@@ -59,4 +59,7 @@ createHero(document.querySelector<HTMLCanvasElement>('.scene')!, calm)
     hero.cover(pages[0].covered)
     root.classList.add('has-scene')
   })
-  .catch((error) => console.warn('The scene could not start:', error))
+  .catch((error) => {
+    root.classList.add('no-scene')
+    console.warn('The scene could not start:', error)
+  })

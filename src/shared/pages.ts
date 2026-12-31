@@ -80,6 +80,7 @@ export function createPages({ cuts, enter, leave, move }: Options) {
     root.dataset.page = id
     const look = getComputedStyle(el)
     for (const [to, from] of [['--nav', '--brand-ink'], ['--nav-side', '--menu-ink'], ['--nav-bg', '--bg']]) root.style.setProperty(to, look.getPropertyValue(from))
+    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = look.getPropertyValue('--bg')
     const at = `#${el.dataset.group ?? id}`
     for (const a of document.querySelectorAll<HTMLAnchorElement>('.top a[href^="#"]')) {
       if (a.getAttribute('href') === at) a.setAttribute('aria-current', 'true')
@@ -158,16 +159,38 @@ export function createPages({ cuts, enter, leave, move }: Options) {
     glide = null
   }
 
+  /** Where to scroll to for a page, or for a place inside it. */
+  function rest(p: Measured, inside?: Element | null) {
+    const start = p.index ? p.from + p.run : 0
+    if (!inside) return start
+    const down = inside.getBoundingClientRect().top - p.el.querySelector('.body')!.getBoundingClientRect().top
+    return start + down - (parseFloat(getComputedStyle(inside).scrollMarginTop) || 0)
+  }
+  /** The page a #link leads to, and the place in it if it is not the page itself. */
+  function find(hash: string) {
+    const el = hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null
+    const index = el ? pages.findIndex((p) => p.el.contains(el)) : -1
+    return { index, inside: el && index >= 0 && el !== pages[index].stop ? el : null }
+  }
+
   /** Goes straight to a page, however many lie between. */
-  function jump(index: number, focus = false) {
+  function jump(index: number, focus = false, inside: Element | null = null) {
     const to = pages[index]
     const go = () => {
       release()
-      scrollTo({ top: to.index ? to.from + to.run : 0, behavior: 'instant' })
+      scrollTo({ top: rest(to, inside), behavior: 'instant' })
       settle()
       if (focus) to.stop.focus({ preventScroll: true })
     }
-    if (document.startViewTransition && index !== current) {
+    if (inside && index === current) {
+      // Not far: the page itself moves.
+      release()
+      const at = { y: scrollY }, end = rest(to, inside)
+      glide = animate(at, {
+        y: end, ease: 'inOut(2.4)', duration: Math.min(900, 380 + Math.abs(end - at.y) * 0.35),
+        onUpdate: () => scrollTo({ top: at.y, behavior: 'instant' }), onComplete: () => (glide = null),
+      })
+    } else if (document.startViewTransition && index !== current) {
       root.dataset.way = index > current ? 'on' : 'back'
       // A second jump cuts the first one short, which is not an error.
       document.startViewTransition(go).ready.catch(() => {})
@@ -193,11 +216,15 @@ export function createPages({ cuts, enter, leave, move }: Options) {
     return { pages: pages as readonly Page[], jump: (i: number) => pages[i].stop.scrollIntoView() }
   }
 
-  const find = (hash: string) => pages.findIndex((p) => `#${p.id}` === hash)
   measure()
   const start = find(location.hash)
-  if (start > 0) scrollTo({ top: pages[start].from + pages[start].run, behavior: 'instant' })
-  settle()
+  const open = () => {
+    if (start.index > 0) scrollTo({ top: rest(pages[start.index], start.inside), behavior: 'instant' })
+    settle()
+  }
+  open()
+  // The browser goes to the place by itself once everything has loaded, and misses it where sections are pinned.
+  if (start.inside && document.readyState !== 'complete') addEventListener('load', () => requestAnimationFrame(open), { once: true })
   let before = scrollY
   addEventListener('scroll', () => {
     if (!glide) {
@@ -240,14 +267,18 @@ export function createPages({ cuts, enter, leave, move }: Options) {
   for (const p of pages) watch.observe(p.el.querySelector('.body')!)
 
   addEventListener('click', (e) => {
-    const a = (e.target as Element).closest?.('a[href^="#"]')
-    const to = a ? find(a.getAttribute('href')!) : -1
-    if (to < 0 || e.metaKey || e.ctrlKey || e.shiftKey) return
+    const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href^="#"]')
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return
+    const { index, inside } = find(a.getAttribute('href')!)
+    if (index < 0) return
     e.preventDefault()
-    if (to !== current) history.pushState(null, '', to ? `#${pages[to].id}` : location.pathname + location.search)
-    jump(to, true)
+    if (index !== current) history.pushState(null, '', index ? `#${pages[index].id}` : location.pathname + location.search)
+    jump(index, true, inside)
   })
-  addEventListener('popstate', () => jump(Math.max(0, find(location.hash))))
+  addEventListener('popstate', () => {
+    const { index, inside } = find(location.hash)
+    jump(Math.max(0, index), false, inside)
+  })
   // Tabbing into a page that is not open yet opens it.
   addEventListener('focusin', (e) => {
     const p = pages.find((p) => p.el.contains(e.target as Node) && p.stop !== e.target)

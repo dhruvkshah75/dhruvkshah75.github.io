@@ -38,12 +38,12 @@ export const latentzip = (): Drawing => {
         u = Math.min((floor - y0 - s * ROWS - em * 2.6) / rows, (w - side * 2) / 15)
         columns = [0, 1, 2].map((i) => x0 + s * COLS * ((i + 0.5) / 3))
       } else {
-        s = Math.min((w * 0.46) / COLS, (h - em * 5) / ROWS)
+        s = Math.min((w * 0.44) / COLS, (h - em * 5) / ROWS)
         x0 = side
         y0 = (h - s * ROWS) / 2
         floor = Math.min(h - em * 4.4, y0 + s * ROWS)
-        u = Math.min((floor - em * 2.6) / rows, (w - side * 2 - s * COLS) / 17)
-        columns = [0, 1, 2].map((i) => mix(x0 + s * COLS + side + u * 2, w - side - u * 2, i / 2))
+        u = Math.min((floor - em * 2.6) / rows, (w - side * 1.6 - s * COLS) / 17)
+        columns = [0, 1, 2].map((i) => mix(x0 + s * COLS + side * 0.7, w - side * 0.4, (i + 0.5) / 3))
       }
     },
     draw(paper: Paper, time) {
@@ -74,9 +74,9 @@ export const latentzip = (): Drawing => {
       if (packed > 0 && packed < 1) block(paper, look.pop, x0 + clamp(scan / COLS) * COLS * s, y0 + (ROWS * s) / 2, Math.max(3, s * 0.16), ROWS * s + s)
 
       const named = part(t, 3.2, 3.6) * (1 - back)
-      if (named > 0) NAMES.forEach((name, i) => write(paper, name, i === 2 ? look.pop : look.ink, columns[i], floor + em * 1.5 + (1 - named) * em, em * 1.55 * named, 'center', 'display'))
+      if (named > 0) NAMES.forEach((name, i) => write(paper, name, i === 2 ? look.pop : look.ink, columns[i], floor + em * 1.5 + (1 - named) * em, Math.min(em * 1.55, (columns[1] - columns[0]) * 0.36) * named, 'center', 'display'))
       const told = part(t, 5.4, 5.8) * (1 - back)
-      if (told > 0) write(paper, '53% smaller than JPEG, 28% smaller than WebP', look.ink, h2(paper) ? w / 2 : (columns[0] + columns[2]) / 2, floor + em * 3.5, em * 0.95 * pop(told), 'center')
+      if (told > 0) write(paper, '53% smaller than JPEG, 28% smaller than WebP', look.ink, h2(paper) ? w / 2 : (columns[0] + columns[2]) / 2, floor + em * 3.5, Math.min(em * 0.95, (h2(paper) ? w : columns[2] - columns[0]) * (h2(paper) ? 0.042 : 0.066)) * pop(told), 'center')
     },
   }
 }

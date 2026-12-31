@@ -104,8 +104,10 @@ export const taskflow = (): Drawing => {
       const line = h - foot / 2 - em * 0.6, lanes = queue.workers.filter((v) => v.state !== 'down').length
       write(paper, String(queue.finished), look.ink, left, line, em * (3.4 + count * 0.3), 'left', 'display')
       write(paper, 'tasks done', look.ink, left, line + em * 2.3, em)
-      write(paper, String(lanes), look.ink, w - left, line, em * 3.4, 'right', 'display')
-      write(paper, lanes === 1 ? 'worker' : 'workers', look.ink, w - left, line + em * 2.3, em, 'right')
+      // Next to it, and clear of the corner where the button is
+      const side = left + Math.max(em * 7.5, (w - left * 2) * 0.42)
+      write(paper, String(lanes), look.ink, side, line, em * 3.4, 'left', 'display')
+      write(paper, lanes === 1 ? 'worker' : 'workers', look.ink, side, line + em * 2.3, em)
     },
   }
 }
