@@ -45,6 +45,18 @@ const SHOW = 0.78, HIDE = 0.96
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 
+/** Puts a page's name in the address bar. A frame may forbid that, and then the site works without it. */
+function address(id: string, add: boolean) {
+  const url = id ? `#${id}` : location.pathname + location.search
+  if (location.hash.slice(1) === id) return
+  try {
+    if (add) history.pushState(null, '', url)
+    else history.replaceState(history.state, '', url)
+  } catch {
+    // Nothing depends on it.
+  }
+}
+
 export function createPages({ cuts, enter, leave, move }: Options) {
   const root = document.documentElement
   const paged = root.classList.contains('paged')
@@ -86,7 +98,7 @@ export function createPages({ cuts, enter, leave, move }: Options) {
       if (a.getAttribute('href') === at) a.setAttribute('aria-current', 'true')
       else a.removeAttribute('aria-current')
     }
-    if (location.hash.slice(1) !== id) history.replaceState(history.state, '', index ? `#${id}` : location.pathname + location.search)
+    address(index ? id : '', false)
   }
 
   /** Puts every page where the given scroll position says. */
@@ -272,7 +284,7 @@ export function createPages({ cuts, enter, leave, move }: Options) {
     const { index, inside } = find(a.getAttribute('href')!)
     if (index < 0) return
     e.preventDefault()
-    if (index !== current) history.pushState(null, '', index ? `#${pages[index].id}` : location.pathname + location.search)
+    if (index !== current) address(index ? pages[index].id : '', true)
     jump(index, true, inside)
   })
   addEventListener('popstate', () => {
