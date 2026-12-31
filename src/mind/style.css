@@ -156,3 +156,17 @@ strong { font-weight: 720 }
   .top nav { gap: .95rem; width: 100%; justify-content: space-between }
   .layers { --bar: 2.9rem }
 }
+/* A phone on its side */
+@media (max-height: 30rem) and (min-aspect-ratio: 105/100) {
+  .role { font-size: 1.35rem }
+  .tagline { font-size: 1rem; margin-bottom: 0 }
+  .intro { padding-top: .3rem; padding-bottom: .7rem }
+  .intro p:last-child { font-size: .875rem }
+  .layer .show { height: 15rem }
+}
+/* Too low for five names at once: only the one being read stays in sight */
+@media (max-height: 34rem) {
+  .spot { scroll-margin-top: var(--menu) }
+  .tab { top: var(--menu); bottom: auto }
+  .paged .layer { position: relative; top: auto }
+}

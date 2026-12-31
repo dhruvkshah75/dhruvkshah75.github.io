@@ -155,3 +155,11 @@ html:not(.has-scene) .hint, .has-played .hint { opacity: 0 }
   .tagline { margin-top: .2rem }
   .top nav { width: 100%; justify-content: space-between }
 }
+/* A phone on its side: the text moves up next to the menu, above the rail */
+@media (max-height: 30rem) and (min-aspect-ratio: 105/100) {
+  .intro { margin-top: calc(.7rem + env(safe-area-inset-top)); padding: 0; gap: .05rem }
+  .role { font-size: 1.75rem }
+  .tagline { font-size: 1rem; margin-top: 0 }
+  .intro p:last-child { font-size: .875rem }
+  .project .block { min-height: 15rem }
+}

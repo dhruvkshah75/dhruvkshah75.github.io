@@ -319,8 +319,10 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
       wake()
     })
     canvas.addEventListener('pointerleave', () => (cursor.seen = -1e9))
+    let touched = false
     canvas.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'touch' || e.button) return
+      touched = e.pointerType === 'touch'
+      if (touched || e.button) return
       const l = under(e)
       if (!l) return
       let_go(l)
@@ -345,7 +347,8 @@ export async function createHero(canvas: HTMLCanvasElement, calm: boolean): Prom
     canvas.addEventListener('pointercancel', drop)
     // On a touch screen a tap knocks a letter over, and a swipe still scrolls the page.
     canvas.addEventListener('click', (e) => {
-      const p = e as PointerEvent, l = p.pointerType === 'touch' ? under(p) : null
+      // Not every browser says what kind of pointer a click came from, so the press before it is what counts.
+      const p = e as PointerEvent, l = touched ? under(p) : null
       if (!l || l.state === 'loose') return
       document.documentElement.classList.add('has-played')
       kick(l, at(p, 0).x)
