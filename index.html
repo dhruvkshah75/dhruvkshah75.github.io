@@ -2,22 +2,25 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Dhruv Shah, software developer</title>
-    <meta name="description" content="Dhruv Shah is a computer science student at BITS Pilani, Goa, building distributed systems, backend architecture and developer tools." />
-    <meta name="theme-color" content="#000000" />
-    <link rel="icon" href="/favicon.svg" />
-    <script>document.documentElement.classList.add('js')</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Two versions of the portfolio</title>
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/builder.svg" />
     <style>
-      /* Until the scene is ready there is only a point of light. */
-      html { background: #000 }
-      .js:not(.deck) body > * { visibility: hidden }
-      .js:not(.deck) body::before { content: ''; position: fixed; inset: 50% auto auto 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 24px 4px #9cf; animation: wait 1.2s ease-in-out infinite alternate }
-      @keyframes wait { from { opacity: .2; transform: scale(.6) } }
+      * { box-sizing: border-box; margin: 0 }
+      body { min-height: 100svh; display: grid; grid-template-columns: 1fr 1fr; font: 500 clamp(1.1rem, 1.6vw, 1.5rem) / 1.35 system-ui, sans-serif }
+      a { display: grid; align-content: end; gap: .5rem; padding: clamp(1.5rem, 4vw, 4rem); text-decoration: none; transition: padding .4s cubic-bezier(.2, .8, .3, 1) }
+      a:hover, a:focus-visible { padding-bottom: clamp(3rem, 9vw, 9rem); outline: none }
+      strong { font-size: clamp(2.2rem, 5.4vw, 5.5rem); line-height: .95; letter-spacing: -.03em }
+      a:first-child { background: #6e0b2f; color: #ffb0c6 }
+      a:first-child strong { color: #cff23f }
+      a:last-child { background: #c3d9ff; color: #1d22c9 }
+      a:last-child strong { color: #ff5a1f }
+      @media (max-width: 40rem) { body { grid-template-columns: 1fr } }
     </style>
-    <script type="module" src="/src/space/main.ts"></script>
   </head>
   <body>
-    <!--content-->
+    <a href="./builder/index.html"><strong>The Builder</strong>A robot arm puts your name together.</a>
+    <a href="./mind/index.html"><strong>The Curious Mind</strong>A head in layers turns to look at you.</a>
   </body>
 </html>

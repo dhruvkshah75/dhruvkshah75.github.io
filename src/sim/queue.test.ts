@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { seeded } from '../random.ts'
+import { seeded } from '../shared/random.ts'
 import { Queue } from './queue.ts'
 
 test('no task is lost, however many workers crash', () => {

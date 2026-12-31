@@ -1,0 +1,150 @@
+/* The Builder. Wine and rose belong together, and lime breaks out of them. */
+@import '@fontsource/special-gothic-condensed-one/latin-400.css';
+@import '@fontsource-variable/special-gothic/wdth.css';
+@import '../shared/pages.css';
+
+:root {
+  --wine: #6e0b2f;
+  --rose: #ffb0c6;
+  --lime: #cff23f;
+  --deep: #35041a;
+  --paper: #ffe9f0;
+  --display: 'Special Gothic Condensed One', 'Arial Narrow', sans-serif;
+  --side: clamp(1.25rem, 4.2vw, 4.5rem);
+  --menu: 5rem;
+  --body: clamp(1.0625rem, .98rem + .34vw, 1.3rem);
+  --lead: clamp(1.3rem, 1rem + 1.15vw, 2.05rem);
+  background: var(--wine);
+  color: var(--deep);
+  font: 400 var(--body) / 1.5 'Special Gothic Variable', 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* --bg is the page, --ink its text, --edge what runs ahead when it opens, --block the big shape on it. */
+.wine { --bg: var(--wine); --ink: var(--paper); --edge: var(--lime); --soft: var(--rose); --block: var(--rose); --block-ink: var(--deep); --mark: var(--lime) }
+.rose { --bg: var(--rose); --ink: var(--deep); --edge: var(--lime); --soft: var(--wine); --block: var(--wine); --block-ink: var(--paper); --mark: var(--wine) }
+.paper { --bg: var(--paper); --ink: var(--deep); --edge: var(--lime); --soft: var(--rose); --block: var(--lime); --block-ink: var(--deep); --mark: var(--wine) }
+.lime { --bg: var(--lime); --ink: var(--deep); --edge: var(--wine); --soft: var(--rose); --block: var(--wine); --block-ink: var(--paper); --mark: var(--wine) }
+
+/* Split pages have the menu over their block. */
+.split { --menu-ink: var(--block-ink) }
+
+::selection { background: var(--lime); color: var(--deep) }
+.lime /* Split pages have the menu over their block. */
+.split { --menu-ink: var(--block-ink) }
+
+::selection { background: var(--wine); color: var(--paper) }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px }
+
+h1, h2, .title, .names strong { font-family: var(--display); font-weight: 400; line-height: .9; letter-spacing: -.012em; text-wrap: balance }
+h2 { font-size: clamp(3.6rem, 9.2vw, 10.5rem) }
+.title { font-size: clamp(4.6rem, 12vw, 13rem); margin-left: -.03em }
+.lead { font-size: var(--lead); line-height: 1.28; font-weight: 500; text-wrap: pretty; max-width: 27em }
+h4, .stack dt, .kind { font-size: var(--body); font-weight: 700; line-height: 1.3 }
+p { text-wrap: pretty }
+strong { font-weight: 700 }
+
+/* Menu */
+.top { display: flex; align-items: center; justify-content: space-between; height: var(--menu); padding: 0 var(--side); font-weight: 600 }
+.top a { text-decoration: none; padding: .5rem 0 }
+.top nav { display: flex; gap: clamp(1rem, 2.4vw, 2.4rem) }
+.top nav a { background: linear-gradient(currentColor 0 0) 0 calc(100% - .35rem) / 0 3px no-repeat; transition: background-size .3s cubic-bezier(.2, .8, .3, 1) }
+.top nav a:hover, .top nav a[aria-current] { background-size: 100% 3px }
+.brand { font-family: var(--display); font-size: 1.7rem; font-weight: 400; letter-spacing: 0; transition: opacity .25s }
+[data-page='home'] .brand { opacity: 0; pointer-events: none }
+
+.button { display: inline-block; padding: .72em 1.15em .78em; background: var(--ink); color: var(--bg); font-weight: 650; line-height: 1.2; text-decoration: none; box-shadow: inset 0 0 0 0 var(--hover, var(--mark)); transition: box-shadow .3s cubic-bezier(.2, .8, .3, 1), color .2s }
+.button:hover, .button:focus-visible { box-shadow: inset 0 -4em 0 0 var(--hover, var(--mark)); color: var(--on-hover, var(--bg)) }
+.wine .button { --on-hover: var(--deep) }
+.links { display: flex; flex-wrap: wrap; gap: .75rem }
+
+.body { padding: calc(var(--menu) + 1vh) var(--side) clamp(1.5rem, 4vh, 3.5rem); display: grid }
+
+/* 1. Start */
+.hero { padding: 0; overflow: clip }
+.scene { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y }
+.hero .name { position: absolute; left: var(--side); right: var(--side); bottom: 4vh; font-size: 30vw; line-height: .8; text-transform: uppercase }
+.has-scene .name { opacity: 0; pointer-events: none }
+.intro { position: relative; align-self: start; margin: calc(var(--rail, var(--menu)) + clamp(1.25rem, 3.6vh, 2.5rem)) var(--side) 0; width: fit-content; max-width: min(33rem, 100% - var(--side) * 2); display: grid; gap: .5rem; padding: .35rem 1.1rem .7rem 0; pointer-events: none; background: var(--bg) }
+.role { font-family: var(--display); font-size: clamp(2.4rem, 4.3vw, 4.6rem); line-height: .92; color: var(--lime) }
+.tagline { font-size: var(--lead); font-weight: 500; line-height: 1.25; margin-top: .6rem }
+.hint { position: absolute; right: var(--side); top: calc(var(--rail, var(--menu)) + clamp(1.25rem, 3.6vh, 2.5rem)); font-weight: 500; color: var(--rose); pointer-events: none; transition: opacity .4s }
+.hint::before { content: 'Knock a letter over' }
+.has-played .hint { opacity: 0 }
+@media (pointer: coarse) { .hint::before { content: 'Tap a letter' } }
+
+/* 2. About, and the pages split in two */
+.about, .project { grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr); padding: 0 }
+.about .copy, .project .copy { padding: calc(var(--menu) + 2vh) clamp(1.5rem, 3.6vw, 4.5rem) clamp(1.5rem, 5vh, 4rem) var(--side); display: grid; gap: clamp(.9rem, 2.2vh, 1.5rem); align-content: center }
+.block { background: var(--block); color: var(--block-ink); min-height: 100%; position: relative; overflow: clip }
+.about .copy > p:not(.lead) { max-width: 34em }
+.about h2 { font-size: clamp(3.4rem, 7.6vw, 8.6rem) }
+.stack { min-height: 100%; padding: calc(var(--menu) + 2vh) clamp(1.5rem, 3.4vw, 4rem) clamp(1.5rem, 5vh, 4rem); display: grid; align-content: center; gap: clamp(1.1rem, 3.4vh, 2.4rem) }
+.stack dt { color: var(--lime) }
+.stack ul { display: flex; flex-wrap: wrap; gap: .02em .42em; font: 400 clamp(1.9rem, 3.35vw, 3.6rem) / 1.02 var(--display) }
+
+/* 3. The list of projects */
+.index { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: clamp(1.5rem, 4vw, 5rem); align-items: center }
+.index .copy { display: grid; gap: 1.4rem }
+.index h2 { font-size: clamp(3.4rem, 8.2vw, 9.4rem) }
+.names a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; gap: 1.5rem; padding: clamp(.7rem, 1.9vh, 1.3rem) clamp(.75rem, 1.6vw, 1.75rem); text-decoration: none; position: relative; isolation: isolate; transition: color .2s }
+.names a::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--wine); transform: scaleX(0); transform-origin: 0 50%; transition: transform .38s cubic-bezier(.2, .8, .3, 1) }
+.names li + li { border-top: 3px solid var(--deep) }
+.names a:hover, .names a:focus-visible { color: var(--paper) }
+.names a:hover::before, .names a:focus-visible::before { transform: none }
+.names a:hover strong, .names a:focus-visible strong { color: var(--rose) }
+.names strong { font-size: clamp(2.6rem, 6.1vw, 7rem); transition: color .2s }
+.names span { line-height: 1.35; text-wrap: pretty }
+
+/* 4. A project */
+.points { display: grid; gap: clamp(.7rem, 1.7vh, 1.15rem); max-width: 37em; margin-top: .4rem }
+.points p { line-height: 1.42 }
+.wine h4 { color: var(--lime) }
+.built { font-weight: 500 }
+.block canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important }
+
+/* 5. Experience */
+.experience { align-content: center; gap: clamp(1.75rem, 6vh, 4.5rem) }
+.experience .copy { display: grid; gap: 1rem }
+.jobs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 calc(var(--side) * -1) 0 }
+.job { padding: clamp(1.5rem, 4vh, 3rem) var(--side); display: grid; gap: .55rem; align-content: start; background: var(--wine); color: var(--paper) }
+.job + .job { background: var(--rose); color: var(--deep) }
+.job h3 { font: 400 clamp(2.2rem, 3.9vw, 4.3rem) / .96 var(--display) }
+.job .kind { color: var(--lime) }
+.job + .job .kind { color: var(--wine) }
+.job .place { font-size: var(--lead); font-weight: 500; line-height: 1.25 }
+.job p:last-child { max-width: 32em; margin-top: .5rem }
+
+/* 6. Contact and the footer */
+.contact { grid-template-rows: 1fr auto; padding-bottom: 0 }
+.contact .copy { align-self: center; display: grid; gap: clamp(1.25rem, 3.4vh, 2.4rem) }
+.contact h2 { font-size: clamp(4rem, 12.4vw, 14rem) }
+.contact .button { font-size: var(--lead); --on-hover: var(--paper) }
+.foot { margin: 0 calc(var(--side) * -1); padding: 1.4rem var(--side); background: var(--wine); color: var(--paper); display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1.6rem }
+.foot-name { font: 400 1.9rem / 1 var(--display); color: var(--rose) }
+.foot a { margin-left: auto; font-weight: 600; text-underline-offset: .25em }
+
+@media (max-width: 60rem) {
+  .split { --menu-ink: var(--ink) }
+  .split:has(.project) { --brand-ink: var(--block-ink); --menu-ink: var(--block-ink) }
+  .about, .project, .index, .jobs { grid-template-columns: minmax(0, 1fr) }
+  .about .copy, .project .copy { padding: calc(var(--menu) + 1rem) var(--side) 2rem }
+  .stack { padding: 2.5rem var(--side) 3rem }
+  .project .block { min-height: 46svh; order: -1 }
+  .project .copy { padding-top: 1.75rem }
+  .names a { grid-template-columns: minmax(0, 1fr); gap: .25rem }
+  .names strong { font-size: clamp(2.6rem, 11vw, 5rem) }
+  .index { align-content: center }
+  .job { padding-block: 2rem }
+}
+@media (max-width: 40rem) {
+  :root { --menu: 4rem }
+  .top { font-size: 1rem }
+  .top nav { gap: .95rem }
+  .brand { display: none }
+  .intro { margin-top: calc(var(--menu) + .5rem); padding-bottom: 0; gap: .2rem }
+  .role { font-size: 2.5rem }
+  .hint { inset: auto 0 .8rem; text-align: center }
+  .tagline { margin-top: .2rem }
+  .top nav { width: 100%; justify-content: space-between }
+}

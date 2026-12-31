@@ -1,0 +1,258 @@
+// Stacks the sections of a site so that each one is uncovered in place, over the one before it.
+//
+// Scrolling is left to the browser: wheel, touch, keyboard, scrollbar and #links all work as usual. Each section
+// is held still with position: sticky (see pages.css) while the next one's cut plays over it, and the cut is
+// an anime.js timeline that is moved to match the scroll position. When nothing scrolls, nothing here runs.
+import { animate, type Timeline } from 'animejs'
+
+export interface Page {
+  el: HTMLElement
+  id: string
+  index: number
+  /** How much of the page has been uncovered, 0 to 1. */
+  open: number
+  /** How much of it the next page has covered again, 0 to 1. */
+  covered: number
+  /** Its text is showing. */
+  in: boolean
+}
+
+interface Measured extends Page {
+  stop: HTMLElement
+  layer: HTMLElement | null
+  cut: Timeline | null
+  /** Scroll position where it starts to open, and how far the scroll goes until it is open. */
+  from: number
+  run: number
+}
+
+interface Options {
+  /** Builds the shapes that uncover a page, named by its data-cut. The timeline must end with the page fully covered in its colour. */
+  cuts: Record<string, (layer: HTMLElement) => Timeline>
+  /** Brings a page's text in. `calm` is after a jump, when it should simply be there. */
+  enter?(page: Page, calm: boolean): void
+  /** The page's text is out of sight again. */
+  leave?(page: Page): void
+  /** Called whenever what can be seen of the pages changes. */
+  move?(pages: readonly Page[]): void
+}
+
+/** A page that has opened less than this was only nudged, and closes again. */
+const NUDGE = 0.03
+
+/** Text comes in once this much of its page is open. On the way back it goes as soon as the page starts to close. */
+const SHOW = 0.78, HIDE = 0.96
+
+const clamp = (v: number) => Math.min(1, Math.max(0, v))
+
+export function createPages({ cuts, enter, leave, move }: Options) {
+  const root = document.documentElement
+  const paged = root.classList.contains('paged')
+  const sections = [...document.querySelectorAll<HTMLElement>('.page')]
+
+  const pages: Measured[] = sections.map((el, index) => {
+    const layer = paged && index ? el.querySelector<HTMLElement>('.cut') : null
+    return {
+      el, index, layer, id: el.querySelector('.stop')!.id, stop: el.querySelector<HTMLElement>('.stop')!,
+      cut: layer && cuts[el.dataset.cut!](layer), open: index ? 0 : 1, covered: 0, in: false, from: 0, run: 1,
+    }
+  })
+  let current = -1
+  let shown = scrollY
+  let frame = 0
+  let last = 0
+
+  function measure() {
+    for (const p of pages) {
+      const body = p.el.querySelector<HTMLElement>('.body')!
+      p.el.style.setProperty('--h', `${Math.max(body.offsetHeight, 0)}px`)
+    }
+    for (const p of pages) {
+      p.from = p.el.offsetTop
+      p.run = Math.max(1, p.stop.offsetTop)
+    }
+  }
+
+  function setCurrent(index: number) {
+    if (index === current) return
+    current = index
+    const { id, el } = pages[index]
+    root.dataset.page = id
+    const look = getComputedStyle(el)
+    for (const [to, from] of [['--nav', '--brand-ink'], ['--nav-side', '--menu-ink'], ['--nav-bg', '--bg']]) root.style.setProperty(to, look.getPropertyValue(from))
+    const at = `#${el.dataset.group ?? id}`
+    for (const a of document.querySelectorAll<HTMLAnchorElement>('.top a[href^="#"]')) {
+      if (a.getAttribute('href') === at) a.setAttribute('aria-current', 'true')
+      else a.removeAttribute('aria-current')
+    }
+    if (location.hash.slice(1) !== id) history.replaceState(history.state, '', index ? `#${id}` : location.pathname + location.search)
+  }
+
+  /** Puts every page where the given scroll position says. */
+  function place(at: number, calm = false) {
+    const closing = new Set<Page>()
+    for (const p of pages) if (p.index) {
+      const open = clamp((at - p.from) / p.run)
+      if (open < p.open) closing.add(p)
+      p.open = open
+    }
+    for (const p of pages) p.covered = pages[p.index + 1]?.open ?? 0
+    for (const p of pages) {
+      if (p.cut) p.cut.progress = p.open
+      p.el.classList.toggle('is-open', p.open >= 1)
+      p.el.classList.toggle('is-gone', p.open <= 0 || p.covered >= 1)
+      if (!p.in && p.open >= SHOW && p.covered < 1 && !closing.has(p)) {
+        p.in = true
+        p.el.classList.add('is-in')
+        enter?.(p, calm)
+      } else if (p.in && p.open < (closing.has(p) ? HIDE : SHOW)) {
+        p.in = false
+        p.el.classList.remove('is-in')
+        leave?.(p)
+      }
+    }
+    let on = 0
+    for (const p of pages) if (p.open >= 0.5) on = p.index
+    setCurrent(on)
+    move?.(pages)
+  }
+
+  /** Follows the scroll position closely, which takes the steps out of a mouse wheel. */
+  function follow(now: number) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016)
+    last = now
+    const gap = scrollY - shown
+    shown = Math.abs(gap) < 0.6 ? scrollY : shown + gap * (1 - Math.exp(-dt * 22))
+    place(shown)
+    frame = shown === scrollY ? 0 : requestAnimationFrame(follow)
+  }
+
+  function settle() {
+    cancelAnimationFrame(frame)
+    frame = 0
+    shown = scrollY
+    place(shown, true)
+  }
+
+  // A page change that was started is also finished, the way it was going. On touch screens the browser's own
+  // snapping does this (pages.css). It is not used for a mouse, whose wheel moves too little to get past it.
+  const touch = matchMedia('(pointer: coarse)')
+  let glide: ReturnType<typeof animate> | null = null
+  let way = 1
+  let waiting: ReturnType<typeof setTimeout> | undefined
+  let steered = false
+
+  function finish() {
+    const p = pages.find((p) => p.index && p.open > 0.002 && p.open < 0.998)
+    if (!p || touch.matches) return
+    const on = way > 0 ? p.open > NUDGE : p.open > 1 - NUDGE
+    const at = { y: scrollY }, to = on ? p.from + p.run : p.from
+    glide = animate(at, {
+      y: to, ease: 'inOut(2)', duration: 380 + 360 * Math.min(1, Math.abs(to - at.y) / p.run),
+      onUpdate: () => scrollTo({ top: at.y, behavior: 'instant' }),
+      onComplete: () => (glide = null),
+    })
+  }
+  function release() {
+    glide?.pause()
+    glide = null
+  }
+
+  /** Goes straight to a page, however many lie between. */
+  function jump(index: number, focus = false) {
+    const to = pages[index]
+    const go = () => {
+      release()
+      scrollTo({ top: to.index ? to.from + to.run : 0, behavior: 'instant' })
+      settle()
+      if (focus) to.stop.focus({ preventScroll: true })
+    }
+    if (document.startViewTransition && index !== current) {
+      root.dataset.way = index > current ? 'on' : 'back'
+      // A second jump cuts the first one short, which is not an error.
+      document.startViewTransition(go).ready.catch(() => {})
+    } else go()
+  }
+
+  if (!paged) {
+    // A plain page: no pinning and no cuts. Only the menu and the drawings follow the scroll.
+    for (const p of pages) p.el.classList.add('is-in', 'is-open')
+    const seen = new Map(pages.map((p) => [p.el, 0]))
+    const watch = new IntersectionObserver((entries) => {
+      for (const e of entries) seen.set(e.target as HTMLElement, e.intersectionRect.height / innerHeight)
+      for (const p of pages) {
+        p.open = seen.get(p.el)! > 0.02 ? 1 : 0
+        p.covered = 1 - p.open
+        p.in = !!p.open
+      }
+      const best = pages.reduce((a, b) => (seen.get(b.el)! > seen.get(a.el)! ? b : a))
+      setCurrent(best.index)
+      move?.(pages)
+    }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) })
+    for (const p of pages) watch.observe(p.el)
+    return { pages: pages as readonly Page[], jump: (i: number) => pages[i].stop.scrollIntoView() }
+  }
+
+  const find = (hash: string) => pages.findIndex((p) => `#${p.id}` === hash)
+  measure()
+  const start = find(location.hash)
+  if (start > 0) scrollTo({ top: pages[start].from + pages[start].run, behavior: 'instant' })
+  settle()
+  let before = scrollY
+  addEventListener('scroll', () => {
+    if (!glide) {
+      way = Math.sign(scrollY - before) || way
+      clearTimeout(waiting)
+      // Nothing says when a scrollbar is let go of except scrollend, or a longer rest where there is none.
+      waiting = setTimeout(finish, steered ? 110 : 'onscrollend' in window ? 4000 : 700)
+    }
+    before = scrollY
+    if (frame) return
+    last = performance.now()
+    frame = requestAnimationFrame(follow)
+  }, { passive: true })
+  addEventListener('scrollend', () => {
+    if (!glide && !steered) finish()
+    steered = false
+  })
+  addEventListener('wheel', () => {
+    steered = true
+    release()
+  }, { passive: true })
+  addEventListener('keydown', (e) => {
+    if (!/^(Arrow|Page| |Home|End)/.test(e.key)) return
+    steered = true
+    release()
+  })
+  addEventListener('pointerdown', release)
+
+  let width = innerWidth, height = innerHeight
+  const refit = () => {
+    const keep = pages[current], ahead = scrollY - keep.from - (keep.index ? keep.run : 0)
+    measure()
+    // On a phone the height changes whenever the address bar hides. Only a real change of size moves the page.
+    if (innerWidth !== width || Math.abs(innerHeight - height) > 160) scrollTo({ top: keep.from + (keep.index ? keep.run : 0) + ahead, behavior: 'instant' })
+    width = innerWidth
+    height = innerHeight
+    settle()
+  }
+  const watch = new ResizeObserver(refit)
+  for (const p of pages) watch.observe(p.el.querySelector('.body')!)
+
+  addEventListener('click', (e) => {
+    const a = (e.target as Element).closest?.('a[href^="#"]')
+    const to = a ? find(a.getAttribute('href')!) : -1
+    if (to < 0 || e.metaKey || e.ctrlKey || e.shiftKey) return
+    e.preventDefault()
+    if (to !== current) history.pushState(null, '', to ? `#${pages[to].id}` : location.pathname + location.search)
+    jump(to, true)
+  })
+  addEventListener('popstate', () => jump(Math.max(0, find(location.hash))))
+  // Tabbing into a page that is not open yet opens it.
+  addEventListener('focusin', (e) => {
+    const p = pages.find((p) => p.el.contains(e.target as Node) && p.stop !== e.target)
+    if (p && p.index !== current && !p.in) jump(p.index)
+  })
+
+  return { pages: pages as readonly Page[], jump }
+}

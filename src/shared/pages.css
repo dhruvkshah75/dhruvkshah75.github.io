@@ -1,0 +1,63 @@
+/* How the sections of a site are stacked. Used by both sites; colours and type are in their own style.css.
+
+   Without the class "paged" (no JavaScript, or a visitor who asked for less motion) this is a plain page:
+   one section under the other. With it, each section is held in place while the next one opens over it.
+
+   One section, from the scroll position where it starts to open:
+     run    100lvh   it is pinned while its cut plays
+     h      100lvh+  it is open; anything taller than the screen scrolls by
+     after  100lvh   it is pinned again while the next one opens                                               */
+
+*, *::before, *::after { box-sizing: border-box }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100% }
+body { margin: 0 }
+h1, h2, h3, h4, p, ul, dl, dd, figure { margin: 0 }
+ul { padding: 0; list-style: none }
+a { color: inherit }
+canvas, svg { display: block }
+
+.page { position: relative; background: var(--bg); color: var(--ink); --brand-ink: var(--ink); --menu-ink: var(--ink) }
+.body { position: relative; min-height: 100svh }
+.cut { display: none }
+.stop { position: absolute; inset: 0; pointer-events: none }
+.stop:focus, .stop:focus-visible { outline: none }
+
+@media (pointer: coarse) { .paged { scroll-snap-type: y mandatory } }
+.paged .page { --run: 100lvh; margin-top: -200lvh; background: none; pointer-events: none }
+.paged .page:first-child { --run: 0px; margin-top: 0 }
+.paged .page:not(:last-child)::after { content: ''; display: block; height: 100lvh }
+.paged .hold { position: sticky; top: calc(100lvh - var(--run) - max(var(--h, 0px), 100lvh)) }
+.paged .hold::after { content: ''; display: block; height: var(--run) }
+.paged .pin { position: sticky; top: 0; min-height: 100lvh; overflow: clip }
+.paged .stop { inset: var(--run) 0 auto; height: max(var(--h, 0px), 100lvh); scroll-snap-align: start; scroll-snap-stop: always }
+
+.paged .is-open .pin, .paged .page:first-child .pin { background: var(--bg) }
+.paged .cut { display: block; position: absolute; inset: 0; overflow: clip; contain: strict }
+.paged .is-open .cut, .paged .is-gone .cut { visibility: hidden }
+.paged .body { opacity: 0; transition: opacity .13s }
+.paged .is-in .body { opacity: 1; pointer-events: auto; transition: none }
+
+/* The menu */
+.top { position: fixed; z-index: 10; inset: 0 0 auto; color: var(--nav); transition: color .2s }
+.top nav { color: var(--nav-side); transition: color .2s }
+.skip { position: fixed; z-index: 11; left: 1rem; top: 1rem; padding: .6rem 1rem; background: var(--nav); color: var(--nav-bg); transform: translateY(-300%) }
+.skip:focus { transform: none }
+
+/* Words that are set into place one by one */
+.w { display: inline-block; overflow: clip; overflow-clip-margin: .08em; vertical-align: top; padding-bottom: .16em; margin-bottom: -.16em }
+.w > span { display: inline-block; transform-origin: 0 100% }
+
+/* Going straight to a page */
+::view-transition-group(root) { animation-duration: .8s }
+::view-transition-old(root) { animation: none; mix-blend-mode: normal }
+::view-transition-new(root) { animation: jump .8s cubic-bezier(.76, 0, .24, 1) both; mix-blend-mode: normal }
+[data-way='back']::view-transition-new(root) { animation-name: jump-back }
+@keyframes jump { from { clip-path: inset(100% 0 0) } to { clip-path: inset(0) } }
+@keyframes jump-back { from { clip-path: inset(0 0 100%) } to { clip-path: inset(0) } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root), ::view-transition-old(root) { animation: none !important }
+}
+@media print {
+  .top { display: none }
+}

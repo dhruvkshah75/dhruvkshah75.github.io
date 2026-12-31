@@ -5,10 +5,10 @@
 ## Navigation
 
 - Dhruv Shah
-- About (A)
-- Projects (P)
-- Experience (E)
-- Contact (C)
+- About
+- Projects
+- Experience
+- Contact
 - Skip to content
 
 ## Intro
@@ -21,8 +21,6 @@ A curious mind. A path of my own.
 
 I build systems, tools, and things I’m curious about.
 
-A P E C — jump to a section, or just start typing
-
 ## About
 
 ### Curiosity is where it starts.
@@ -31,7 +29,7 @@ I like to understand how things work, then build something better.
 
 I’m a computer science student at **BITS Pilani, Goa**, with a focus on distributed systems and backend architecture. I’m drawn to the details behind the scenes: the systems that make everything else work.
 
-My projects explore background task processing, developer tools, and multiplayer networking—one idea at a time.
+My projects explore background task processing and developer tools, one idea at a time.
 
 ### Tech stack
 
@@ -94,21 +92,7 @@ A TUI for fast wireless file sync between Linux and mobile devices.
 
 ---
 
-#### 4. gamesync
-
-A Go multiplayer server in development for real-time state synchronisation.
-
-- **Current build:** The health endpoint is runnable. The game simulation, clients, and gateway are planned.
-- **Planned architecture:** Players send inputs to an authoritative server that resolves positions, hits, and scores.
-
-**Built with:** Go, Sockets
-**Topics:** websockets, 2d-game, concurrency
-
-- Source code: https://github.com/dhruvkshah75/gamesync
-
----
-
-#### 5. groundtruth
+#### 4. groundtruth
 
 An AI agent that checks beliefs against reality, detects conflicts, and reasons across perspectives.
 
@@ -122,7 +106,7 @@ An AI agent that checks beliefs against reality, detects conflicts, and reasons 
 
 ---
 
-#### 6. cfast
+#### 5. cfast
 
 Import Codeforces samples, compile C++ solutions, and check outputs, time, and memory.
 
