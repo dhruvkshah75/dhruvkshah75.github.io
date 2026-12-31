@@ -15,7 +15,7 @@ export function mountDrawings(look: (slug: string) => Look, calm: boolean) {
     for (const b of buttons) b.textContent = stopped ? 'Play' : 'Pause'
     update()
   })
-  const draw = (pages: readonly Page[]) => {
+  return (pages: readonly Page[]) => {
     const seen = pages.filter((p) => p.open > 0 && p.covered < 1).map((p) => p.index)
     for (const { holder, page } of holders) {
       const p = pages.find((p) => p.el === page)!, slug = holder.dataset.sketch!
@@ -32,5 +32,4 @@ export function mountDrawings(look: (slug: string) => Look, calm: boolean) {
       }
     }
   }
-  return { draw, refresh: () => { for (const drawing of running.values()) drawing.then((d) => d.refresh()) } }
 }

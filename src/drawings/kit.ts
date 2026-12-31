@@ -126,8 +126,6 @@ export function mark({ p }: Paper, kind: 'tick' | 'cross', colour: string, x: nu
 
 export interface Running {
   play(on: boolean): void
-  /** Draws it again, after its colours have changed. */
-  refresh(): void
   remove(): void
 }
 
@@ -144,10 +142,10 @@ export async function show(holder: HTMLElement, make: () => Drawing, look: Look,
   const p5 = await load()
   const drawing = make()
   const paper = { look } as Paper
-  let time = 0, on = false, shown = 0, fit = () => {}
+  let time = 0, on = false, shown = 0
   const instance = new p5((p: P5) => {
     paper.p = p
-    fit = () => {
+    const fit = () => {
       paper.w = holder.clientWidth
       paper.h = holder.clientHeight
       paper.em = clamp(Math.min(paper.w / 26, paper.h / 24), 13, 24)
@@ -187,10 +185,6 @@ export async function show(holder: HTMLElement, make: () => Drawing, look: Look,
       shown = 0
       if (on) instance.loop()
       else instance.noLoop()
-    },
-    refresh() {
-      fit()
-      instance.redraw()
     },
     remove: () => instance.remove(),
   }

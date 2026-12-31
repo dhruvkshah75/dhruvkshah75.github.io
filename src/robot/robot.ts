@@ -13,7 +13,7 @@ const vertex = /* glsl */ `
   attribute vec3 light;
   attribute float open, paint;
   uniform float unit, side, part;
-  uniform vec3 colours[${PAINTS}], shine[${PAINTS}], air, stripe;
+  uniform vec3 colours[${PAINTS}], shine[${PAINTS}], air;
   uniform vec3 pose, pivot; // the head's turn and tilt, and the body's turn
   varying vec3 vNormal, vAt, vLocal, vLight, vColour, vShine;
   varying float vOpen, vPaint;
@@ -44,8 +44,7 @@ const vertex = /* glsl */ `
     vLight = dot(vLight, vec3(.24, .6, .16)) * air;
     vOpen = open;
     vPaint = paint;
-    // On the head, the panel that runs over the top has a colour of its own.
-    vColour = part > 1.5 && part < 2.5 && i == 1 && abs(p.x) < 2.6 ? stripe : colours[i];
+    vColour = colours[i];
     vShine = shine[i];
     gl_Position = projectionMatrix * viewMatrix * at;
   }`
@@ -146,24 +145,14 @@ function surroundings(colour: string) {
 const PARTS: Name[] = ['body', 'neck', 'head', 'face', 'inside', 'eye', 'fan']
 
 export function createRobot(parts: Record<Name, Part>, colours: Colours) {
+  const paint = paints(colours), page = new Color(colours.light), bright = Math.max(page.r, page.g, page.b)
   const shared = {
-    around: { value: null as DataTexture | null }, glow: { value: [] as readonly Color[] }, air: { value: new Color() }, stripe: { value: new Color() }, eye: { value: new Vector3() }, pose: { value: new Vector3() }, pivot: { value: NECK },
+    around: { value: surroundings(colours.light) }, glow: { value: glow(colours) },
+    // Half of the light comes from the page around it.
+    air: { value: new Color(1, 1, 1).lerp(page.multiplyScalar(1 / bright), 0.5) }, eye: { value: new Vector3() }, pose: { value: new Vector3() }, pivot: { value: NECK },
     gaze: { value: new Vector2() }, blink: { value: 0 }, joy: { value: 0 }, power: { value: 1 }, screen: { value: 1 }, heart: { value: 1 },
-    colours: { value: [] as Color[] }, shine: { value: [] as Vector3[] },
+    colours: { value: paint.map(([c]) => new Color(c)) }, shine: { value: paint.map(([, a, b, c]) => new Vector3(a, b, c)) },
   }
-  /** Gives everything its colour, and the page around it, which shows in its paint. */
-  function paint(c: Colours) {
-    const all = paints(c), page = new Color(c.light)
-    shared.colours.value = all.map(([colour]) => new Color(colour))
-    shared.shine.value = all.map(([, strong, blurred, metal]) => new Vector3(strong, blurred, metal))
-    shared.glow.value = glow(c)
-    shared.stripe.value.set(c.stripe)
-    // Half of the light comes from the page.
-    shared.air.value.setRGB(1, 1, 1).lerp(page.multiplyScalar(1 / Math.max(page.r, page.g, page.b)), 0.5)
-    shared.around.value?.dispose()
-    shared.around.value = surroundings(c.light)
-  }
-  paint(colours)
   const half = (name: Name, side: 1 | -1) => {
     const { geometry, unit } = parts[name]
     const mesh = new Mesh(geometry, new ShaderMaterial({
@@ -200,7 +189,7 @@ export function createRobot(parts: Record<Name, Part>, colours: Colours) {
   root.add(body, head)
 
   return {
-    root, shared, paint,
+    root, shared,
     /** Turns the head and, by a share of that, the body. */
     look(turn: number, tilt: number, along = 0.16) {
       head.rotation.set(tilt, turn, 0)

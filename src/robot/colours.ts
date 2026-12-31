@@ -2,7 +2,7 @@
 import { Color } from 'three'
 import type { Look } from '../drawings/kit.ts'
 
-const NAMES = ['main', 'mid', 'tint', 'light', 'pale', 'dark', 'spark', 'eye', 'shell', 'panel', 'stripe', 'trim'] as const
+const NAMES = ['main', 'mid', 'tint', 'light', 'pale', 'dark', 'spark', 'eye'] as const
 export type Colours = Record<(typeof NAMES)[number], string>
 
 export function colours(): Colours {
@@ -30,9 +30,9 @@ export function looks(c: Colours): Record<string, Look> {
 export function paints(c: Colours): [string, number, number, number][] {
   const night = blend(c.dark, '#000000', 0.45)
   return [
-    [c.shell, 1, 0.7, 0],
-    [c.panel, 0.8, 1, 0],
-    [c.trim, 0.9, 1, 0],
+    [c.main, 1, 0.7, 0], // shell
+    [c.pale, 0.8, 1, 0], // panels
+    [c.spark, 0.9, 1, 0], // trim
     [blend(c.dark, c.main, 0.2), 0.35, 2.6, 0], // dark
     [night, 0.25, 4, 0], // rubber
     [blend(c.light, '#d4d4d4', 0.6), 1, 2, 1], // steel

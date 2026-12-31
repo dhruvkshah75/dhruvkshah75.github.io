@@ -102,13 +102,6 @@ export function createPages({ cuts, enter, leave, move }: Options) {
     address(index ? id : '', false)
   }
 
-  /** Takes the colours of the page anew, after they have changed. */
-  function recolour() {
-    const { index } = pages[current]
-    current = -1
-    setCurrent(index)
-  }
-
   /** Puts every page where the given scroll position says. */
   function place(at: number, calm = false) {
     const closing = new Set<Page>()
@@ -252,7 +245,7 @@ export function createPages({ cuts, enter, leave, move }: Options) {
     const deep = () => root.classList.toggle('is-deep', scrollY > 6)
     addEventListener('scroll', deep, { passive: true })
     deep()
-    return { pages: pages as readonly Page[], recolour }
+    return { pages: pages as readonly Page[], jump: (i: number) => pages[i].stop.scrollIntoView() }
   }
 
   measure()
@@ -324,5 +317,5 @@ export function createPages({ cuts, enter, leave, move }: Options) {
     if (p && p.index !== current && !p.in) jump(p.index)
   })
 
-  return { pages: pages as readonly Page[], recolour }
+  return { pages: pages as readonly Page[], jump }
 }

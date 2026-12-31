@@ -10,7 +10,6 @@ import file from './robot.bin?url'
 
 export interface Hero {
   cover(share: number): void
-  paint(colours: Colours): void
 }
 
 /** The width of the robot's shoulders and head, and how much of it a tall screen shows, in centimetres. */
@@ -201,12 +200,6 @@ export async function createHero(canvas: HTMLCanvasElement, colours: Colours, ca
   }).observe(page)
 
   return {
-    paint(colours) {
-      robot.paint(colours)
-      drawn = ''
-      if (state.cover < 1) loop.still()
-      wake()
-    },
     cover(share) {
       loop.turn(share < 1)
       if (share === state.cover) return

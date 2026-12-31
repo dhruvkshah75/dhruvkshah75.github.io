@@ -54,7 +54,6 @@ npm run dev
 | `CONTENTS.md`, `src/shared/content.ts` | The words on the site. A test checks that the two agree |
 | `src/robot/page.ts`, `src/robot/style.css` | The pages and how they look. All colours are in one list at the top of `style.css` |
 | `src/robot/colours.ts` | Hands those colours to the robot and the drawings |
-| `src/robot/schemes.css`, `src/robot/schemes.ts` | Only on this branch: other contrast colours, robots and black pages, and the panel to try them with |
 | `src/robot/hero.ts`, `src/robot/robot.ts` | The start page and the robot |
 | `src/shared/pages.ts`, `src/shared/pages.css` | How one section opens over the other as you scroll |
 | `src/shared/cuts.ts` | The columns that put up the next page |
