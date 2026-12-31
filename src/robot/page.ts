@@ -1,8 +1,8 @@
 import { about, contactLead, contactTitle, experience, person, projects, projectsLead, projectsTitle, slogan } from '../shared/content.ts'
 import { SHOWS } from '../shared/shows.ts'
-import { drawing, footer, link, list, menu, profileLinks, section, stack } from '../shared/html.ts'
+import { drawing, footer, ending, link, list, menu, profileLinks, section, stack } from '../shared/html.ts'
 
-/** The colours of each project's page and of the screen on it, and the side that its pixels come from. */
+/** The colours of each project's page and of the screen on it, and the side that its columns come from. */
 const LOOK: Record<string, { tone: string; cut: string }> = {
   taskflow: { tone: 'paper on-ultra', cut: 'right' },
   latentzip: { tone: 'ultra on-sky', cut: 'left' },
@@ -44,7 +44,7 @@ ${section({
   id: 'about', tone: 'ultra on-ice', cut: 'right', cls: 'about',
   html: `
       <div class="copy">
-        <h2 id="about-title">${about.title}</h2>
+        <h2 id="about-title">${ending(about.title)}</h2>
         <p class="lead">${about.lead}</p>
         ${about.body.map((p) => `<p>${strong(p)}</p>`).join('\n        ')}
       </div>
@@ -56,7 +56,7 @@ ${section({
   id: 'projects', tone: 'ice', cut: 'out', cls: 'index',
   html: `
       <div class="copy">
-        <h2 id="projects-title">${projectsTitle}</h2>
+        <h2 id="projects-title">${ending(projectsTitle)}</h2>
         <p class="lead">${projectsLead}</p>
       </div>
       <ul class="names">
@@ -84,7 +84,7 @@ ${section({
   id: 'experience', tone: 'paper', cut: 'left', cls: 'experience',
   html: `
       <div class="copy">
-        <h2 id="experience-title">${experience.title}</h2>
+        <h2 id="experience-title">${ending(experience.title)}</h2>
         <p class="lead">${experience.lead}</p>
       </div>
       <div class="jobs">${job(experience.work, 'Work')}${job(experience.education, 'Education')}
@@ -94,7 +94,7 @@ ${section({
   id: 'contact', tone: 'ultra', cut: 'in', cls: 'contact',
   html: `
       <div class="copy">
-        <h2 id="contact-title">${contactTitle}</h2>
+        <h2 id="contact-title">${ending(contactTitle)}</h2>
         <p class="lead">${contactLead}</p>
         <p class="links">${profileLinks.map((l) => link(l, 'button')).join(' ')}</p>
       </div>${footer}`,

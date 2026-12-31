@@ -92,7 +92,7 @@ export function createPages({ cuts, enter, leave, move }: Options) {
     const { id, el } = pages[index]
     root.dataset.page = id
     const look = getComputedStyle(el)
-    for (const [to, from] of [['--nav', '--brand-ink'], ['--nav-side', '--menu-ink'], ['--nav-bg', '--bg']]) root.style.setProperty(to, look.getPropertyValue(from))
+    for (const [to, from] of [['--nav', '--brand-ink'], ['--nav-side', '--menu-ink'], ['--nav-bg', '--bg'], ['--nav-ink', '--ink'], ['--nav-bar', '--bar'], ['--nav-mark', '--mark'], ['--nav-on', '--on-mark']]) root.style.setProperty(to, look.getPropertyValue(from))
     document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = look.getPropertyValue('--bg')
     const at = `#${el.dataset.group ?? id}`
     for (const a of document.querySelectorAll<HTMLAnchorElement>('.top a[href^="#"]')) {
@@ -128,6 +128,8 @@ export function createPages({ cuts, enter, leave, move }: Options) {
     let on = 0
     for (const p of pages) if (p.open >= 0.5) on = p.index
     setCurrent(on)
+    // Scrolled inside a page that is longer than the screen. The way to the next page does not count.
+    root.classList.toggle('is-deep', Math.min(at, pages[on + 1]?.from ?? at) > pages[on].from + (on ? pages[on].run : 0) + 6)
     move?.(pages)
   }
 
@@ -240,6 +242,9 @@ export function createPages({ cuts, enter, leave, move }: Options) {
       move?.(pages)
     }, { threshold: Array.from({ length: 21 }, (_, i) => i / 20) })
     for (const p of pages) watch.observe(p.el)
+    const deep = () => root.classList.toggle('is-deep', scrollY > 6)
+    addEventListener('scroll', deep, { passive: true })
+    deep()
     return { pages: pages as readonly Page[], jump: (i: number) => pages[i].stop.scrollIntoView() }
   }
 

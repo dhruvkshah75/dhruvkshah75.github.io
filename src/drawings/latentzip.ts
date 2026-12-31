@@ -95,7 +95,7 @@ export const latentzip = (): Drawing => {
     fit({ w, h, em, look }) {
       left = clamp(w * 0.085, 18, 64)
       line = h - em * 2.1
-      const wide = w - left * 2, top = clamp(h * 0.105, 70, 100), foot = em * 6, room = h - top - foot, tall = h > w * 0.8, ratio = 1.3
+      const wide = w - left * 2, top = clamp(h * 0.105, look.roof(), 100), foot = em * 6, room = h - top - foot, tall = h > w * 0.8, ratio = 1.3
       floor = h - foot
       // The photo stands above the jars, or beside them on a wide page.
       const across = tall ? wide : wide * 0.6, high = room * (!tall ? 0.94 : h > w * 1.2 ? 0.53 : 0.46)

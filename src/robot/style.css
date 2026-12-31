@@ -3,6 +3,7 @@
 @import '../shared/pages.css';
 
 :root {
+  --peach: #ffb191;
   --ultra: #1d22c9;
   --blue: #3f4bea;
   --sky: #9dbdff;
@@ -22,7 +23,6 @@
   -webkit-font-smoothing: antialiased;
 }
 
-.page { --page: var(--bg) }
 .ice { --bg: var(--ice); --ink: var(--deep); --edge: var(--orange); --soft: var(--ultra) }
 .ultra { --bg: var(--ultra); --ink: var(--paper); --edge: var(--orange); --soft: var(--sky) }
 .paper { --bg: var(--paper); --ink: var(--deep); --edge: var(--orange); --soft: var(--blue) }
@@ -46,12 +46,15 @@ h2 { font-size: clamp(3rem, 7vw, 8rem) }
 h4 { font-size: var(--text); font-weight: 750; line-height: 1.35 }
 p { text-wrap: pretty }
 strong { font-weight: 720 }
+/* Orange is the spark on every page, never its ground: the mark at the end of a heading, and one thing below it. */
+.end { color: var(--orange) }
+.ultra h4 { color: var(--peach) }
 
 /* Menu */
 .top { display: flex; align-items: center; justify-content: space-between; height: var(--menu); padding: env(safe-area-inset-top) var(--side) 0; font-weight: 620 }
 .top a { text-decoration: none; padding: .5rem 0 }
 .top nav { display: flex; gap: clamp(1rem, 2.4vw, 2.4rem) }
-.top nav a { background: linear-gradient(currentColor 0 0) 0 calc(100% - .35rem) / 0 3px no-repeat; transition: background-size .3s cubic-bezier(.2, .8, .3, 1) }
+.top nav a { background: linear-gradient(var(--orange) 0 0) 0 calc(100% - .35rem) / 0 3px no-repeat; transition: background-size .3s cubic-bezier(.2, .8, .3, 1) }
 .top nav a:hover, .top nav a[aria-current] { background-size: 100% 3px }
 .brand { font-size: 1.5rem; transition: opacity .25s }
 [data-page='home'] .brand { opacity: 0; pointer-events: none }
@@ -59,6 +62,8 @@ strong { font-weight: 720 }
 .button { display: inline-block; padding: .7em 1.2em .76em; border-radius: .6em; background: var(--ink); color: var(--bg); font-weight: 650; line-height: 1.2; text-decoration: none; transition: background .2s, color .2s }
 .button:hover, .button:focus-visible { background: var(--pop, var(--orange)); color: var(--deep) }
 .links { display: flex; flex-wrap: wrap; gap: .75rem }
+.project .button:first-child { background: var(--orange); color: var(--deep) }
+.project .button:first-child:hover, .project .button:first-child:focus-visible { background: color-mix(in srgb, var(--orange) 72%, white) }
 
 .body { padding: calc(var(--menu) + 1vh) var(--side) clamp(1.5rem, 4vh, 3.5rem); display: grid }
 
@@ -94,16 +99,17 @@ strong { font-weight: 720 }
 .stack dt { font-weight: 720; color: var(--ultra); margin-bottom: clamp(.5rem, 1.4vh, .85rem) }
 .stack ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(6.6rem, 30%), 1fr)); gap: clamp(.5rem, 1.5vh, .95rem) .7rem }
 .stack li { display: flex; align-items: center; gap: .5em; font-size: clamp(.84rem, 1.28vw, 1.45rem); font-weight: 650; line-height: 1.2 }
-.stack svg { flex: none; width: 1.6em; height: 1.6em; fill: var(--ultra) }
+.stack svg { flex: none; width: 1.6em; height: 1.6em; fill: var(--orange) }
 
 /* 3. The list of projects */
 .index { grid-template-columns: minmax(0, 1fr) minmax(0, 1.42fr); gap: clamp(1.5rem, 4vw, 5rem); align-items: center }
 .index .copy { display: grid; gap: 1.4rem }
 .index h2 { font-size: clamp(3.2rem, 6.6vw, 7.6rem) }
-.names a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); align-items: center; gap: 1.5rem; min-height: clamp(3.4rem, 10vh, 6.5rem); padding: .5rem clamp(1rem, 1.8vw, 2rem); border-radius: clamp(.8rem, 1.4vw, 1.4rem); text-decoration: none; transition: background .35s, color .25s }
+.names a { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1.5fr); align-items: center; gap: 1.5rem; min-height: clamp(3.4rem, 10vh, 6.5rem); padding: .5rem clamp(1rem, 1.8vw, 2rem); border-radius: clamp(.8rem, 1.4vw, 1.4rem); text-decoration: none; transition: background .35s, color .25s }
 .names a:hover, .names a:focus-visible { background: var(--ultra); color: var(--paper) }
 .names li + li { border-top: 2px solid color-mix(in srgb, var(--ultra) 18%, transparent) }
-.names strong { font-size: clamp(1.75rem, min(3vw, 5.4vh), 3.4rem); color: var(--ultra); transition: color .25s }
+.names strong { display: flex; align-items: center; gap: .42em; font-size: clamp(1.75rem, min(3vw, 5.4vh), 3.4rem); color: var(--ultra); transition: color .25s }
+.names strong::before { content: ''; flex: none; width: .34em; height: .34em; border-radius: .1em; background: var(--orange); translate: 0 .06em }
 .names a:hover strong, .names a:focus-visible strong { color: var(--sky) }
 .names span { line-height: 1.35; text-wrap: pretty }
 
@@ -124,8 +130,7 @@ strong { font-weight: 720 }
 .job:first-child { --plate: var(--ultra); --plate-ink: var(--paper); margin-right: 4.5vw }
 .job:last-child { --plate: var(--ice); margin-left: 4.5vw }
 .job h3 { font-size: clamp(1.8rem, 2.9vw, 3.2rem) }
-.job .kind { font-weight: 720 }
-.job:first-child .kind { color: #ffa883 }
+.job .kind { justify-self: start; padding: .16em .75em .22em; border-radius: .5em; background: var(--orange); color: var(--deep); font-weight: 720 }
 .job .place { font-size: var(--lead); font-weight: 520; line-height: 1.3; margin-top: .5rem }
 
 /* 6. Contact, with the footer as its last line */
@@ -144,7 +149,7 @@ strong { font-weight: 720 }
 @media (max-width: 60rem) {
   .about, .project, .index { grid-template-columns: minmax(0, 1fr); align-content: center }
   .about, .project { gap: 1.75rem }
-  .project .plate { order: -1; height: 44svh }
+  .project .plate { order: -1; height: clamp(18.5rem, 46svh, 26rem) }
   .names a { grid-template-columns: minmax(0, 1fr); gap: .15rem; margin: 0 -1rem }
   .names strong { font-size: clamp(1.9rem, 8vw, 3.6rem) }
   .job { grid-template-columns: minmax(0, 1fr) }
@@ -160,6 +165,7 @@ strong { font-weight: 720 }
   .role, .words { width: auto }
 }
 @media (max-width: 40rem) {
+  .pause { font-size: .9rem; padding: .3rem .5rem }
   .contact .links { gap: .5rem }
   .contact .button { padding-inline: 1em }
   :root { --menu: calc(4rem + env(safe-area-inset-top)) }

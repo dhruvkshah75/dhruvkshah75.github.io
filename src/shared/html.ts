@@ -16,6 +16,9 @@ export const stack = (groups: { label: string; items: string[] }[]) => `<dl clas
 /** What a project is made with, as a row of labels. */
 export const built = (items: string[]) => `<div class="built"><p>Built with</p>${list(items)}</div>`
 
+/** Gives the mark at the end of a heading its own colour. */
+export const ending = (text: string) => text.replace(/[.?]$/, '<span class="end">$&</span>')
+
 /** Wraps each word, so a heading can be moved into place word by word. */
 export const words = (text: string) => text.split(' ').map((w) => `<span class="w"><span>${w}</span></span>`).join(' ')
 

@@ -13,6 +13,8 @@ export interface Look {
   round: number
   /** The most a corner is rounded, in pixels. */
   most?: number
+  /** What has to stay free at the top, in pixels, where the menu lies over the drawing. */
+  roof(): number
   display: string; text: string
 }
 

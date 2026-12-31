@@ -36,7 +36,7 @@ function enter(p: Page, calm: boolean) {
 const root = document.documentElement, calm = !root.classList.contains('paged')
 
 /** The colours of the drawings, to go with the block they are on. */
-const type = { round: 0, display: "400 SIZE 'Special Gothic Condensed One'", text: "600 SIZE 'Special Gothic Variable'" }
+const type = { round: 0, roof: () => (innerWidth > 960 ? 76 : 18), display: "400 SIZE 'Special Gothic Condensed One'", text: "600 SIZE 'Special Gothic Variable'" }
 const onRose: Look = { ...type, ground: '#ffb0c6', ink: '#6e0b2f', soft: '#f491ae', pop: '#cff23f', paper: '#fff3f7' }
 const onWine: Look = { ...type, ground: '#6e0b2f', ink: '#ffe9f0', soft: '#9c2450', pop: '#cff23f', paper: '#ffb0c6' }
 const onLime: Look = { ...type, ground: '#cff23f', ink: '#6e0b2f', soft: '#b2d425', pop: '#ff8fb0', paper: '#fff3f7' }
