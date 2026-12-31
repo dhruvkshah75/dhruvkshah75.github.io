@@ -1,5 +1,6 @@
 // Small pieces of HTML that both sites are put together from. This runs when the site is built, not in the browser.
 import { person, profiles } from './content.ts'
+import { logos } from './logos.ts'
 
 /** `of` is what the link belongs to, for people who hear the page: "Source code, taskflow". */
 export const link = ({ label, href }: { label: string; href: string }, cls = 'link', of = '') =>
@@ -7,8 +8,13 @@ export const link = ({ label, href }: { label: string; href: string }, cls = 'li
 
 export const list = (items: string[], cls = '') => `<ul${cls && ` class="${cls}"`}>${items.map((i) => `<li>${i}</li>`).join('')}</ul>`
 
-/** "Python, Docker and FastAPI" */
-export const sentence = (items: string[]) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0])
+/** The tech stack: a group for each kind of tool, with everything lined up in the same columns. */
+export const stack = (groups: { label: string; items: string[] }[]) => `<dl class="stack">
+        ${groups.map(({ label, items }) => `<div><dt>${label}</dt><dd><ul>${items.map((i) => `<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${logos[i]}"/></svg>${i}</li>`).join('')}</ul></dd></div>`).join('\n        ')}
+      </dl>`
+
+/** What a project is made with, as a row of labels. */
+export const built = (items: string[]) => `<div class="built"><p>Built with</p>${list(items)}</div>`
 
 /** Wraps each word, so a heading can be moved into place word by word. */
 export const words = (text: string) => text.split(' ').map((w) => `<span class="w"><span>${w}</span></span>`).join(' ')

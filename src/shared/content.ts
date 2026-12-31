@@ -4,10 +4,15 @@
 export const person = {
   name: 'Dhruv Shah',
   role: 'Software Developer',
-  tagline: 'A curious mind. A path of my own.',
   lead: 'I build systems, tools, and things I’m curious about.',
   description:
     'Dhruv Shah is a computer science student at BITS Pilani, Goa, building distributed systems, backend architecture and developer tools.',
+}
+
+/** The line under the name. Each version has its own, which goes with what stands there. */
+export const slogans = {
+  builder: 'If it falls over, it gets back up.',
+  robot: 'I work on what runs behind the screen.',
 }
 
 export const profiles = {
@@ -117,6 +122,32 @@ export const projects: Project[] = [
       { label: 'Source code', href: 'https://github.com/dhruvkshah75/cfast' },
       { label: 'Live site', href: 'https://cfast.vercel.app' },
     ],
+  },
+  {
+    slug: 'droptray',
+    name: 'droptray',
+    summary: 'A small tray for your files on the GNOME desktop: drop them now, drag them into any app later.',
+    points: [
+      { title: 'There when you drag', text: 'Start dragging a file and the tray opens next to the pointer. It stays on top while you switch apps.' },
+      { title: 'Screenshots become files', text: 'Paste a screenshot into the tray and it turns into a real file you can drag anywhere.' },
+      { title: 'Quiet when idle', text: 'No polling and no repeating timers. In a 60-second idle test, GNOME Shell used no more CPU with it than without it.' },
+    ],
+    built: ['JavaScript', 'GTK', 'GNOME Shell'],
+    topics: ['linux', 'wayland', 'gnome-shell-extension', 'drop-zone'],
+    links: [{ label: 'Source code', href: 'https://github.com/dhruvkshah75/droptray' }],
+  },
+  {
+    slug: 'pageparse',
+    name: 'pageparse',
+    summary: 'A terminal app that turns PDFs and images into Markdown and JSON with local models.',
+    points: [
+      { title: 'Reads real pages', text: 'Text, scans and tables are parsed by NVIDIA Nemotron on your own GPU. It passed its checks on a laptop with 4 GB of video memory.' },
+      { title: 'Check, then save', text: 'The extracted text appears beside the settings, so you can review it before you copy or export it.' },
+      { title: 'Chat next door', text: 'A second workspace talks to local Ollama models in the same terminal window.' },
+    ],
+    built: ['Go', 'Python', 'vLLM', 'Ollama'],
+    topics: ['tui', 'local-models', 'page-parsing', 'open-source'],
+    links: [{ label: 'Source code', href: 'https://github.com/dhruvkshah75/pageparse' }],
   },
 ]
 

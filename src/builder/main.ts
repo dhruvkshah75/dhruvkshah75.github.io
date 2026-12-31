@@ -40,7 +40,7 @@ const type = { round: 0, display: "400 SIZE 'Special Gothic Condensed One'", tex
 const onRose: Look = { ...type, ground: '#ffb0c6', ink: '#6e0b2f', soft: '#f491ae', pop: '#cff23f', paper: '#fff3f7' }
 const onWine: Look = { ...type, ground: '#6e0b2f', ink: '#ffe9f0', soft: '#9c2450', pop: '#cff23f', paper: '#ffb0c6' }
 const onLime: Look = { ...type, ground: '#cff23f', ink: '#6e0b2f', soft: '#b2d425', pop: '#ff8fb0', paper: '#fff3f7' }
-const LOOKS: Record<string, Look> = { taskflow: onRose, latentzip: onWine, oxidrop: onLime, groundtruth: onRose, cfast: onWine }
+const LOOKS: Record<string, Look> = { taskflow: onRose, latentzip: onWine, oxidrop: onLime, groundtruth: onRose, cfast: onWine, droptray: onLime, pageparse: onRose }
 
 let hero: Hero | undefined
 const draw = mountDrawings((slug) => LOOKS[slug], calm)

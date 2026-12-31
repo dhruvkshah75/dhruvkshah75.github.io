@@ -14,16 +14,17 @@ export const gentle = (() => {
   return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name)
 })()
 
-/** A renderer for a canvas with a see-through background. */
-export const createRenderer = (canvas: HTMLCanvasElement) =>
-  new WebGLRenderer({ canvas, antialias: !gentle, alpha: true, stencil: true, powerPreference: 'low-power' })
+/** A renderer for a canvas with a see-through background. With `keep` a picture stays, so that parts of it can be drawn anew. */
+export const createRenderer = (canvas: HTMLCanvasElement, keep = false) =>
+  new WebGLRenderer({ canvas, antialias: !gentle, alpha: true, stencil: true, powerPreference: 'low-power', preserveDrawingBuffer: keep })
 
 /**
  * Calls `step` and then `draw` for each picture for as long as `step` returns true, and then stops completely until
- * the next wake(). It also asks for a coarser picture when the machine cannot keep up.
+ * the next wake(). It also asks for a coarser picture when the machine cannot keep up. Without a
+ * graphics card, `coarse` is how fine a moving picture is, and `pause` how many milliseconds lie between two.
  */
-export function createLoop(renderer: WebGLRenderer, step: (time: number, dt: number) => boolean, draw: () => void) {
-  let ratio = gentle ? 1 : Math.min(2, devicePixelRatio), frame = 0, last = 0, on = true, seen = 0, slow = 0, fine = false
+export function createLoop(renderer: WebGLRenderer, step: (time: number, dt: number) => boolean, draw: () => void, { coarse = 1, pause = 30 } = {}) {
+  let ratio = gentle ? coarse : Math.min(2, devicePixelRatio), frame = 0, last = 0, on = true, seen = 0, slow = 0, fine = false
   renderer.setPixelRatio(ratio)
 
   function run(time: number) {
@@ -31,7 +32,7 @@ export function createLoop(renderer: WebGLRenderer, step: (time: number, dt: num
     if (!on) return
     const gap = time - last
     // Half as often: the rest of the time it only waits for the next chance.
-    if (gentle && gap < 30) return void (frame = requestAnimationFrame(run))
+    if (gentle && gap < pause) return void (frame = requestAnimationFrame(run))
     last = time
     const more = step(time, Math.min(0.034, gap / 1000 || 0.016))
     if (fine === more) sharpen(!more)
@@ -55,6 +56,11 @@ export function createLoop(renderer: WebGLRenderer, step: (time: number, dt: num
     if (slow > 24) renderer.setPixelRatio((ratio = Math.max(0.75, ratio * 0.7)))
     seen = slow = 0
   }
+  // A browser may take the graphics card away for a moment. What stood still has to be drawn again then.
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    step(performance.now(), 0.016)
+    draw()
+  })
   return {
     wake() {
       if (frame || !on) return

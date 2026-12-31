@@ -17,7 +17,8 @@
 
 **Software Developer**
 
-A curious mind. A path of my own.
+- On the robot’s page: I work on what runs behind the screen.
+- On the builder’s page: If it falls over, it gets back up.
 
 I build systems, tools, and things I’m curious about.
 
@@ -118,6 +119,36 @@ Import Codeforces samples, compile C++ solutions, and check outputs, time, and m
 
 - Source code: https://github.com/dhruvkshah75/cfast
 - Live site: https://cfast.vercel.app
+
+---
+
+#### 6. droptray
+
+A small tray for your files on the GNOME desktop: drop them now, drag them into any app later.
+
+- **There when you drag:** Start dragging a file and the tray opens next to the pointer. It stays on top while you switch apps.
+- **Screenshots become files:** Paste a screenshot into the tray and it turns into a real file you can drag anywhere.
+- **Quiet when idle:** No polling and no repeating timers. In a 60-second idle test, GNOME Shell used no more CPU with it than without it.
+
+**Built with:** JavaScript, GTK, GNOME Shell
+**Topics:** linux, wayland, gnome-shell-extension, drop-zone
+
+- Source code: https://github.com/dhruvkshah75/droptray
+
+---
+
+#### 7. pageparse
+
+A terminal app that turns PDFs and images into Markdown and JSON with local models.
+
+- **Reads real pages:** Text, scans and tables are parsed by NVIDIA Nemotron on your own GPU. It passed its checks on a laptop with 4 GB of video memory.
+- **Check, then save:** The extracted text appears beside the settings, so you can review it before you copy or export it.
+- **Chat next door:** A second workspace talks to local Ollama models in the same terminal window.
+
+**Built with:** Go, Python, vLLM, Ollama
+**Topics:** tui, local-models, page-parsing, open-source
+
+- Source code: https://github.com/dhruvkshah75/pageparse
 
 ## Experience
 

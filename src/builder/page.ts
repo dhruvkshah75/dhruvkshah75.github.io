@@ -1,5 +1,5 @@
-import { about, contactLead, contactTitle, experience, person, projects, projectsLead, projectsTitle } from '../shared/content.ts'
-import { drawing, link, list, menu, profileLinks, section, sentence, words } from '../shared/html.ts'
+import { about, contactLead, contactTitle, experience, person, projects, projectsLead, projectsTitle, slogans } from '../shared/content.ts'
+import { built, drawing, link, menu, profileLinks, section, stack, words } from '../shared/html.ts'
 
 /** How each project's page looks and opens, and what its drawing shows. */
 const LOOK: Record<string, { tone: string; cut: string; shows: string }> = {
@@ -8,6 +8,8 @@ const LOOK: Record<string, { tone: string; cut: string; shows: string }> = {
   oxidrop: { tone: 'paper', cut: 'waves', shows: 'A file leaves a laptop in pieces, crosses the air and is put together again on a phone.' },
   groundtruth: { tone: 'wine', cut: 'tiles', shows: 'An agent walks over its map. Where a sensor disagrees with the map, the map is corrected.' },
   cfast: { tone: 'rose', cut: 'race', shows: 'Test cases run side by side. Each ends in pass or fail, with its time and memory.' },
+  droptray: { tone: 'paper', cut: 'sheets', shows: 'Files are dropped into a small tray. The window behind it changes, and one file is dragged out of the tray again.' },
+  pageparse: { tone: 'wine', cut: 'slats', shows: 'A light moves down a scanned page. Its heading, text and table come out as a tidy document on the other side.' },
 }
 
 /** Makes the phrases listed in the content stand out. */
@@ -30,7 +32,7 @@ ${section({
       <h1 class="name" translate="no"><span>Dhruv</span> <span>Shah</span></h1>
       <div class="intro">
         <p class="role">${person.role}</p>
-        <p class="tagline">${person.tagline}</p>
+        <p class="tagline">${slogans.builder}</p>
         <p>${person.lead}</p>
       </div>
       <p class="hint" aria-hidden="true"></p>`,
@@ -44,9 +46,7 @@ ${section({
         ${about.body.map((p) => `<p>${strong(p)}</p>`).join('\n        ')}
       </div>
       <div class="block">
-        <dl class="stack">
-          ${about.stack.map((s) => `<div><dt>${s.label}</dt><dd>${list(s.items)}</dd></div>`).join('\n          ')}
-        </dl>
+        ${stack(about.stack)}
       </div>`,
 })}
 ${section({
@@ -70,7 +70,7 @@ ${projects
         <ul class="points">
           ${p.points.map((q) => `<li><h4>${q.title}</h4><p>${q.text}</p></li>`).join('\n          ')}
         </ul>
-        <p class="built">Built with ${sentence(p.built)}</p>
+        ${built(p.built)}
         <p class="links">${p.links.map((l) => link(l, 'button', p.name)).join(' ')}</p>
       </div>
       <div class="block show">${drawing(p.slug, LOOK[p.slug].shows)}

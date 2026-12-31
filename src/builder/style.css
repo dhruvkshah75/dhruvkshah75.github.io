@@ -82,28 +82,34 @@ html:not(.has-scene) .hint, .has-played .hint { opacity: 0 }
 .block { background: var(--block); color: var(--block-ink); min-height: 100%; position: relative; overflow: clip }
 .about .copy > p:not(.lead) { max-width: 34em }
 .about h2 { font-size: clamp(3.4rem, 7.6vw, 8.6rem) }
-.stack { min-height: 100%; padding: calc(var(--menu) + 2vh) clamp(1.5rem, 3.4vw, 4rem) clamp(1.5rem, 5vh, 4rem); display: grid; align-content: center; gap: clamp(1.1rem, 3.4vh, 2.4rem) }
-.stack dt { color: var(--lime) }
-.stack ul { display: flex; flex-wrap: wrap; gap: .02em .42em; font: 400 clamp(1.9rem, 3.35vw, 3.6rem) / 1.02 var(--display) }
+.stack { min-height: 100%; padding: calc(var(--menu) + 2vh) clamp(1.5rem, 3.4vw, 4rem) clamp(1.5rem, 5vh, 4rem); display: grid; align-content: center; gap: clamp(.8rem, 2.2vh, 1.4rem) }
+.stack > div { padding-top: clamp(.8rem, 2.2vh, 1.4rem); border-top: 2px solid color-mix(in srgb, var(--rose) 32%, transparent) }
+.stack dt { color: var(--lime); margin-bottom: clamp(.45rem, 1.3vh, .8rem) }
+.stack ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(7.3rem, 30%), 1fr)); gap: clamp(.45rem, 1.4vh, .9rem) .9rem }
+.stack li { display: flex; align-items: center; gap: .55em; font-size: clamp(1rem, 1.3vw, 1.45rem); font-weight: 600; line-height: 1.2 }
+.stack svg { flex: none; width: 1.6em; height: 1.6em; fill: var(--rose) }
 
 /* 3. The list of projects */
 .index { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: clamp(1.5rem, 4vw, 5rem); align-items: center }
 .index .copy { display: grid; gap: 1.4rem }
 .index h2 { font-size: clamp(3.4rem, 8.2vw, 9.4rem) }
-.names a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; gap: 1.5rem; padding: clamp(.7rem, 1.9vh, 1.3rem) clamp(.75rem, 1.6vw, 1.75rem); text-decoration: none; position: relative; isolation: isolate; transition: color .2s }
+.names a { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); align-items: center; gap: 1.5rem; padding: clamp(.4rem, 1.15vh, .9rem) clamp(.75rem, 1.6vw, 1.75rem); text-decoration: none; position: relative; isolation: isolate; transition: color .2s }
 .names a::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--wine); transform: scaleX(0); transform-origin: 0 50%; transition: transform .38s cubic-bezier(.2, .8, .3, 1) }
 .names li + li { border-top: 3px solid var(--deep) }
 .names a:hover, .names a:focus-visible { color: var(--paper) }
 .names a:hover::before, .names a:focus-visible::before { transform: none }
 .names a:hover strong, .names a:focus-visible strong { color: var(--rose) }
-.names strong { font-size: clamp(2.6rem, 6.1vw, 7rem); transition: color .2s }
+.names strong { font-size: clamp(2.1rem, min(4.7vw, 7.6vh), 5.6rem); transition: color .2s }
 .names span { line-height: 1.35; text-wrap: pretty }
 
 /* 4. A project */
 .points { display: grid; gap: clamp(.7rem, 1.7vh, 1.15rem); max-width: 37em; margin-top: .4rem }
 .points p { line-height: 1.42 }
 .wine h4 { color: var(--lime) }
-.built { font-weight: 500 }
+.built { display: flex; flex-wrap: wrap; align-items: baseline; gap: .45rem .8rem }
+.built p { font-weight: 600 }
+.built ul { display: flex; flex-wrap: wrap; gap: .4rem }
+.built li { padding: .18em .65em .22em; background: color-mix(in srgb, var(--ink) 13%, transparent); font-weight: 600; line-height: 1.4 }
 .block canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important }
 
 /* 5. Experience */
@@ -136,7 +142,7 @@ html:not(.has-scene) .hint, .has-played .hint { opacity: 0 }
   .project .block { min-height: 46svh; order: -1 }
   .project .copy { padding-top: 1.75rem }
   .names a { grid-template-columns: minmax(0, 1fr); gap: .25rem }
-  .names strong { font-size: clamp(2.6rem, 11vw, 5rem) }
+  .names strong { font-size: clamp(2.2rem, 9vw, 4.5rem) }
   .index { align-content: center }
   .job { padding-block: 2rem }
 }

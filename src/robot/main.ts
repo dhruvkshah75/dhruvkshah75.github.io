@@ -9,7 +9,7 @@ const root = document.documentElement, calm = !root.classList.contains('paged')
 const arrive = cubicBezier(0.2, 0.8, 0.25, 1), align = cubicBezier(0.3, 1.2, 0.4, 1)
 
 /**
- * One entrance for each page. The heading comes together out of four strips, the way the layers of the head do,
+ * One entrance for each page. The heading comes together out of four strips,
  * the plates slide in from both sides, and the text is simply there with them.
  */
 const running = new Map<Page, { moves: WAAPIAnimation[]; strips: HTMLElement[] }>()
@@ -58,9 +58,11 @@ const type = { round: 1, most: 14, display: "800 SIZE 'Commissioner Variable'", 
 const LOOKS: Record<string, Look> = {
   taskflow: { ...type, ground: '#eaf1ff', ink: '#1d22c9', soft: '#b7ccff', pop: '#ff5a1f', paper: '#ffffff' },
   latentzip: { ...type, ground: '#9dbdff', ink: '#1d22c9', soft: '#7597f4', pop: '#ff5a1f', paper: '#eaf1ff' },
-  oxidrop: { ...type, ground: '#ff5a1f', ink: '#0b0e5c', soft: '#ff8f66', pop: '#c3d9ff', paper: '#eaf1ff' },
-  groundtruth: { ...type, ground: '#3f4bea', ink: '#eaf1ff', soft: '#6a76f6', pop: '#ff5a1f', paper: '#c3d9ff' },
+  oxidrop: { ...type, ground: '#3f4bea', ink: '#eaf1ff', soft: '#6a76f6', pop: '#ff5a1f', paper: '#c3d9ff' },
+  groundtruth: { ...type, ground: '#ff5a1f', ink: '#0b0e5c', soft: '#ff8f66', pop: '#c3d9ff', paper: '#eaf1ff' },
   cfast: { ...type, ground: '#1d22c9', ink: '#eaf1ff', soft: '#4350ea', pop: '#ff5a1f', paper: '#c3d9ff' },
+  droptray: { ...type, ground: '#9dbdff', ink: '#1d22c9', soft: '#7597f4', pop: '#ff5a1f', paper: '#eaf1ff' },
+  pageparse: { ...type, ground: '#0b0e5c', ink: '#c3d9ff', soft: '#2c3199', pop: '#ff5a1f', paper: '#eaf1ff' },
 }
 
 let hero: Hero | undefined

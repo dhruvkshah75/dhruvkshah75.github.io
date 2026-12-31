@@ -1,5 +1,5 @@
-import { about, contactLead, contactTitle, experience, person, projects, projectsLead, projectsTitle } from '../shared/content.ts'
-import { drawing, link, list, menu, profileLinks, section, sentence } from '../shared/html.ts'
+import { about, contactLead, contactTitle, experience, person, projects, projectsLead, projectsTitle, slogans } from '../shared/content.ts'
+import { built, drawing, link, menu, profileLinks, section, stack } from '../shared/html.ts'
 
 /** What each project's drawing shows. */
 const SHOWS: Record<string, string> = {
@@ -8,6 +8,8 @@ const SHOWS: Record<string, string> = {
   oxidrop: 'A file leaves a laptop in pieces, crosses the air and is put together again on a phone.',
   groundtruth: 'An agent walks over its map. Where a sensor disagrees with the map, the map is corrected.',
   cfast: 'Test cases run side by side. Each ends in pass or fail, with its time and memory.',
+  droptray: 'Files are dropped into a small tray. The window behind it changes, and one file is dragged out of the tray again.',
+  pageparse: 'A light moves down a scanned page. Its heading, text and table come out as a tidy document on the other side.',
 }
 
 const strong = (text: string) => about.key.reduce((t, words) => t.replace(words, '<strong>$&</strong>'), text)
@@ -22,7 +24,7 @@ const job = ({ title, place, text }: (typeof experience)['work'], kind: string) 
           <p>${text}</p>
         </article>`
 
-/** The projects lie on top of each other like the layers of the head. Every name stays in sight: those already read at the top, the rest at the bottom. */
+/** The projects lie on top of each other. Every name stays in sight: those already read at the top, the rest at the bottom. */
 const layer = (p: (typeof projects)[number], i: number) => `
         <div class="spot" id="${p.slug}" style="--i: ${i}"></div>
         <h3 class="tab" style="--i: ${i}" data-tone="${i}"><a href="#${p.slug}" translate="no">${p.name}</a><span>${p.summary}</span></h3>
@@ -32,7 +34,7 @@ const layer = (p: (typeof projects)[number], i: number) => `
             <ul class="points">
               ${p.points.map((q) => `<li><h4>${q.title}</h4><p>${q.text}</p></li>`).join('\n              ')}
             </ul>
-            <p class="built">Built with ${sentence(p.built)}</p>
+            ${built(p.built)}
             <p class="links">${p.links.map((l) => link(l, 'button', p.name)).join(' ')}</p>
           </div>
           <div class="show">${drawing(p.slug, SHOWS[p.slug])}
@@ -44,12 +46,12 @@ export const page = `${menu}
 ${section({
   id: 'home', tone: 'ice', cls: 'hero', label: `${person.name}, ${person.role}`,
   html: `
-      <h1 class="name" translate="no"><span>Dhruv</span> <span>Shah</span></h1>
+      <h1 class="name" translate="no"><span><b>Dhruv</b></span> <span><b>Shah</b></span></h1>
       <canvas class="scene" aria-hidden="true"></canvas>
       <div class="intro">
         <p class="role">${person.role}</p>
-        <div>
-          <p class="tagline">${person.tagline}</p>
+        <div class="words">
+          <p class="tagline">${slogans.robot}</p>
           <p>${person.lead}</p>
         </div>
       </div>`,
@@ -62,9 +64,7 @@ ${section({
         <p class="lead">${about.lead}</p>
         ${about.body.map((p) => `<p>${strong(p)}</p>`).join('\n        ')}
       </div>
-      <dl class="stack">
-        ${about.stack.map((s, i) => `<div class="plate" style="--i: ${i}"><dt>${s.label}</dt><dd>${list(s.items)}</dd></div>`).join('\n        ')}
-      </dl>`,
+      ${stack(about.stack)}`,
 })}
 ${section({
   id: 'projects', tone: 'ice', cut: 'sheets', cls: 'projects',
