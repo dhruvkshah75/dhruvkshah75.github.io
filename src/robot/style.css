@@ -4,7 +4,7 @@
      30%  forest  the writing, and the cards that hold what matters on a page
      10%  violet  what can be pressed, and where one is
 
-   A fourth one, sage, belongs to the arm alone. It is forest in full light, so that the arm goes with the robot it brings.
+   A fourth one, mint, belongs to the arm alone. It is a light tint of forest, so that the arm goes with the robot it brings.
 
    Every card begins under the menu, keeps to the margins of the page and has the same round corners (--round). The last
    page turns mist and forest around. The robot, the arm and the drawings take their colours from this list too (colours.ts).
@@ -34,7 +34,7 @@
   --stripe: #fbf7ee;
   --trim: #9d33ff;
   --eye: #b65cff;
-  --arm: #74b693;
+  --arm: #a9e0c2;
 
   --side: max(clamp(1.25rem, 4.2vw, 5rem), env(safe-area-inset-left), env(safe-area-inset-right));
   /* Most windows on a laptop are wide and low, so everything follows the height as well. */

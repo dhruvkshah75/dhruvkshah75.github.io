@@ -2,7 +2,7 @@
 
 My portfolio. A robot arm slides in on an overhead track, and sets a robot down. That pushes the two halves of my name out from behind its head, and the arm folds up above them. The robot then looks at the cursor. Point at its face, or tap it, and the faceplate lifts to show the electronics behind it.
 
-![A light green robot arm hangs from a track under the menu. Below it a glossy green robot stands between the names Dhruv and Shah](docs/start.jpg)
+![A mint green robot arm hangs from a track under the menu. Below it a glossy green robot stands between the names Dhruv and Shah](docs/start.jpg)
 
 The pages are quiet. The way from one to the next is not: the page itself comes apart, and the next one is put together from it.
 
@@ -24,7 +24,7 @@ Each project has a small drawing that acts out what it does. The jars of LatentZ
 
 ## Three colours, and one for the arm
 
-Every page keeps to the same shares of them, and the robot wears them too. The arm comes and goes, so it has a fourth one to itself: sage `#74b693`, which is forest in full light.
+Every page keeps to the same shares of them, and the robot wears them too. The arm comes and goes, so it has a fourth one to itself: mint `#a9e0c2`, a light tint of forest.
 
 | | | |
 | --- | --- | --- |
