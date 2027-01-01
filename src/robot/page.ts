@@ -6,8 +6,8 @@ import { drawing, footer, built, ending, link, menu, profileLinks, section, stac
 const LOOK: Record<string, { tone: string; cut: string }> = {
   taskflow: { tone: 'pale on-main', cut: 'right' },
   latentzip: { tone: 'main on-tint', cut: 'left' },
-  oxidrop: { tone: 'light on-arm', cut: 'right' },
-  groundtruth: { tone: 'main on-spark', cut: 'left' },
+  oxidrop: { tone: 'light on-main', cut: 'right' },
+  groundtruth: { tone: 'main on-light', cut: 'left' },
   cfast: { tone: 'tint on-main', cut: 'right' },
   droptray: { tone: 'main on-tint', cut: 'left' },
   pageparse: { tone: 'light on-main', cut: 'right' },

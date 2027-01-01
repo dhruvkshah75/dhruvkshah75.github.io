@@ -1,26 +1,27 @@
-/* Two colours of one family take turns on the pages, a light one and a deep one. A third and a fourth are quite different
-   and bring the contrast: the third marks what matters on every page, the fourth is the arm. Everything on the site, the
-   robot and the drawings included, takes its colours from this one list (see colours.ts). */
+/* Forest green leads, sand beige supports it, and electric purple is the tenth that stands out: the arm, the eyes, buttons
+   and whatever matters on a page. Everything on the site, the robot and the drawings included, takes its colours from this
+   one list (see colours.ts). */
 @import '@fontsource-variable/commissioner/full.css';
 @import '../shared/pages.css';
 
 :root {
-  --main: #603cb8; /* the deep one: names, screens, every second page, and the robot's shell */
-  --mid: #8367df; /* a little lighter, to go with it */
-  --tint: #c0b2f8;
-  --light: #ded6fc; /* the light one: the start page */
-  --pale: #f6f4ff; /* text on the deep one, the lightest pages, and the robot's panels */
-  --dark: #281752; /* text */
-  --spark: #fea844; /* the third */
-  --spark-light: #e28b10; /* the third, for small marks on a light page */
-  --spark-text: #fec07f; /* the third, for text on the deep one */
-  --arm: #32c2b9; /* the fourth: the arm that brings the robot, and one screen */
+  --main: #17492f; /* forest: names, screens, the deep pages, and the robot's shell */
+  --mid: #3f7157; /* lighter, to go with it */
+  --light: #e9dcc2; /* sand: the start page */
+  --tint: #d8c49d; /* deeper sand */
+  --pale: #fbf7ee; /* text on forest, the lightest pages, and the robot's panels */
+  --dark: #0c2318; /* text */
+  --spark: #9d33ff; /* electric purple */
+  --on-spark: #fffdfa; /* text on it */
+  --spark-light: #8c1ff0; /* purple for small marks on a light page */
+  --bright: #cb91ff; /* purple for small marks on forest, where the other one would sink in */
+  --arm: var(--spark);
   /* The robot: its shell, the panels on it, the stripe over its head, rings and aerials, and the light of its eyes */
   --shell: var(--main);
   --panel: var(--pale);
   --stripe: var(--pale);
   --trim: var(--spark);
-  --eye: #ffb66a;
+  --eye: #b65cff;
   --side: max(clamp(1.25rem, 4.2vw, 4.5rem), env(safe-area-inset-left), env(safe-area-inset-right));
   --menu: calc(5rem + env(safe-area-inset-top));
   --nav: var(--dark);
@@ -35,19 +36,16 @@
 .light { --bg: var(--light); --ink: var(--dark); --mark: var(--spark-light) }
 .pale { --bg: var(--pale); --ink: var(--dark); --mark: var(--spark-light) }
 .tint { --bg: var(--tint); --ink: var(--dark); --mark: var(--spark-light) }
-.main { --bg: var(--main); --ink: var(--pale); --mark: var(--spark) }
+.main { --bg: var(--main); --ink: var(--pale); --mark: var(--bright) }
 .page { --edge: var(--spark) }
-.page:nth-child(odd) { --edge: var(--arm) }
 
 /* The plate on a page: its screen, in a colour of its own */
 .on-main { --plate: var(--main); --plate-ink: var(--pale) }
 .on-tint { --plate: var(--tint); --plate-ink: var(--dark) }
 .on-light { --plate: var(--light); --plate-ink: var(--dark) }
 .on-mid { --plate: var(--mid); --plate-ink: var(--pale) }
-.on-spark { --plate: var(--spark); --plate-ink: var(--dark) }
-.on-arm { --plate: var(--arm); --plate-ink: var(--dark) }
 
-::selection { background: var(--spark); color: var(--dark) }
+::selection { background: var(--spark); color: var(--on-spark) }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 4px }
 
 /* The same typeface twice: carved for names and headings, plain for reading. */
@@ -60,7 +58,7 @@ p { text-wrap: pretty }
 strong { font-weight: 720 }
 /* The third colour is the spark on every page, never its ground. */
 .end { color: var(--mark) }
-.main h4 { color: var(--spark-text) }
+.main h4 { color: var(--tint) }
 
 /* Menu */
 .top { display: flex; align-items: center; justify-content: space-between; height: var(--menu); padding: env(safe-area-inset-top) var(--side) 0; font-weight: 620 }
@@ -68,15 +66,15 @@ strong { font-weight: 720 }
 .top nav { display: flex; gap: clamp(.15rem, 1.1vw, 1.1rem); margin-right: -.75rem }
 .top nav a { padding: .34rem .75rem .42rem; border-radius: .55em; transition: background .3s, color .2s }
 .top nav a:hover { background: color-mix(in srgb, currentColor 13%, transparent) }
-.top nav a[aria-current] { background: var(--spark); color: var(--dark) }
+.top nav a[aria-current] { background: var(--spark); color: var(--on-spark) }
 .brand { font-size: 1.5rem; transition: opacity .25s }
 [data-page='home'] .brand { opacity: 0; pointer-events: none }
 
 .button { display: inline-block; padding: .7em 1.2em .76em; border-radius: .6em; background: var(--ink); color: var(--bg); font-weight: 650; line-height: 1.2; text-decoration: none; transition: background .2s, color .2s }
 .button:hover, .button:focus-visible { background: color-mix(in srgb, var(--ink) 80%, var(--bg)) }
 .links { display: flex; flex-wrap: wrap; gap: .75rem }
-.project .button:first-child { background: var(--spark); color: var(--dark) }
-.project .button:first-child:hover, .project .button:first-child:focus-visible { background: color-mix(in srgb, var(--spark) 72%, white) }
+.project .button:first-child { background: var(--spark); color: var(--on-spark) }
+.project .button:first-child:hover, .project .button:first-child:focus-visible { background: color-mix(in srgb, var(--spark) 82%, var(--dark)) }
 
 .body { padding: calc(var(--menu) + 1vh) var(--side) clamp(1.5rem, 4vh, 3.5rem); display: grid }
 
@@ -115,7 +113,7 @@ strong { font-weight: 720 }
 .stack dt { font-weight: 720; color: var(--light); margin-bottom: clamp(.5rem, 1.4vh, .85rem) }
 .stack ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(6.6rem, 30%), 1fr)); gap: clamp(.5rem, 1.5vh, .95rem) .7rem }
 .stack li { display: flex; align-items: center; gap: .5em; font-size: clamp(.84rem, 1.28vw, 1.45rem); font-weight: 650; line-height: 1.2 }
-.stack svg { flex: none; width: 1.6em; height: 1.6em; fill: var(--spark) }
+.stack svg { flex: none; width: 1.6em; height: 1.6em; fill: var(--bright) }
 
 /* 3. The list of projects */
 .index { grid-template-columns: minmax(0, 1fr) minmax(0, 1.42fr); gap: clamp(1.5rem, 4vw, 5rem); align-items: center }
@@ -125,7 +123,7 @@ strong { font-weight: 720 }
 .names a:hover, .names a:focus-visible { background: var(--light); color: var(--dark) }
 .names li + li { border-top: 2px solid color-mix(in srgb, var(--pale) 20%, transparent) }
 .names strong { display: flex; align-items: center; gap: .42em; font-size: clamp(1.75rem, min(3vw, 5.4vh), 3.4rem); transition: color .25s }
-.names strong::before { content: ''; flex: none; width: .34em; height: .34em; border-radius: .1em; background: var(--spark); translate: 0 .06em }
+.names strong::before { content: ''; flex: none; width: .34em; height: .34em; border-radius: .1em; background: var(--bright); translate: 0 .06em }
 .names a:hover strong, .names a:focus-visible strong { color: var(--main) }
 .names span { line-height: 1.35; text-wrap: pretty }
 
@@ -145,9 +143,9 @@ strong { font-weight: 720 }
 .job { padding: clamp(1.5rem, 4vh, 2.75rem) clamp(1.25rem, 3vw, 3.25rem); display: grid; grid-template-columns: 7.5rem minmax(0, 1.1fr) minmax(0, 1fr); gap: .75rem clamp(1.25rem, 3vw, 3.5rem); align-items: baseline }
 .job:first-child { --plate: var(--main); --plate-ink: var(--pale); margin-right: 4.5vw }
 .job:last-child { --plate: var(--light); margin-left: 4.5vw }
-.job:last-child .kind { background: var(--arm) }
+.job:last-child .kind { background: var(--main) }
 .job h3 { font-size: clamp(1.8rem, 2.9vw, 3.2rem) }
-.job .kind { justify-self: start; padding: .16em .75em .22em; border-radius: .5em; background: var(--spark); color: var(--dark); font-weight: 720 }
+.job .kind { justify-self: start; padding: .16em .75em .22em; border-radius: .5em; background: var(--spark); color: var(--on-spark); font-weight: 720 }
 .job .place { font-size: var(--lead); font-weight: 520; line-height: 1.3; margin-top: .5rem }
 
 /* 6. Contact, with the footer as its last line */
@@ -156,7 +154,8 @@ strong { font-weight: 720 }
 .contact h2 { font-size: clamp(3.4rem, 10vw, 11.5rem) }
 /* One colour of the site for each */
 .contact .button { --is: var(--spark); padding: .8em 1.5em .86em; background: var(--is); color: var(--dark); transition: background .4s ease }
-.contact .button:nth-child(2) { --is: var(--arm) }
+.contact .button:first-child { --is: var(--spark); color: var(--on-spark) }
+.contact .button:nth-child(2) { --is: var(--tint) }
 .contact .button:nth-child(3) { --is: var(--pale) }
 .contact .button:hover, .contact .button:focus-visible { background: color-mix(in srgb, var(--is) 72%, white); color: var(--dark) }
 .foot { padding: 1.15rem 0 calc(1.25rem + env(safe-area-inset-bottom)); border-top: 2px solid color-mix(in srgb, var(--ink) 28%, transparent); display: flex; justify-content: space-between; gap: 1rem; font-weight: 560 }

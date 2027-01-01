@@ -2,7 +2,7 @@
 import { Color } from 'three'
 import type { Look } from '../drawings/kit.ts'
 
-const NAMES = ['main', 'mid', 'tint', 'light', 'pale', 'dark', 'spark', 'eye', 'shell', 'panel', 'stripe', 'trim', 'arm'] as const
+const NAMES = ['main', 'mid', 'tint', 'light', 'pale', 'dark', 'spark', 'eye', 'shell', 'panel', 'stripe', 'trim', 'arm', 'bright'] as const
 export type Colours = Record<(typeof NAMES)[number], string>
 
 export function colours(): Colours {
@@ -17,11 +17,10 @@ export const blend = (a: string, b: string, t: number) =>
 /** The colours of each project's drawing. The first is that of the plate it is on, see page.ts. */
 export function looks(c: Colours): Record<string, Look> {
   const type = { most: 14, display: "800 SIZE 'Commissioner Variable'", text: "600 SIZE 'Commissioner Variable'", pop: c.spark }
-  const main = { ...type, ground: c.main, ink: c.pale, soft: c.mid, paper: c.light }, tint = { ...type, ground: c.tint, ink: c.main, soft: blend(c.tint, c.main, 0.3), paper: c.pale }
+  const main = { ...type, pop: c.bright, ground: c.main, ink: c.pale, soft: c.mid, paper: c.light }, tint = { ...type, ground: c.tint, ink: c.main, soft: blend(c.tint, c.main, 0.3), paper: c.pale }
   return {
-    taskflow: main, latentzip: tint, cfast: main, droptray: tint,
-    oxidrop: { ...type, ground: c.arm, ink: c.dark, soft: blend(c.arm, c.pale, 0.4), pop: c.main, paper: c.pale },
-    groundtruth: { ...type, ground: c.spark, ink: c.dark, soft: blend(c.spark, c.pale, 0.36), pop: c.light, paper: c.pale },
+    taskflow: main, latentzip: tint, oxidrop: main, cfast: main, droptray: tint,
+    groundtruth: { ...type, ground: c.light, ink: c.dark, soft: blend(c.spark, c.pale, 0.5), pop: c.tint, paper: c.pale },
     pageparse: { ...main, paper: c.pale },
   }
 }

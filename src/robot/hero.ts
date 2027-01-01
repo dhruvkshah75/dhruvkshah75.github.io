@@ -194,6 +194,8 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
     show(false)
     layout()
     drawn = ''
+    // At once: a canvas of a new size is empty, and the robot would be gone for a moment.
+    draw()
   }
   function show(on: boolean) {
     for (const part of [arm!.root, ...arm!.hoses]) part.visible = on
