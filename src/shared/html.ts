@@ -26,10 +26,9 @@ export const drawing = (slug: string, shows: string) => `
       <figure class="stage" role="img" aria-label="${shows}" data-sketch="${slug}"></figure>
       <button type="button" class="pause">Pause</button>`
 
-/** One quiet line at the end of the last page. The year is the one in which the site is built. */
+/** One quiet line at the end of the last page. */
 export const footer = `
       <footer class="foot">
-        <p>© ${new Date().getFullYear()} <span translate="no">${person.name}</span></p>
         <a href="#home">Back to top</a>
       </footer>`
 

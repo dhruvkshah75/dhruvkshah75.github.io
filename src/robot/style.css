@@ -80,8 +80,6 @@ strong { font-weight: 680 }
 /* The block that hangs over the current section. main.ts moves it. */
 .is-bare :is(.brand, .top nav) { color: var(--ink) }
 .trolley { position: absolute; left: 0; top: calc(var(--menu) / -2 + 50% - env(safe-area-inset-top) / 2); width: var(--wide, 0); height: .6rem; border-radius: 0 0 .4rem .4rem; background: var(--violet); transform-origin: 0 0; transform: translateX(var(--at, 0)) scaleY(var(--down, 0)); transition: transform .7s cubic-bezier(.6, 0, .15, 1), width .7s cubic-bezier(.6, 0, .15, 1) }
-.top nav a::after { content: ''; position: absolute; inset: auto 0 .15rem; height: 2px; border-radius: 1px; background: currentColor; transform: scaleX(0); transform-origin: 0 0; transition: transform .3s cubic-bezier(.3, 0, .1, 1) }
-.top nav a:hover::after { transform: none }
 
 .button { display: inline-block; padding: .78em 1.3em .84em; border-radius: .7em; background: var(--fg); color: var(--bg); font-weight: 620; line-height: 1.2; text-decoration: none; transition: background .25s, color .25s }
 .button:first-child { background: var(--violet); color: var(--on-violet) }
@@ -172,7 +170,7 @@ strong { font-weight: 680 }
 .way { --is: var(--mist); --on: var(--ink); padding: clamp(1.8rem, 7svh, 4.5rem) var(--inside) clamp(1.2rem, 4svh, 2.6rem); border-radius: var(--round); background: var(--is); color: var(--on); font-size: clamp(1.4rem, 2.7vw, 3.4rem); font-weight: 780; font-stretch: expanded; line-height: 1; letter-spacing: -.045em; text-decoration: none; transition: background .3s, color .3s }
 .way:first-child { --is: var(--violet); --on: var(--on-violet) }
 .way:is(:hover, :focus-visible) { --is: var(--glow); --on: var(--ink) }
-.foot { padding: 1.1rem 0 calc(1.2rem + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; gap: 1rem }
+.foot { padding: 1.1rem 0 calc(1.2rem + env(safe-area-inset-bottom)); display: flex; justify-content: flex-end }
 .foot a { text-decoration-color: transparent; text-underline-offset: .25em; transition: text-decoration-color .3s }
 .foot a:hover, .foot a:focus-visible { text-decoration-color: currentColor }
 
