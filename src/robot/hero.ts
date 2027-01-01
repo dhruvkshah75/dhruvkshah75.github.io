@@ -275,29 +275,33 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
       .add(state, { joy: 0, duration: 220, ease: 'inQuad' }, 1100))
   }
 
-  /** The robot comes up by itself, and its name from behind its head. */
+  /** The robot comes up by itself. Then its name follows: from behind its head, or up from below where the name stands under it. */
   function arrive() {
-    const outward = ['100%', '-100%']
+    const wide = getComputedStyle(name).display === 'grid', from = (way: string) => ({ [wide ? 'translateX' : 'translateY']: [wide ? way : '105%', '0%'] })
     state.rise = -44
     state.power = 0
     during(createTimeline({ defaults: { ease: 'outExpo' } })
       .add(state, { rise: 0, duration: 1000, ease: 'outBack(1.25)' }, 60)
       .add(state, { power: [0, 1, 0.25, 1], duration: 420, ease: 'linear' }, 720)
       .call(glance(-0.55, 0.02), 900)
-      .add(words[0], { translateX: [outward[0], '0%'], duration: 800 }, 980)
-      .call(glance(0.55, 0.02), 1500)
-      .add(words[1], { translateX: [outward[1], '0%'], duration: 800 }, 1580)
-      .call(() => { look(0, 0); blink() }, 2250)
+      .add(words[0], { ...from('130%'), duration: 700 }, 980)
+      .call(glance(0.55, 0.02), 1250)
+      .add(words[1], { ...from('-130%'), duration: 700 }, 1120)
+      .call(() => { look(0, 0); blink() }, 1900)
       // It shows once by itself what is behind its face.
-      .call(() => { shown = true; lift.goal = 1 }, 2700)
-      .call(() => { shown = false; lift.goal = 0 }, 4300)
-      .add({}, { duration: 100 }, 4400))
+      .call(() => { shown = true; lift.goal = 1 }, 2350)
+      .call(() => { shown = false; lift.goal = 0 }, 3950)
+      .add({}, { duration: 100 }, 4050))
     for (const w of words) w.style.visibility = 'visible'
   }
 
   /** The arm brings it, switched off, from beyond the left edge. */
   function deliver() {
     const end = down(), home = folded(), from = -(place.half * 1.06 + SHOULDERS + 2)
+    // If it took so long to load that the names are there already, they stay (see "appear" in style.css).
+    const late = getComputedStyle(words[0]).visibility === 'visible'
+    if (!late) for (const w of words) w.style.visibility = 'hidden'
+    const out = { duration: 620, ease: 'outBack(.9)' } as const, bump = { translateY: ['0em', '-.045em', '0em'], duration: 300, ease: 'outSine' } as const
     /** It carries the robot as high as it can without touching its own forearm. */
     const high = Math.min(3.4, Math.max(1.6, arm!.root.position.y - TOP - 14 * size()))
     Object.assign(hold, end, { x: from, y: TOP + high, turn: -1.7, reach: 19, cups: 0.8 })
@@ -308,10 +312,15 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
       .add(hold, { x: [from, end.x], duration: 1950, ease: 'out(2.1)' }, 0)
       .add(hold, { turn: end.turn, reach: end.reach, duration: 1700, ease: 'inOutSine' }, 150)
       .add(hold, { y: TOP, duration: 420, ease: 'inQuad' }, 1830)
-      // It stands. The names feel it.
-      .call(() => { held = false; sway.set(0) }, 2250)
+      // It stands, and that pushes the names out from behind its head.
+      .call(() => {
+        held = false
+        sway.set(0)
+        for (const w of words) w.style.visibility = ''
+      }, 2250)
       .add(state, { rise: [0, -0.35, 0], duration: 240, ease: 'outSine' }, 2250)
-      .add(words, { translateY: ['0em', '-.045em', '0em'], duration: 300, ease: 'outSine' }, 2270)
+      .add(words[0], late ? bump : { translateX: ['130%', '0%'], ...out }, 2270)
+      .add(words[1], late ? bump : { translateX: ['-130%', '0%'], ...out }, 2270)
       // The cups let go.
       .add(hold, { cups: [0.8, 1.1, 1], duration: 280, ease: 'outSine' }, 2400)
       .add(hold, { y: TOP + 3, free: 1, duration: 280, ease: 'outCubic' }, 2430)

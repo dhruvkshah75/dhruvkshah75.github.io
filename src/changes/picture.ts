@@ -24,7 +24,7 @@ export function paint(body: HTMLElement, g: CanvasRenderingContext2D, scale: num
 
   function words(node: Text, style: CSSStyleDeclaration) {
     const text = node.data
-    if (!/\S/.test(text)) return
+    if (!/\S/.test(text) || style.visibility === 'hidden') return
     g.font = `${style.fontStyle} ${style.fontWeight} ${width(style.fontStretch)} ${style.fontSize} ${style.fontFamily}`
     g.fillStyle = style.color
     if (spaced) g.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing

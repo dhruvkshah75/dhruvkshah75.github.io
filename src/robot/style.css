@@ -94,10 +94,10 @@ strong { font-weight: 680 }
 .rest[hidden] { display: none }
 /* On a squarer screen everything stands lower, so that the page ends before the robot does. */
 .hero .name { position: absolute; inset: max(44.5%, 100% - 3.05 * var(--big)) 0 auto; translate: 0 -50%; display: grid; grid-template-columns: 1fr 1fr; gap: 2.72em; font-size: var(--big); line-height: 1 }
-/* Each word comes out from behind the head, so it is cut off on that side only. */
-.name span { clip-path: inset(-20% 0 -20% -30%); padding-right: .035em }
+/* Each word comes out from behind the head, so it is cut off on that side only, where the head hides the cut. */
+.name span { clip-path: inset(-20% -.55em -20% -30%); padding-right: .035em }
 .name span:first-child { text-align: right }
-.name span:last-child { clip-path: inset(-20% -30% -20% 0); padding: 0 0 0 .02em }
+.name span:last-child { clip-path: inset(-20% -30% -20% -.55em); padding: 0 0 0 .02em }
 .name b { display: inline-block; font-weight: inherit; font-size: .765em; letter-spacing: -.05em }
 /* The name waits for the robot, but not for longer than this. */
 .paged:not(.has-scene, .no-scene) .name b { visibility: hidden; animation: appear 0s 3.5s forwards }
@@ -170,16 +170,16 @@ strong { font-weight: 680 }
 .foot a { text-decoration-color: transparent; text-underline-offset: .25em; transition: text-decoration-color .3s }
 .foot a:hover, .foot a:focus-visible { text-decoration-color: currentColor }
 
-/* Where there is room for the arm, everything stands lower (see ROOM in hero.ts). The names are there first and wait for the robot. */
+/* Where there is room for the arm, everything stands lower (see ROOM in hero.ts). */
 @media (min-aspect-ratio: 105/100) and (min-width: 48rem) and (min-height: 32rem) {
   .hero { --big: min(11.25vw, 20svh) }
   .hero .name { top: max(55%, 100% - 3.05 * var(--big)) }
-  .paged:not(.has-scene, .no-scene) .name b { visibility: visible; animation: none }
 }
 /* A tall screen: the robot stands behind its name */
 @media (max-aspect-ratio: 105/100) {
   .hero .name { position: relative; inset: auto; translate: none; display: block; padding: 0 var(--side); font-size: min(16.4vw, 15svh); text-align: center; white-space: nowrap }
-  .hero .name span { clip-path: none; padding: 0 }
+  /* Here the words come up from below, so they are cut off there. */
+  .hero .name span { display: inline-block; clip-path: inset(-20% -5% -4%); padding: 0 }
   .scene { mask-image: linear-gradient(#000 calc(100% - 4.5rem), #0000) }
   .intro { flex-direction: column; align-items: center; gap: .5rem; padding-top: .35rem; text-align: center }
   .role, .words { width: auto }
