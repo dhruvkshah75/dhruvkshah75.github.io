@@ -5,7 +5,7 @@
 // joint is at 0, and the long ones point up from there.
 import { BufferAttribute, BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, Vector2, Vector3, type Object3D } from 'three'
 import type { Part } from './model.ts'
-import { PLACES, type Shade } from './shade.ts'
+import type { Shade } from './shade.ts'
 
 export type Link = 'track' | 'pinion' | 'trolley' | 'chain' | 'shoulder' | 'upper' | 'fore' | 'wrist' | 'tool' | 'cup' | 'barrel' | 'rod'
 
@@ -20,8 +20,8 @@ const PISTON = [new Vector3(3, 4.5, 3.15), new Vector3(-0.45, -2.56, 3.15)]
  * clamps, into the hand. With each comes the direction in which it does, and how far it keeps to that before and after.
  */
 const HOSES: { radius: number; paint: number; way: [link: Link, at: number[], to: number[], before: number, after: number][] }[] = [
-  { radius: 0.35, paint: 4, way: [['shoulder', [-3.12, -2.17, 0.9], [-0.82, -0.57, 0], 0, 3.4], ['upper', [6.2, 6.2, -2], [0, 1, 0], 2.6, 4], ['fore', [3.43, 0.2, -2.17], [0, 1, 0], 4.2, 1.4], ['fore', [2.73, 5, -0.82], [0, 1, 0], 1.4, 2.4], ['tool', [-3.06, -4.68, -0.7], [1, 0, 0], 2.4, 0]] },
-  { radius: 0.25, paint: 2, way: [['shoulder', [-3.12, -2.17, 2], [-0.82, -0.57, 0], 0, 3], ['upper', [5.4, 6.4, -1.7], [0, 1, 0], 2.6, 3.8], ['fore', [3.43, 0.2, -1.29], [0, 1, 0], 3.8, 1.4], ['fore', [2.73, 5, 0.06], [0, 1, 0], 1.4, 2.4], ['tool', [-3.06, -4.68, 0.4], [1, 0, 0], 2.4, 0]] },
+  { radius: 0.35, paint: 4, way: [['shoulder', [-3.37, -2.35, 0.9], [-0.82, -0.57, 0], 0, 3.2], ['upper', [6, 6.6, -1.7], [0, 1, -0.1], 2.6, 3.4], ['fore', [0.2, -4.7, -2.05], [1, 0.12, 0], 2.6, 2.2], ['fore', [3.46, 0.2, -2.17], [0, 1, 0], 2.4, 1.4], ['fore', [2.73, 5, -0.82], [0, 1, 0], 1.4, 2.4], ['tool', [-3.06, -4.68, -0.7], [1, 0, 0], 2.4, 0]] },
+  { radius: 0.25, paint: 2, way: [['shoulder', [-3.37, -2.35, 2], [-0.82, -0.57, 0], 0, 2.8], ['upper', [5.2, 6.8, -1.4], [0, 1, -0.1], 2.6, 3.2], ['fore', [0.2, -4.1, -1.62], [1, 0.12, 0], 2.6, 2.2], ['fore', [3.46, 0.2, -1.29], [0, 1, 0], 2.2, 1.4], ['fore', [2.73, 5, 0.06], [0, 1, 0], 1.4, 2.4], ['tool', [-3.06, -4.68, 0.4], [1, 0, 0], 2.4, 0]] },
 ]
 
 /** How the arm is held. anime.js moves these numbers, and everything else follows from them. */
@@ -77,7 +77,7 @@ export function createArm(parts: Record<Link, Part>, { live, hose }: Shade) {
 
   const links: Partial<Record<Link, Object3D>> = { shoulder, upper, fore, tool }
   const hoses = HOSES.map(({ radius, paint, way }) => {
-    const material = hose(paint, radius, flank, way.map(([, , , before, after]) => new Vector2(before, after))), mesh = new Mesh(cord((way.length - 1) * 16, 9), material)
+    const material = hose(paint, radius, flank, way.map(([, , , before, after]) => new Vector2(before, after))), mesh = new Mesh(cord(way.length - 1, 9), material)
     mesh.frustumCulled = false
     return { mesh, size: material.uniforms.size, way: way.map(([link, at, to]) => ({ link: links[link]!, at: new Vector3(...at), to: new Vector3(...to).normalize() })), to: material.uniforms as Record<'place' | 'way', { value: Vector3[] }> }
   })
@@ -148,12 +148,12 @@ export function createArm(parts: Record<Link, Part>, { live, hose }: Shade) {
 
 const AXIS = new Vector3(0, 0, 1)
 
-/** The mesh of a hose: `along` runs from 0 to the number of its places less one, and shade.ts bends it. */
-function cord(steps: number, sides: number) {
-  const along = new Float32Array((steps + 1) * (sides + 1)), around = new Float32Array(along.length * 2), corners: number[] = []
+/** The mesh of a hose: `along` runs from 0 to the number of spans between its places, and shade.ts bends it. */
+function cord(spans: number, sides: number) {
+  const steps = spans * 14, along = new Float32Array((steps + 1) * (sides + 1)), around = new Float32Array(along.length * 2), corners: number[] = []
   for (let i = 0; i <= steps; i++) for (let k = 0; k <= sides; k++) {
     const at = i * (sides + 1) + k, a = (k / sides) * Math.PI * 2
-    along[at] = (i / steps) * (PLACES - 1)
+    along[at] = i / 14
     around.set([Math.cos(a), Math.sin(a)], at * 2)
     if (i < steps && k < sides) corners.push(at, at + sides + 1, at + 1, at + 1, at + sides + 1, at + sides + 2)
   }

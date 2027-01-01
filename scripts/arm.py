@@ -93,6 +93,11 @@ def export(folder, path, samples):
         c = np.empty(len(o.data.vertices) * 4, np.float32)
         o.data.color_attributes['AO'].data.foreach_get('color', c)
         open_[k] = c.reshape(-1, 4)[:, 0]
+        if k == 'track':
+            # Its front is long and flat, and has too few points to hold a shadow without smearing it. So every surface
+            # there is one shade, and the deeper it lies, the darker.
+            v, n = (np.concatenate([m[i] for _, m in links[k]]) for i in (0, 2))
+            open_[k] = np.where(n[:, 2] > .85, np.clip(1 + (v[:, 2] + 5.2) * .55, .5, 1), open_[k])
     light = {k: (np.zeros((len(v), 3)), np.repeat(v[:, None], 3, 1)) for k, v in open_.items()}
     light = {k: robot.calmer(links[k], v) for k, v in light.items()}
     robot.write(path, links, light, NAMES)

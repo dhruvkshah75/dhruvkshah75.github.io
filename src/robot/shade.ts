@@ -61,16 +61,16 @@ const vertex = /* glsl */ `${head}
     gl_Position = projectionMatrix * viewMatrix * at;
   }`
 
-/** A hose: its way is a smooth curve through a few places. At each it passes in one direction, and keeps to that for a while before and after. */
-export const PLACES = 5
+/** A hose: its way is a smooth curve through a few places, eight at most. At each it passes in one direction, and keeps to that for a while before and after. */
+export const PLACES = 8
 const hose = /* glsl */ `${head}
   attribute float along;
   attribute vec2 around;
   uniform vec3 place[${PLACES}], way[${PLACES}], flank;
   uniform vec2 pull[${PLACES}];
-  uniform float radius, paint, size;
+  uniform float radius, paint, size, spans;
   void main() {
-    int i = int(min(floor(along), ${PLACES - 2}.)), k = int(paint + .5);
+    int i = int(min(floor(along), spans - 1.)), k = int(paint + .5);
     float u = along - float(i), v = u * u, w = v * u;
     vec3 a = place[i], b = place[i + 1], s = way[i] * pull[i].y * size * 3., t = way[i + 1] * pull[i + 1].x * size * 3.;
     vec3 p = (2. * w - 3. * v + 1.) * a + (w - 2. * v + u) * s + (3. * v - 2. * w) * b + (w - v) * t;
@@ -238,7 +238,7 @@ export function createShade(colours: Colours) {
     }),
     hose: (paint: number, radius: number, flank: Vector3, pull: Vector2[]) => new ShaderMaterial({
       vertexShader: hose, fragmentShader: fragment,
-      uniforms: { ...shared, part: { value: 2 }, paint: { value: paint }, radius: { value: radius }, size: { value: 1 }, pull: { value: pull }, flank: { value: flank }, place: { value: Array.from({ length: PLACES }, () => new Vector3()) }, way: { value: Array.from({ length: PLACES }, () => new Vector3()) } },
+      uniforms: { ...shared, part: { value: 2 }, paint: { value: paint }, radius: { value: radius }, size: { value: 1 }, pull: { value: [...pull, ...Array.from({ length: PLACES - pull.length }, () => new Vector2())] }, spans: { value: pull.length - 1 }, flank: { value: flank }, place: { value: Array.from({ length: PLACES }, () => new Vector3()) }, way: { value: Array.from({ length: PLACES }, () => new Vector3()) } },
     }),
   }
 }

@@ -32,7 +32,7 @@ export function paints(c: Colours): [colour: string, strong: number, blurred: nu
   return [
     [c.shell, 1, 0.7, 0],
     [c.panel, 0.8, 1, 0],
-    [c.trim, 0.9, 1, 0, 1.3],
+    [c.trim, 0.9, 1, 0, 1.45],
     [blend(c.dark, c.main, 0.2), 0.45, 2.6, 0], // dark
     [blend(c.dark, c.main, 0.06), 0.3, 4, 0], // rubber
     [blend(c.light, '#d4d4d4', 0.6), 1, 2, 1], // steel
@@ -42,7 +42,7 @@ export function paints(c: Colours): [colour: string, strong: number, blurred: nu
     [c.spark, 0, 0, 0], // glow
     [blend(c.dark, '#000000', 0.62), 1.3, 0.2, 0], // lens
     [c.arm, 0.95, 0.8, 0, 1.1],
-    [blend(c.light, '#f2f2f4', 0.72), 1, 3.4, 0.6], // brushed steel
+    [blend(c.light, '#b6bac6', 0.72), 1, 3.4, 0.6], // brushed steel
   ]
 }
 
