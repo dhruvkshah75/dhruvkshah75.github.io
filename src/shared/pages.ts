@@ -34,6 +34,8 @@ interface Options {
   enter?(page: Page, calm: boolean): void
   /** The page's text is out of sight again. */
   leave?(page: Page): void
+  /** Another page is the one that is looked at now. */
+  turn?(page: Page): void
   /** Called whenever what can be seen of the pages changes. */
   move?(pages: readonly Page[]): void
 }
@@ -58,7 +60,7 @@ function address(id: string, add: boolean) {
   }
 }
 
-export function createPages({ cuts, enter, leave, move }: Options) {
+export function createPages({ cuts, enter, leave, turn, move }: Options) {
   const root = document.documentElement
   const paged = root.classList.contains('paged')
   const sections = [...document.querySelectorAll<HTMLElement>('.page')]
@@ -67,7 +69,7 @@ export function createPages({ cuts, enter, leave, move }: Options) {
     const layer = paged && index ? el.querySelector<HTMLElement>('.cut') : null
     return {
       el, index, layer, id: el.querySelector('.stop')!.id, stop: el.querySelector<HTMLElement>('.stop')!,
-      cut: layer && cuts[el.dataset.cut!](layer), open: index ? 0 : 1, covered: 0, in: false, from: 0, run: 1,
+      cut: layer && cuts[el.dataset.cut!](layer, el.querySelector<HTMLElement>('.ground')!), open: index ? 0 : 1, covered: 0, in: false, from: 0, run: 1,
     }
   })
   let current = -1
@@ -75,15 +77,35 @@ export function createPages({ cuts, enter, leave, move }: Options) {
   let frame = 0
   let last = 0
 
+  /** Tells the picture behind a page where the boxes on it are: --top, --end, --left and --right (see grounds.css). */
+  function mark() {
+    for (const { el } of pages) {
+      const box = el.querySelector<HTMLElement>('.plate, .names, .name, .contact .copy')!, from = el.querySelector('.pin')!.getBoundingClientRect().top
+      const all = box.classList.contains('job') ? box.parentElement! : box, { top, bottom, left, right } = all.getBoundingClientRect()
+      for (const [name, at] of [['top', top - from], ['end', bottom - from], ['left', left], ['right', right]] as const) el.style.setProperty(`--${name}`, `${Math.round(at)}px`)
+      // The dots of a field go on where those beside it end.
+      const field = el.querySelector<HTMLElement>('.pin > .ground > i')!
+      el.style.setProperty('--shift', `${-field.offsetLeft}px ${-field.offsetTop}px`)
+    }
+    underline()
+  }
   function measure() {
     for (const p of pages) {
       const body = p.el.querySelector<HTMLElement>('.body')!
       p.el.style.setProperty('--h', `${Math.max(body.offsetHeight, 0)}px`)
     }
+    mark()
     for (const p of pages) {
       p.from = p.el.offsetTop
       p.run = Math.max(1, p.stop.offsetTop)
     }
+  }
+
+  /** Slides the mark in the menu to the current entry. On the first page it waits, unseen, at the first one. */
+  function underline() {
+    const a = document.querySelector<HTMLElement>('.top nav a[aria-current]') ?? document.querySelector<HTMLElement>('.top nav a')!, { style } = a.parentElement!
+    style.setProperty('--x', `${a.offsetLeft}px`)
+    style.setProperty('--w', `${a.offsetWidth}px`)
   }
 
   function setCurrent(index: number) {
@@ -92,14 +114,16 @@ export function createPages({ cuts, enter, leave, move }: Options) {
     const { id, el } = pages[index]
     root.dataset.page = id
     const look = getComputedStyle(el)
-    for (const [to, from] of [['--nav', '--ink'], ['--nav-bg', '--bg']]) root.style.setProperty(to, look.getPropertyValue(from))
-    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = look.getPropertyValue('--bg')
+    for (const [to, from] of [['--nav', '--my'], ['--nav-bar', '--my-bar'], ['--nav-chip', '--chip']]) root.style.setProperty(to, look.getPropertyValue(from))
+    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = look.getPropertyValue('--my-top')
     const at = `#${el.dataset.group ?? id}`
     for (const a of document.querySelectorAll<HTMLAnchorElement>('.top a[href^="#"]')) {
       if (a.getAttribute('href') === at) a.setAttribute('aria-current', 'true')
       else a.removeAttribute('aria-current')
     }
+    underline()
     address(index ? id : '', false)
+    turn?.(pages[index])
   }
 
   /** Puts every page where the given scroll position says. */
@@ -135,7 +159,8 @@ export function createPages({ cuts, enter, leave, move }: Options) {
 
   /** Follows the scroll position closely, which takes the steps out of a mouse wheel. */
   function follow(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000 || 0.016)
+    // The time of a picture can lie a little before that of the scroll event that asked for it.
+    const dt = Math.min(0.05, Math.max(0, now - last) / 1000 || 0.016)
     last = now
     const gap = scrollY - shown
     shown = Math.abs(gap) < 0.6 ? scrollY : shown + gap * (1 - Math.exp(-dt * 22))
@@ -205,11 +230,14 @@ export function createPages({ cuts, enter, leave, move }: Options) {
       })
       return
     }
-    const layer = document.createElement('div'), look = getComputedStyle(to.el)
-    layer.className = 'cut over'
-    for (const name of ['--bg', '--edge']) layer.style.setProperty(name, look.getPropertyValue(name))
+    // It has the classes of the page, and with them its colours and its picture.
+    const layer = document.createElement('div'), ground = to.el.querySelector<HTMLElement>('.ground')!
+    layer.className = `${to.el.className.replace(/\bis-\w+/g, '')} cut over`
+    layer.style.cssText = to.el.style.cssText
     document.body.append(layer)
-    const cut = (cuts[to.el.dataset.cut!] ?? cuts.out)(layer), at = { t: 0 }
+    const cut = (cuts[to.el.dataset.cut!] ?? cuts.out)(layer, ground), at = { t: 0 }
+    // A page may be longer than the screen. Its picture is cut off at the bottom then, and not pressed together.
+    for (const el of layer.querySelectorAll<HTMLElement>('.ground')) Object.assign(el.style, { height: `${ground.offsetHeight}px`, bottom: 'auto' })
     over = {
       layer,
       run: animate(at, {
@@ -228,6 +256,9 @@ export function createPages({ cuts, enter, leave, move }: Options) {
 
   if (!paged) {
     // A plain page: no pinning and no cuts. Only the menu and the drawings follow the scroll.
+    mark()
+    const fit = new ResizeObserver(mark)
+    for (const p of pages) fit.observe(p.el.querySelector('.body')!)
     for (const p of pages) p.el.classList.add('is-in', 'is-open')
     const seen = new Map(pages.map((p) => [p.el, 0]))
     const watch = new IntersectionObserver((entries) => {

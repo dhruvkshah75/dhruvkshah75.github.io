@@ -27,6 +27,7 @@ canvas, svg { display: block }
 html:not(.paged) .pause { display: none }
 
 .page { position: relative; background: var(--bg); color: var(--ink) }
+.pin { position: relative }
 .body { position: relative; min-height: 100svh }
 .cut { display: none }
 .stop { position: absolute; inset: 0; pointer-events: none }
@@ -41,8 +42,17 @@ html:not(.paged) .pause { display: none }
 .paged .pin { position: sticky; top: 0; min-height: 100lvh; overflow: clip }
 .paged .stop { inset: var(--run) 0 auto; height: max(var(--h, 0px), 100lvh); scroll-snap-align: start; scroll-snap-stop: always }
 
-.paged .is-open .pin, .paged .page:first-child .pin { background: var(--bg) }
+/* What is behind a page. While it opens, the columns of its cut carry this picture; after that it stands by itself. */
+.ground { position: absolute; inset: 0; overflow: clip; background: var(--bg) }
+.ground > * { position: absolute; display: block }
+.lights { pointer-events: none }
+.lights[hidden] { display: none }
+.paged .page:not(:first-child, .is-open) > .hold .pin > .ground { visibility: hidden }
 .paged .cut { display: block; position: absolute; inset: 0; overflow: clip; contain: strict }
+.cap, .column { position: absolute; display: block; top: 0; height: 100%; overflow: clip; will-change: transform }
+.cap { background: var(--edge) }
+/* The colour behind its picture tells the browser that nothing shows through, so it can skip what is below. */
+.column { z-index: 1; background: var(--bg) }
 .paged .is-open .cut, .paged .is-gone .cut { visibility: hidden }
 .paged .body { opacity: 0; transition: opacity .13s }
 .paged .is-in .body { opacity: 1; pointer-events: auto; transition: none }
@@ -50,14 +60,14 @@ html:not(.paged) .pause { display: none }
 /* The menu. Without JavaScript it stays with the first page, as nothing could change its colour. */
 .top { position: fixed; z-index: 10; inset: 0 0 auto; color: var(--nav); transition: color .2s }
 /* What scrolls by under the menu on a long page does not show through it. */
-.top::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--nav-bg); opacity: 0; transition: opacity .2s }
+.top::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--nav-bar); opacity: 0; transition: opacity .2s }
 .is-deep .top::before { opacity: 1 }
 html:not(.js) .top { position: absolute }
-.skip { position: fixed; z-index: 11; left: 1rem; top: 1rem; padding: .6rem 1rem; background: var(--nav); color: var(--nav-bg); transform: translateY(-300%) }
+.skip { position: fixed; z-index: 11; left: 1rem; top: 1rem; padding: .6rem 1rem; background: var(--dark); color: var(--pale); transform: translateY(-300%) }
 .skip:focus { transform: none }
 
 /* Going straight to a page: its cut plays over everything but the menu (pages.ts) */
-.over { position: fixed; inset: 0; z-index: 9; overflow: clip; display: block }
+.page.over { position: fixed; inset: 0; z-index: 9; margin: 0; overflow: clip; display: block; background: none }
 
 @media print {
   .top { display: none }

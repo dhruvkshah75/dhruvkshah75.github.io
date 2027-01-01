@@ -148,8 +148,8 @@ for (const x of [-1, 1]) LAMPS.push([new Vector3(x * 92, 14, 26), 16, 84, 6.4, [
  * lies behind at its edge. A direction is found in it without any slow maths. With it comes the light that all of it
  * throws on things.
  */
-function surroundings(colour: string) {
-  const w = 256, h = 256, data = new Uint8Array(w * h * 4), page = new Color(colour), d = new Vector3(), q = new Vector3(), c = [0, 0, 0]
+function surroundings(colour: string, right: string) {
+  const w = 256, h = 256, data = new Uint8Array(w * h * 4), page = new Color(colour), dark = new Color(right), d = new Vector3(), q = new Vector3(), c = [0, 0, 0]
   const lamps = LAMPS.map(([at, width, height, power, tint]) => {
     const ahead = new Vector3(0, -8, 0).sub(at).normalize(), right = new Vector3().crossVectors(ahead, new Vector3(0, 1, 0)).normalize()
     return { at, ahead, right, up: new Vector3().crossVectors(right, ahead), width: width / 2, height: height / 2, power, tint }
@@ -158,9 +158,11 @@ function surroundings(colour: string) {
   const seen = () => {
     // The page glows from all sides, a little less from below.
     const glow = 0.42 * (0.72 + 0.28 * Math.min(1, Math.max(0, d.y * 1.5 + 0.7)))
-    c[0] = page.r * glow
-    c[1] = page.g * glow
-    c[2] = page.b * glow
+    // On its right side there may be another field.
+    const s = Math.min(1, Math.max(0, d.x * 1.6)), t = s * s * (3 - 2 * s) * 0.85
+    c[0] = (page.r + (dark.r - page.r) * t) * glow
+    c[1] = (page.g + (dark.g - page.g) * t) * glow
+    c[2] = (page.b + (dark.b - page.b) * t) * glow
     for (const l of lamps) {
       const down = d.dot(l.ahead)
       if (down > -0.05) continue
@@ -204,7 +206,8 @@ function surroundings(colour: string) {
 
 export type Shade = ReturnType<typeof createShade>
 
-export function createShade(colours: Colours) {
+/** `split` is for a page that is light on the left and near-black on the right. */
+export function createShade(colours: Colours, split: boolean) {
   const shared = {
     around: { value: null as Texture | null }, sky: { value: [] as Vector3[] }, glow: { value: [] as readonly Color[] }, air: { value: new Color() }, stripe: { value: new Color() }, eye: { value: new Vector3() }, pose: { value: new Vector3() }, pivot: { value: NECK },
     gaze: { value: new Vector2() }, blink: { value: 0 }, joy: { value: 0 }, power: { value: 1 }, screen: { value: 1 }, heart: { value: 1 },
@@ -212,7 +215,7 @@ export function createShade(colours: Colours) {
   }
   /** Gives everything its colour, and the page around it, which shows in its paint. */
   function paint(c: Colours) {
-    const all = paints(c), page = new Color(c.light), { picture, sky } = surroundings(c.light)
+    const all = paints(c), page = new Color(c.light), { picture, sky } = surroundings(c.light, split ? c.main : c.light)
     shared.colours.value = all.map(([colour, , , , bright = 1]) => new Color(colour).multiplyScalar(bright))
     shared.shine.value = all.map(([, strong, blurred, metal]) => new Vector3(strong, blurred, metal))
     shared.glow.value = glow(c)

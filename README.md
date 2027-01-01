@@ -8,7 +8,7 @@ Both are only on the start page, and on phones the robot comes up by itself. Aft
 
 | | |
 | --- | --- |
-| ![About, with the tech stack and its logos lined up on a dark screen](docs/about.jpg) | ![The groundtruth page: a map under a lens that shows a bridge is missing](docs/project.jpg) |
+| ![About, with the tech stack and its logos lined up on a light screen](docs/about.jpg) | ![The groundtruth page: a map under a lens that shows a bridge is missing](docs/project.jpg) |
 
 Each project has a small drawing that acts out what it does. The jars of LatentZip are filled to scale. The times and memory shown for cfast are made up.
 
@@ -18,7 +18,8 @@ Each project has a small drawing that acts out what it does. The jars of LatentZ
 - The start page is one small scene without shadow maps or effects. The light on the robot is worked out beforehand and comes with the model.
 - Once the arm has folded up, a picture of it takes its place, and it costs nothing any more. Phones do not load it at all.
 - Without a graphics card, only the parts of the robot that move are drawn again.
-- A page change is nine plain columns that move. Scrolling is the browser's own.
+- A page change is nine columns that move and are not drawn again on the way. Scrolling is the browser's own.
+- The lights behind a page are only drawn while one of them is on.
 - p5.js is only fetched near the projects, and only the drawing in view runs.
 
 ## Built with
@@ -54,6 +55,8 @@ npm run dev
 | --- | --- |
 | `CONTENTS.md`, `src/shared/content.ts` | The words on the site. A test checks that the two agree |
 | `src/robot/page.ts`, `src/robot/style.css` | The pages and how they look. All colours are in one list at the top of `style.css` |
+| `src/robot/grounds.css` | What is behind each page: near-white and near-black fields, and where they meet |
+| `src/robot/entrances.ts`, `src/robot/lights.ts` | What happens when a page has opened, and the lights that follow the cursor |
 | `src/robot/colours.ts` | Hands those colours to the robot and the drawings |
 | `src/robot/hero.ts` | The start page: who comes when, and where everything is |
 | `src/robot/robot.ts`, `src/robot/arm.ts` | The robot and the arm, joint by joint |

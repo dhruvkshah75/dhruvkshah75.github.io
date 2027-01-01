@@ -38,6 +38,7 @@ export const menu = `
 <header class="top">
   <a class="brand" href="#home" translate="no">${person.name}</a>
   <nav aria-label="Main">
+    <i class="pill" aria-hidden="true"></i>
     <a href="#about">About</a>
     <a href="#projects">Projects</a>
     <a href="#experience">Experience</a>
@@ -60,9 +61,9 @@ interface Section {
 
 /** One section of the site. See pages.css for what the wrappers do. */
 export const section = ({ id, tone, cut, cls, html, group, label }: Section) => `
-<section class="page ${tone}"${cut ? ` data-cut="${cut}"` : ''}${group ? ` data-group="${group}"` : ''} ${label ? `aria-label="${label}"` : `aria-labelledby="${id}-title"`}>
+<section class="page ${tone} at-${id}"${cut ? ` data-cut="${cut}"` : ''}${group ? ` data-group="${group}"` : ''} ${label ? `aria-label="${label}"` : `aria-labelledby="${id}-title"`}>
   <div class="stop" id="${id}" tabindex="-1"></div>
-  <div class="hold"><div class="pin">${cut ? '<div class="cut" aria-hidden="true"></div>' : ''}
+  <div class="hold"><div class="pin"><div class="ground" aria-hidden="true"><i></i><i></i><i></i><b class="idea"></b></div>${/<div class="plate/.test(html) ? '<div class="marks" aria-hidden="true"><i></i><i></i><i></i><i></i><b class="scan"></b></div>' : ''}${cut ? '<div class="cut" aria-hidden="true"></div>' : ''}
     <div class="body ${cls}">${html}
     </div>
   </div></div>

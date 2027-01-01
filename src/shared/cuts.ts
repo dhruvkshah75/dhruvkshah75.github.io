@@ -6,7 +6,8 @@
 // --edge runs ahead of it.
 import { createTimeline, cubicBezier } from 'animejs'
 
-export type Cut = (layer: HTMLElement) => { progress: number }
+/** `ground` is the picture behind the page, which the columns put up piece by piece. */
+export type Cut = (layer: HTMLElement, ground: HTMLElement) => { progress: number }
 
 /** When each place from left to right starts, from 0 for the first to 1 for the last. `x` goes from 0 to 1. */
 const ORDER = {
@@ -21,16 +22,22 @@ const sides = (cut: (order: Order) => Cut) => ({ right: cut(ORDER.right), left: 
 
 const COLUMNS = 9
 
-export const build = sides((order) => (layer) => {
+export const build = sides((order) => (layer, ground) => {
   const line = createTimeline({ autoplay: false, defaults: { ease: cubicBezier(0.6, 0, 0.3, 1) } })
   for (let i = 0; i < COLUMNS; i++) {
     const at = order(i / (COLUMNS - 1)) * 400
-    const [cap, column] = ['var(--edge)', 'var(--bg)'].map((background, zIndex) => {
+    const [cap, column] = ['cap', 'column'].map((name) => {
       const el = document.createElement('i')
+      el.className = name
       // Neighbours overlap by a pixel, so no gap can show between them.
-      Object.assign(el.style, { position: 'absolute', display: 'block', top: '0', left: `${(i / COLUMNS) * 100}%`, width: `calc(${100 / COLUMNS}% + 1px)`, height: '100%', willChange: 'transform', background, zIndex })
+      Object.assign(el.style, { left: `${(i / COLUMNS) * 100}%`, width: `calc(${100 / COLUMNS}% + 1px)` })
       return layer.appendChild(el)
     })
+    // Each column carries its own strip of the picture.
+    const strip = ground.cloneNode(true) as HTMLElement
+    strip.querySelector('.lights')?.remove()
+    Object.assign(strip.style, { left: `calc(${-i} * (100% - 1px))`, width: `calc(${COLUMNS} * (100% - 1px))`, right: 'auto' })
+    column.append(strip)
     line.add(cap, { translateY: ['101%', '-9%'], duration: 600 }, at).add(column, { translateY: ['110%', '0%'], duration: 640 }, at + 20)
   }
   return line

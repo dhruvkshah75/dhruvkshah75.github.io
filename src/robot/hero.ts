@@ -45,8 +45,8 @@ class Spring {
   }
 }
 
-export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElement, colours: Colours, calm: boolean): Promise<Hero> {
-  const room = matchMedia(ROOM), shade = createShade(colours), { shared } = shade
+export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElement, colours: Colours, calm: boolean, ring: (x: number, y: number, until?: number) => void): Promise<Hero> {
+  const room = matchMedia(ROOM), shade = createShade(colours, !matchMedia('(max-aspect-ratio: 105/100)').matches), { shared } = shade
   const loadArm = () => loadParts<Link>(armFile).then((parts) => createArm(parts, shade))
   const [parts, early] = await Promise.all([loadParts<Group>(file), room.matches ? loadArm() : null])
   const robot = createRobot(parts, shade), { root } = robot
@@ -85,7 +85,8 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
     place.half = w / 2 / place.unit
     // The canvas is no larger than the robot, unless the arm is at work.
     const from = whole ? 0 : Math.max(0, Math.round(place.x - SHOULDERS * place.unit)), to = whole ? w : Math.min(w, Math.round(place.x + SHOULDERS * place.unit))
-    const end = wide ? h : Math.round(top + box.height * 0.2)
+    /** On a tall screen the sheet with the name covers it from there on (grounds.css). */
+    const end = wide ? h : Math.round(top - 0.55 * parseFloat(getComputedStyle(document.documentElement).fontSize))
     // While it is carried in, the robot passes before the words as well.
     canvas.style.cssText = `left:${from}px;width:${to - from}px;height:${end}px;z-index:${whole ? 3 : 1}`
     renderer.setSize(to - from, end, false)
@@ -225,6 +226,7 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
     during(createTimeline({ defaults: { ease: 'outExpo' } })
       .add(state, { rise: 0, duration: 1000, ease: 'outBack(1.25)' }, 60)
       .add(state, { power: [0, 1, 0.25, 1], duration: 420, ease: 'linear' }, 720)
+      .call(() => ring(place.x, place.y, 40), 760)
       .call(glance(-0.55, 0.02), 900)
       .add(words[0], { translateX: [outward[0], '0%'], duration: 800 }, 980)
       .call(glance(0.55, 0.02), 1500)
@@ -251,13 +253,14 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
       .add(hold, { turn: end.turn, reach: end.reach, duration: 1700, ease: 'inOutSine' }, 150)
       .add(hold, { y: TOP, duration: 420, ease: 'inQuad' }, 1830)
       // It stands. The names feel it.
-      .call(() => { held = false; sway.set(0) }, 2250)
+      .call(() => { held = false; sway.set(0); ring(place.x, place.y + 12 * place.unit, 62) }, 2250)
       .add(state, { rise: [0, -0.35, 0], duration: 240, ease: 'outSine' }, 2250)
       .add(words, { translateY: ['0em', '-.045em', '0em'], duration: 300, ease: 'outSine' }, 2270)
       // The cups let go.
       .add(hold, { cups: [0.8, 1.1, 1], duration: 280, ease: 'outSine' }, 2400)
       .add(hold, { y: TOP + 3, free: 1, duration: 280, ease: 'outCubic' }, 2430)
       .add(state, { power: [0, 1, 0.25, 1], duration: 420, ease: 'linear' }, 2460)
+      .call(() => ring(place.x, place.y, 40), 2700)
       .call(glance(-0.3, -0.3), 2760)
       .add(hold, { x: home.x, turn: home.turn, lean: home.lean, duration: 1380 }, 2600)
       // It reaches out while it rises over the aerial.
