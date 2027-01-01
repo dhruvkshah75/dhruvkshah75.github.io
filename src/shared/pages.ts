@@ -5,6 +5,7 @@
 // position. A wheel, a trackpad or a key turns one page at a time, at the speed that suits the change: to go on
 // scrolling makes it faster, and to scroll back turns it around. When nothing scrolls, nothing here runs.
 import { animate, cubicBezier } from 'animejs'
+import { createGestures } from './gesture.ts'
 
 export interface Page {
   el: HTMLElement
@@ -253,17 +254,15 @@ export function createPages({ stage, plans, move, arrive }: Options) {
     return 0
   }
 
-  // What a wheel or a trackpad sends goes on long after the fingers have left it. All of that is one gesture, until
-  // there is a pause, or it suddenly gets stronger again.
-  let heard = 0, strength = 0, spent = false, long = { to: 0, frame: 0 }
+  /** `spent` is a gesture that has already turned a page. Whatever is left of it does nothing more. */
+  let spent = false, pull = 0
+  const begins = createGestures(), long = { to: 0, frame: 0 }
   function wheel(e: WheelEvent) {
     if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
     e.preventDefault()
     const d = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1), much = Math.abs(d), by = d > 0 ? 1 : -1
-    const fresh = e.timeStamp - heard > 170 || much > strength * 1.7 + 14
-    heard = e.timeStamp
-    strength = fresh ? much : strength * 0.8 + much * 0.2
-    if (far || much < 2) return
+    const fresh = begins(e.timeStamp, much)
+    if (far || !d) return
     if (glide) {
       if (!fresh) return
       const ahead = Math.sign(glide.to - glide.back)
@@ -274,8 +273,12 @@ export function createPages({ stage, plans, move, arrive }: Options) {
       }
       return
     }
-    if (fresh) spent = false
-    if (spent) return
+    if (fresh) {
+      spent = false
+      pull = 0
+    }
+    // To brush against a trackpad is not enough.
+    if (spent || (pull += much) < 8) return
     const left = turn(by)
     if (!left) return void (spent = true)
     // A page that is longer than the screen scrolls, but not into the next one.

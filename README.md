@@ -88,6 +88,7 @@ npm run dev
 | `src/robot/robot.ts`, `src/robot/arm.ts` | The robot and the arm, joint by joint |
 | `src/robot/shade.ts` | How paint, metal and glass look |
 | `src/shared/pages.ts`, `src/shared/pages.css` | How scrolling turns into page changes |
+| `src/shared/gesture.ts` | Tells one swipe from the next |
 | `src/changes/index.ts` | The list of page changes: which there are, and how long each takes |
 | `src/changes/picture.ts` | Takes the picture of a page, word by word from where the browser put it |
 | `src/changes/stage.ts`, `props.ts`, `shine.ts` | The stage they all play on, and what several of them need |
