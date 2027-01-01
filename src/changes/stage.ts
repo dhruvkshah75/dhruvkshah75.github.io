@@ -119,7 +119,7 @@ export function createStage(plans: Record<string, Plan>, colours: Colours, aroun
   const bodyOf = (page: Page) => page.el.querySelector<HTMLElement>('.body')!
   /** How far down a page can be scrolled, at most so many pixels. */
   function limit(page: Page, down: number) {
-    const long = bodyOf(page).offsetHeight - h
+    const long = page.el.querySelector<HTMLElement>('.stop')!.offsetHeight - h
     return long < 8 ? 0 : Math.round(Math.min(long, Math.max(0, down)))
   }
   const partsOf = (page: Page, down: number): Parts => (selector) => {

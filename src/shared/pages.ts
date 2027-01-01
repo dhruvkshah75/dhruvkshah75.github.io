@@ -1,9 +1,10 @@
 // Stacks the sections of the site so that each one changes into the next in place.
 //
-// It is a page that scrolls: touch, scrollbar, #links and "find in page" work as usual. Each section is held still with
+// It is a page that scrolls: scrollbar, #links and "find in page" work as usual. Each section is held still with
 // position: sticky (see pages.css) while it changes into the next one, and the change is moved to match the scroll
-// position. A wheel, a trackpad or a key turns one page at a time, at the speed that suits the change: to go on
-// scrolling makes it faster, and to scroll back turns it around. When nothing scrolls, nothing here runs.
+// position. A wheel, a trackpad, a key or a finger turns one page at a time, at the speed that suits the change. To go on
+// with the wheel or a key makes it faster, and to scroll or swipe back turns it around. When nothing scrolls, nothing
+// here runs.
 import { animate, cubicBezier } from 'animejs'
 import { createGestures } from './gesture.ts'
 import { NEAR, share } from './share.ts'
@@ -53,6 +54,10 @@ interface Options {
 const NUDGE = 0.03
 /** Without the stage, how long it takes. */
 const PLAIN = 0.7
+/** So many pixels make a swipe. Less than that is a tap. */
+const SWIPE = 12
+/** How closely a page that is longer than the screen follows, per second: the wheel, and what is left of a swipe when the finger has gone. */
+const WHEEL = 16.5, FLING = 3
 /** Sets off at once and comes in softly, and is even between: every change has its own rhythm. */
 const glideEase = cubicBezier(0.28, 0.22, 0.6, 0.96)
 
@@ -87,7 +92,8 @@ export function createPages({ stage, plans, move, arrive }: Options) {
   function measure() {
     for (const p of pages) {
       const body = p.el.querySelector<HTMLElement>('.body')!
-      p.el.style.setProperty('--h', `${Math.max(body.offsetHeight, 0)}px`)
+      // Where the browser's own bars are on the screen, a long page goes on until its end is above them.
+      p.el.style.setProperty('--h', `calc(${body.offsetHeight}px + 100lvh - 100svh)`)
     }
     for (const p of pages) {
       p.from = p.el.offsetTop
@@ -190,7 +196,7 @@ export function createPages({ stage, plans, move, arrive }: Options) {
   let glide: { run: ReturnType<typeof animate>; to: number; back: number } | null = null
   /** Scrolls, but only if that is necessary. */
   const scroll = (y: number) => { if (Math.abs(scrollY - y) > 0.5) scrollTo({ top: y, behavior: 'instant' }) }
-  /** Moves the page to a scroll position. On a touch screen it must not snap to a section on the way. */
+  /** Moves the page to a scroll position. */
   function slide(to: number, duration: number, done?: () => void, back = scrollY) {
     release()
     cancelAnimationFrame(frame)
@@ -202,12 +208,10 @@ export function createPages({ stage, plans, move, arrive }: Options) {
       landed = true
       glide?.run.pause()
       glide = null
-      root.style.scrollSnapType = ''
       scroll(to)
       settle()
       done?.()
     }
-    root.style.scrollSnapType = 'none'
     glide = {
       to, back,
       run: animate(at, {
@@ -231,17 +235,14 @@ export function createPages({ stage, plans, move, arrive }: Options) {
     if (!glide) return
     glide.run.pause()
     glide = null
-    root.style.scrollSnapType = ''
     scroll(shown)
   }
 
-  // On touch screens the browser's own snapping finishes a change (pages.css). Here it is done for the scrollbar and
-  // whatever else moves the page.
-  const touch = matchMedia('(pointer: coarse)')
+  // The scrollbar, and whatever else moves the page, may leave it in the middle of a change. That is finished here.
   let way = 1
   let waiting: ReturnType<typeof setTimeout> | undefined
   function finish() {
-    if (glide || far || touch.matches) return
+    if (glide || far) return
     for (const p of pages) {
       const open = p.index ? share(scrollY - p.from, p.run) : 0
       if (!open || open === 1) continue
@@ -250,20 +251,54 @@ export function createPages({ stage, plans, move, arrive }: Options) {
     }
   }
 
+  /** From where to where one can scroll inside a page. */
+  const top = (p: Measured) => (p.index ? p.from + p.run : 0)
+  const end = (p: Measured) => pages[p.index + 1]?.from ?? p.from + p.stop.offsetHeight
   /** Turns to the next page or the one before. Inside a page that is longer than the screen it returns how far there is still to go. */
   function turn(by: 1 | -1) {
-    const next = pages[current + 1], here = pages[current], limit = by > 0 ? (next?.from ?? scrollY) : here.index ? here.from + here.run : 0
-    const left = (limit - scrollY) * by
+    const next = pages[current + 1], here = pages[current]
+    const left = ((by > 0 ? end(here) : top(here)) - scrollY) * by, p = by > 0 ? next : here.index ? here : undefined
     // A few lines that do not fit are taken along on the way.
-    if (left > innerHeight * 0.08) return left
-    const p = by > 0 ? next : here.index ? here : undefined
+    if (left > (p ? innerHeight * 0.08 : NEAR)) return left
     if (p) slide(by > 0 ? p.from + p.run : p.from, seconds(p) * 1000)
     return 0
   }
 
+  /** Turns a change that is going on around. */
+  function back() {
+    const p = pages.find((p) => p.index && p.open > 0 && p.open < 1)
+    if (!glide || !p) return
+    const { to, back } = glide
+    slide(back, seconds(p) * 1000 * Math.max(0.25, Math.abs(shown - back) / Math.abs(to - back)), undefined, to)
+  }
+
+  // Scrolls inside a page that is longer than the screen. `at` is kept here, as the browser may round where it scrolls to.
+  const long = { at: 0, to: 0, rate: 0, last: 0, frame: 0 }
+  function halt() {
+    cancelAnimationFrame(long.frame)
+    long.frame = 0
+  }
+  function run(now: number) {
+    const gap = long.to - long.at, dt = Math.min(0.05, Math.max(0, now - long.last) / 1000)
+    long.last = now
+    long.frame = 0
+    if (glide || far) return
+    long.at = Math.abs(gap) < 1 ? long.to : long.to - gap * Math.exp(-dt * long.rate)
+    scrollTo({ top: long.at, behavior: 'instant' })
+    if (long.at !== long.to) long.frame = requestAnimationFrame(run)
+  }
+  function ease(to: number, rate: number) {
+    long.to = to
+    long.rate = rate
+    if (long.frame) return
+    long.at = scrollY
+    long.last = performance.now()
+    long.frame = requestAnimationFrame(run)
+  }
+
   /** `spent` is a gesture that has already turned a page. Whatever is left of it does nothing more. */
   let spent = false, pull = 0
-  const begins = createGestures(), long = { to: 0, frame: 0 }
+  const begins = createGestures()
   function wheel(e: WheelEvent) {
     if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
     e.preventDefault()
@@ -274,10 +309,7 @@ export function createPages({ stage, plans, move, arrive }: Options) {
       if (!fresh) return
       const ahead = Math.sign(glide.to - glide.back)
       if (by === ahead) glide.run.speed = 2.4
-      else {
-        const { to, back } = glide, p = pages.find((p) => p.index && p.open > 0 && p.open < 1)
-        if (p) slide(back, seconds(p) * 1000 * Math.max(0.25, Math.abs(shown - back) / Math.abs(to - back)), undefined, to)
-      }
+      else back()
       return
     }
     if (fresh) {
@@ -289,22 +321,63 @@ export function createPages({ stage, plans, move, arrive }: Options) {
     const left = turn(by)
     if (!left) return void (spent = true)
     // A page that is longer than the screen scrolls, but not into the next one.
-    const end = scrollY + left * by
-    long.to = (long.frame ? long.to : scrollY) + d
-    if ((end - long.to) * by <= 0) {
-      long.to = end
+    const last = scrollY + left * by
+    let to = (long.frame ? long.to : scrollY) + d
+    if ((last - to) * by <= 0) {
+      to = last
       spent = true
     }
-    long.frame ||= requestAnimationFrame(function run() {
-      const gap = long.to - scrollY
-      scrollTo({ top: Math.abs(gap) < 1 ? long.to : scrollY + gap * 0.24, behavior: 'instant' })
-      long.frame = Math.abs(gap) < 1 || glide ? 0 : requestAnimationFrame(run)
-    })
+    ease(to, WHEEL)
   }
+
+  // A finger or a pen. The browser leaves it to this (touch-action in pages.css), because its own scrolling would run
+  // through a change as fast as the finger went. One swipe turns one page, which takes as long as it does with a wheel. A
+  // page that is longer than the screen goes along with the finger, and runs out softly when it lets go.
+  let finger: { id: number; y: number; time: number; speed: number; does: '' | 'scroll' | 'nothing' } | null = null
+  function touch(e: PointerEvent) {
+    if (e.pointerType === 'mouse') return
+    halt()
+    // With two fingers, or on a page that was made larger, the browser does what it always does.
+    finger = e.isPrimary && !root.classList.contains('is-zoomed')
+      ? { id: e.pointerId, y: e.clientY, time: e.timeStamp, speed: 0, does: '' } : null
+  }
+  function drag(e: PointerEvent) {
+    const f = finger
+    if (!f || e.pointerId !== f.id || f.does === 'nothing') return
+    if (!f.does) {
+      const gone = f.y - e.clientY, by = gone > 0 ? 1 : -1
+      if (Math.abs(gone) < SWIPE) return
+      f.does = 'nothing'
+      if (far) return
+      if (glide) {
+        // To swipe on does not hurry it.
+        if (by !== Math.sign(glide.to - glide.back)) back()
+        return
+      }
+      if (!turn(by)) return
+      f.does = 'scroll'
+      long.at = scrollY
+    } else {
+      const gone = f.y - e.clientY, now = gone / Math.max(1, e.timeStamp - f.time)
+      f.speed += (now - f.speed) * 0.4
+      scrollTo({ top: (long.at = within(long.at + gone)), behavior: 'instant' })
+    }
+    f.y = e.clientY
+    f.time = e.timeStamp
+  }
+  function drop(e: PointerEvent) {
+    if (e.pointerId !== finger?.id) return
+    const { does, speed, time } = finger
+    finger = null
+    // Who rests before letting go wants it to stay there.
+    if (does === 'scroll' && e.type === 'pointerup' && e.timeStamp - time < 60) ease(within(long.at + (speed * 1000) / FLING), FLING)
+  }
+  /** Keeps a scroll position inside the page one is on. */
+  const within = (y: number) => Math.min(end(pages[current]), Math.max(top(pages[current]), y))
 
   /** Where to scroll to for a page, or for a place inside it. */
   function rest(p: Measured, inside?: Element | null) {
-    const start = p.index ? p.from + p.run : 0
+    const start = top(p)
     if (!inside) return start
     const down = inside.getBoundingClientRect().top - p.el.querySelector('.body')!.getBoundingClientRect().top
     return start + down - (parseFloat(getComputedStyle(inside).scrollMarginTop) || 0)
@@ -321,6 +394,7 @@ export function createPages({ stage, plans, move, arrive }: Options) {
     const to = pages[index], goal = rest(to, inside)
     far?.run.pause()
     far?.land()
+    halt()
     release()
     const look = () => { if (focus) to.stop.focus({ preventScroll: true }) }
     if (index === current) return Math.abs(goal - scrollY) < 1 ? look() : slide(goal, Math.min(900, 380 + Math.abs(goal - scrollY) * 0.35), look)
@@ -432,8 +506,13 @@ export function createPages({ stage, plans, move, arrive }: Options) {
       if (glide && !e.repeat) glide.run.speed = 2.4
     } else if (!turn(by)) e.preventDefault()
   })
-  // A finger on the page, or the mouse on the scrollbar, takes over.
-  addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.target === root) release() })
+  // The mouse on the scrollbar takes over.
+  addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse' && e.target === root) release() })
+  addEventListener('pointerdown', touch)
+  addEventListener('pointermove', drag, { passive: true })
+  addEventListener('pointerup', drop)
+  addEventListener('pointercancel', drop)
+  visualViewport?.addEventListener('resize', () => root.classList.toggle('is-zoomed', visualViewport!.scale > 1.01))
 
   let width = innerWidth, height = innerHeight
   const refit = () => {
