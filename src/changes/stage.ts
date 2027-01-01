@@ -7,6 +7,7 @@
 import { CanvasTexture, Color, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, PerspectiveCamera, Vector2, Vector3, WebGLRenderer, type Scene, type Texture } from 'three'
 import type { Colours } from '../robot/colours.ts'
 import type { Page } from '../shared/pages.ts'
+import type { Place } from './board.ts'
 import { paint, type Live } from './picture.ts'
 
 /** What every change gets to work with. */
@@ -18,13 +19,15 @@ export interface Kit {
   camera: PerspectiveCamera
   /** For the shaders, see shine.ts: both pages, the size, the colours, and what there is to be mirrored. */
   shared: Shared
-  /** Where the parts of the next page are, for a change that wants to cut it up along them. */
-  parts(selector: string): { x: number; y: number; w: number; h: number }[]
 }
 export type Shared = ReturnType<typeof share>
 
+/** Finds out where parts of a page are on the screen, and how round they are. */
+export type Parts = (selector: string) => Place[]
 export interface Change {
   scene: Scene
+  /** Called before it starts, for a change that wants to take the pages apart along their own lines. */
+  begin?(old: Parts, next: Parts): void
   set(t: number): void
   dispose?(): void
 }
@@ -34,8 +37,8 @@ export interface Plan {
   seconds: number
   /** When the next page takes over: the menu then belongs to it, and the page under the stage is exchanged. Half way, if nothing is said. */
   swap?: number
-  /** In between there is nothing but the ground at the top, where the menu is. */
-  bare?: boolean
+  /** From then on, and nearly to the end, there is nothing but the ground at the top, where the menu is. */
+  bare?: number
   /** It does not need a picture of the page that goes, as it moves that page itself. */
   live?: boolean
 }
@@ -113,10 +116,24 @@ export function createStage(plans: Record<string, Plan>, colours: Colours, aroun
     now = ''
   }
 
+  const bodyOf = (page: Page) => page.el.querySelector<HTMLElement>('.body')!
+  /** How far down a page can be scrolled, at most so many pixels. */
+  function limit(page: Page, down: number) {
+    const long = bodyOf(page).offsetHeight - h
+    return long < 8 ? 0 : Math.round(Math.min(long, Math.max(0, down)))
+  }
+  const partsOf = (page: Page, down: number): Parts => (selector) => {
+    const body = bodyOf(page), origin = body.getBoundingClientRect(), top = origin.top + limit(page, down)
+    return [...body.querySelectorAll(selector)].map((el) => {
+      const box = el.getBoundingClientRect()
+      return { x: box.left - origin.left, y: box.top - top, w: box.width, h: box.height, round: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 }
+    })
+  }
+
   /** The picture of a page, scrolled down by so many pixels. */
   function picture(page: Page, down: number) {
-    const body = page.el.querySelector<HTMLElement>('.body')!, long = body.offsetHeight - h
-    down = long < 8 ? 0 : Math.round(Math.min(long, Math.max(0, down)))
+    const body = bodyOf(page)
+    down = limit(page, down)
     let p = pictures.find((p) => p.page === page && p.down === down)
     if (!p) {
       p = pictures.length < KEPT ? undefined : pictures.reduce((a, b) => (a.used < b.used ? a : b))
@@ -147,22 +164,9 @@ export function createStage(plans: Record<string, Plan>, colours: Colours, aroun
     return p.texture
   }
 
-  function change(name: string, to: Page) {
+  function change(name: string) {
     let c = made.get(name)
-    if (!c) {
-      const body = to.el.querySelector('.body')!
-      c = plans[name].make({
-        w, h, far: shared.far.value, camera, shared,
-        parts: (selector) => {
-          const origin = body.getBoundingClientRect()
-          return [...body.querySelectorAll(selector)].map((el) => {
-            const box = el.getBoundingClientRect()
-            return { x: box.left - origin.left, y: box.top - origin.top, w: box.width, h: box.height }
-          })
-        },
-      })
-      made.set(name, c)
-    }
+    if (!c) made.set(name, (c = plans[name].make({ w, h, far: shared.far.value, camera, shared })))
     return c
   }
 
@@ -193,18 +197,18 @@ export function createStage(plans: Record<string, Plan>, colours: Colours, aroun
      */
     draw(name: string, from: Page, to: Page, t: number, left = Infinity, right = 0) {
       resize()
-      const key = `${name} ${from.index} ${to.index}`
+      const key = `${name} ${from.index} ${to.index}`, c = change(name)
       if (key !== now) {
         now = key
         before = 0
         if (!plans[name].live) shared.a.value = picture(from, left)
         shared.b.value = picture(to, right)
+        c.begin?.(partsOf(from, left), partsOf(to, right))
       }
       camera.position.set(0, 0, shared.far.value)
       camera.rotation.set(0, 0, 0)
       camera.up.set(0, 1, 0)
       camera.updateProjectionMatrix()
-      const c = change(name, to)
       c.set(t)
       renderer.render(c.scene, camera)
       canvas.classList.add('is-on')
@@ -221,7 +225,7 @@ export function createStage(plans: Record<string, Plan>, colours: Colours, aroun
       if (now || lost) return
       if (!plans[name].live) shared.a.value = picture(from, Infinity)
       shared.b.value = picture(to, 0)
-      await renderer.compileAsync(change(name, to).scene, camera)
+      await renderer.compileAsync(change(name).scene, camera)
       if (now || lost) return
       if (shared.a.value) renderer.initTexture(shared.a.value)
       renderer.initTexture(shared.b.value)

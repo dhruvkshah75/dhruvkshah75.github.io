@@ -1,67 +1,19 @@
-// To droptray: the arm from the start page is back. It carries the next page in on its track, as it did with the robot,
+// To each project: the arm from the start page is back. It carries the next page in on its track, as it did with the robot,
 // lowers it in front of the old one, lets go and drives on.
-import { Group, Mesh, Scene, ShaderMaterial, Vector3 } from 'three'
+import { Group, Mesh, Scene, type ShaderMaterial } from 'three'
 import { createArm, type Arm, type Hold } from '../robot/arm.ts'
 import { loadArm } from '../robot/hero.ts'
 import type { Shade } from '../robot/shade.ts'
+import { board } from './board.ts'
 import { card, sheet } from './props.ts'
-import { ease, mix, out, shine, span } from './shine.ts'
+import { ease, mix, out, span } from './shine.ts'
 import type { Change, Kit } from './stage.ts'
 
-/** A page as a board: its corners get round as it comes off the wall, and its edge is violet. */
-const vertex = /* glsl */ `
-  uniform vec3 half_; // half its width and height, and how thick it is
-  uniform float round_;
-  varying vec3 vAt, vNormal, vSide;
-  varying vec2 vOn;
-  void main() {
-    vec2 at = position.xy * (half_.xy - round_) + uv * round_;
-    vAt = (modelMatrix * vec4(at, (position.z - .5) * half_.z, 1.)).xyz;
-    vNormal = mat3(modelMatrix) * normal;
-    vSide = normal;
-    vOn = vec2(at.x + half_.x, half_.y - at.y);
-    gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.);
-  }`
-const fragment = /* glsl */ `${shine}
-  uniform float which, dim;
-  varying vec3 vAt, vNormal, vSide;
-  varying vec2 vOn;
-  void main() {
-    vec3 c = vSide.z > .5 ? (which > .5 ? next(vOn) : old(vOn)) : violet;
-    gl_FragColor = vec4(lit(c, normalize(vNormal), normalize(vec3(0., 0., far) - vAt), .5) * dim, 1.);
-  }`
-/** What a board keeps the light from: a soft patch that lies behind it. */
-const shadeVertex = /* glsl */ `
-  uniform vec3 half_;
-  uniform float soft;
-  varying vec2 vOn;
-  void main() {
-    vOn = position.xy * (half_.xy + soft * 2.);
-    gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(vOn, 0., 1.);
-  }`
-const shadeFragment = /* glsl */ `
-  uniform vec3 half_, ink;
-  uniform float soft, dark;
-  varying vec2 vOn;
-  void main() {
-    vec2 q = abs(vOn) - half_.xy + soft;
-    float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - soft, a = smoothstep(soft, -soft, d) * dark;
-    gl_FragColor = vec4(ink * a, a);
-  }`
-
 export const pick = (shade: Shade) => ({ w, h, far, camera, shared }: Kit): Change => {
-  const scene = new Scene(), shape = card(8), half_ = { value: new Vector3(w / 2, h / 2, Math.min(w, h) * 0.03) }, round_ = { value: 0 }
-  const board = (which: number) => {
-    const dim = { value: 1 }, mesh = new Mesh(shape, new ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: { ...shared, half_, round_, dim, which: { value: which } } }))
-    const soft = { value: 1 }, dark = { value: 0 }, under = new Mesh(shape, new ShaderMaterial({
-      vertexShader: shadeVertex, fragmentShader: shadeFragment, uniforms: { ...shared, half_, soft, dark }, transparent: true, premultipliedAlpha: true, depthWrite: false,
-    }))
-    mesh.frustumCulled = under.frustumCulled = false
-    under.renderOrder = which + 1
-    scene.add(mesh, under)
-    return { mesh, under, soft, dark, dim }
-  }
-  const before = board(0), after = board(1)
+  const scene = new Scene(), shape = card(8), thick = Math.min(w, h) * 0.03, all = { x: 0, y: 0, w, h, round: 0 }
+  const before = board(scene, shared, shape, 1), after = board(scene, shared, shape, 2)
+  before.show(0, all)
+  after.show(1, all)
   // The wall gets a little darker while one stands back, so that the pages stand out from it.
   const wall = { value: 0 }
   scene.add(sheet(shared, 'uniform float wall;//---c = mist * mix(vec3(1.), vec3(.9, .885, .935), wall);', { uniforms: { wall } }))
@@ -91,7 +43,8 @@ export const pick = (shade: Shade) => ({ w, h, far, camera, shared }: Kit): Chan
       camera.position.set(0, h * 0.13 * away, far / s)
       camera.rotation.set(0, 0, 0)
       wall.value = away
-      round_.value = Math.min(w, h) * 0.045 * Math.min(1, away * 1.6)
+      // Their corners get round as they come off the wall.
+      for (const b of [before, after]) b.size(w, h, thick, Math.min(w, h) * 0.045 * Math.min(1, away * 1.6))
 
       // It comes from the left, slows down, and swings a little on its cups.
       const run = out(span(t, 0.06, 0.5), 2.6), x = mix(-w * 1.62, 0, run), lower = ease(span(t, 0.47, 0.6)), lift = h * 0.075 * (1 - lower)
@@ -101,14 +54,14 @@ export const pick = (shade: Shade) => ({ w, h, far, camera, shared }: Kit): Chan
       // It hangs from the middle of its upper edge.
       after.mesh.rotation.z = sway
       after.mesh.position.set(x + (Math.sin(sway) * h) / 2, top - (Math.cos(sway) * h) / 2, front)
-      before.mesh.position.set(0, 0, Math.min(0, front - half_.value.z * 2))
+      before.mesh.position.set(0, 0, Math.min(0, front - thick * 2))
       // The old page gives a little when the next one comes down in front of it.
       before.mesh.scale.setScalar(1 - 0.02 * lower)
       before.dim.value = mix(1, 0.9, lower)
 
       for (const [b, high, much] of [[before, 1, away], [after, 2.4 - lower, 1]] as const) {
         b.under.position.copy(b.mesh.position)
-        b.under.position.z = b === before ? b.mesh.position.z - half_.value.z - 2 : 1
+        b.under.position.z = b === before ? b.mesh.position.z - thick - 2 : 1
         b.under.position.x += unit * 1.2 * high
         b.under.position.y -= unit * 1.9 * high
         b.under.rotation.z = b.mesh.rotation.z
@@ -137,10 +90,8 @@ export const pick = (shade: Shade) => ({ w, h, far, camera, shared }: Kit): Chan
     dispose() {
       gone = true
       shape.dispose()
-      for (const b of [before, after]) {
-        b.mesh.material.dispose()
-        b.under.material.dispose()
-      }
+      before.dispose()
+      after.dispose()
       machine.traverse((o) => { if (o instanceof Mesh) (o.material as ShaderMaterial).dispose() })
     },
   }

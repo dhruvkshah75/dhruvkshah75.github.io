@@ -2,16 +2,17 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { page } from '../robot/page.ts'
+import { projects } from '../shared/content.ts'
 import { crease } from './plane.ts'
 import { rounds } from './sort.ts'
 
-test('every page but the first has a change that leads to it, and no two are the same', () => {
+test('every page but the first has a change that leads to it, and the arm brings every project', () => {
   const plans = readFileSync(new URL('./index.ts', import.meta.url), 'utf8')
   const sections = [...page.matchAll(/<section class="page[^>]*>/g)].map(([tag]) => tag.match(/data-change="(\w+)"/)?.[1])
   assert.equal(sections.length, 12)
   assert.equal(sections[0], undefined)
   for (const name of sections.slice(1)) assert.match(plans, new RegExp(`^  ${name}: \\{ make: `, 'm'), `there is no change called ${name}`)
-  assert.equal(new Set(sections).size, sections.length)
+  assert.deepEqual(sections, [undefined, 'eye', 'deal', ...projects.map(() => 'pick'), 'sort', 'plane'])
 })
 
 test('the merge sort sorts, and loses nobody on the way', () => {

@@ -6,7 +6,7 @@
 // scrolling makes it faster, and to scroll back turns it around. When nothing scrolls, nothing here runs.
 import { animate, cubicBezier } from 'animejs'
 import { createGestures } from './gesture.ts'
-import { share } from './share.ts'
+import { NEAR, share } from './share.ts'
 
 export interface Page {
   el: HTMLElement
@@ -41,8 +41,8 @@ interface Stage {
 interface Options {
   /** Without it, or when it breaks down, each page is uncovered from below. */
   stage: Stage | null
-  /** How long each change takes when it runs by itself, when the next page takes over, and whether the ground is bare in between. */
-  plans: Record<string, { seconds: number; swap?: number; bare?: boolean }>
+  /** How long each change takes when it runs by itself, when the next page takes over, and from when on the ground is bare. */
+  plans: Record<string, { seconds: number; swap?: number; bare?: number }>
   /** Called whenever what can be seen of the pages changes. `still` is true while no change is going on. */
   move?(pages: readonly Page[], still: boolean): void
   /** Called when one is on another page. */
@@ -118,7 +118,7 @@ export function createPages({ stage, plans, move, arrive }: Options) {
   /** Draws a change. Where the ground is bare the menu has to be dark, and it has no bar behind it. */
   function draw(name: string, from: Page, to: Page, t: number, left?: number, right?: number) {
     stage!.draw(name, from, to, t, left, right)
-    root.classList.toggle('is-bare', !!plans[name].bare && t > 0.2 && t < 0.8)
+    root.classList.toggle('is-bare', t > (plans[name].bare ?? 1) && t < 0.8)
     root.classList.remove('is-deep')
   }
   function clear() {
@@ -196,6 +196,17 @@ export function createPages({ stage, plans, move, arrive }: Options) {
     cancelAnimationFrame(frame)
     frame = 0
     const at = { y: shown }, down = to > shown
+    let landed = false
+    const land = () => {
+      if (landed) return
+      landed = true
+      glide?.run.pause()
+      glide = null
+      root.style.scrollSnapType = ''
+      scroll(to)
+      settle()
+      done?.()
+    }
     root.style.scrollSnapType = 'none'
     glide = {
       to, back,
@@ -203,20 +214,17 @@ export function createPages({ stage, plans, move, arrive }: Options) {
         y: to, ease: glideEase, duration: Math.max(1, duration),
         onUpdate: () => {
           shown = at.y
+          // It is there. Whoever scrolls on now means the next page.
+          if (Math.abs(to - shown) < NEAR) return land()
           // While a page changes, everything is held in place, so the scrollbar can wait until that is done.
           const p = pages.find((p) => p.index && shown > p.from && shown < p.from + p.run)
           scroll(p ? p.from + (down ? 0 : p.run) : shown)
           place(shown)
         },
-        onComplete: () => {
-          glide = null
-          root.style.scrollSnapType = ''
-          scroll(to)
-          settle()
-          done?.()
-        },
+        onComplete: land,
       }),
     }
+    if (landed) glide = null
   }
   /** Stops where it is. */
   function release() {

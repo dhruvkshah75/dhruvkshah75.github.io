@@ -1,5 +1,5 @@
 /** So many pixels beside the place where a page rests still count as there. */
-const NEAR = 1.5
+export const NEAR = 1.5
 
 /**
  * How much of the change to a page is done, 0 to 1, when one has scrolled `gone` pixels into the `run` that it takes.

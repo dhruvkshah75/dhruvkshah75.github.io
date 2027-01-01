@@ -2,9 +2,6 @@ import { about, contactLead, contactTitle, experience, person, projects, project
 import { SHOWS } from '../shared/shows.ts'
 import { built, drawing, footer, head, link, menu, profileLinks, section, stack } from '../shared/html.ts'
 
-/** The change that leads to each project. It acts out what the project does. */
-const CHANGE: Record<string, string> = { taskflow: 'queue', latentzip: 'zip', oxidrop: 'waves', groundtruth: 'lens', cfast: 'race', droptray: 'pick', pageparse: 'scan' }
-
 const strong = (text: string) => about.key.reduce((t, words) => t.replace(words, '<strong>$&</strong>'), text)
 
 const job = ({ kind, title, place, text }: (typeof experience)['work']) => `
@@ -42,7 +39,7 @@ ${section({
       </div>`,
 })}
 ${section({
-  id: 'projects', change: 'slats', cls: 'index',
+  id: 'projects', change: 'deal', cls: 'index',
   html: `
       <div class="panel">${head('projects', projectsTitle, projectsLead)}
       </div>
@@ -52,7 +49,7 @@ ${section({
 })}
 ${projects
   .map((p) => section({
-    id: p.slug, group: 'projects', change: CHANGE[p.slug], cls: 'project',
+    id: p.slug, group: 'projects', change: 'pick', cls: 'project',
     html: `
       <div class="copy">
         <h3 class="title" id="${p.slug}-title" translate="no">${p.name}</h3>
