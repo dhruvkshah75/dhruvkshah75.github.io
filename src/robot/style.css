@@ -2,7 +2,9 @@
 
      60%  mist    the ground, always
      30%  forest  the writing, and the cards that hold what matters on a page
-     10%  violet  what can be pressed, where one is, and the arm
+     10%  violet  what can be pressed, and where one is
+
+   A fourth one, marigold, belongs to the arm alone. It comes and goes, and is the opposite of violet.
 
    Every card begins under the menu, keeps to the margins of the page and has the same round corners (--round). The last
    page turns mist and forest around. The robot, the arm and the drawings take their colours from this list too (colours.ts).
@@ -32,7 +34,7 @@
   --stripe: #fbf7ee;
   --trim: #9d33ff;
   --eye: #b65cff;
-  --arm: #9d33ff;
+  --arm: #ffb31a;
 
   --side: max(clamp(1.25rem, 4.2vw, 5rem), env(safe-area-inset-left), env(safe-area-inset-right));
   /* Most windows on a laptop are wide and low, so everything follows the height as well. */

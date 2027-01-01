@@ -47,8 +47,11 @@ export function paints(c: Colours): [colour: string, strong: number, blurred: nu
   ]
 }
 
+/** The arm wears the same paints, but its rings, cups, hoses and lamps are not violet. That belongs to the robot and to what can be pressed. */
+export const armed = (c: Colours): Colours => ({ ...c, trim: c.forest, violet: c.arm })
+
 /** The light of its lamps and eyes: darker, and in the middle of an eye. Both are brighter than white. */
-export function glow(c: Colours) {
-  const at = new Color(c.eye).multiplyScalar(1.25), middle = at.clone().lerp(new Color(1.6, 1.5, 1.4), 0.17)
+export function glow(c: Colours, light = c.eye) {
+  const at = new Color(light).multiplyScalar(1.25), middle = at.clone().lerp(new Color(1.6, 1.5, 1.4), 0.17)
   return [at, middle] as const
 }

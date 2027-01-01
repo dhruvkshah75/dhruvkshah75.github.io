@@ -2,7 +2,7 @@
 // and what is reflected in it. The soft light on the robot was worked out beforehand (scripts/robot.py) and comes with the
 // model. The arm turns too far for that, so its light is found from the lamps while it moves.
 import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, ShaderMaterial, Vector2, Vector3, type Side, type Texture } from 'three'
-import { glow, paints, type Colours } from './colours.ts'
+import { armed, glow, paints, type Colours } from './colours.ts'
 import { NECK } from './model.ts'
 
 /** How many paints there are, see colours.ts. */
@@ -210,10 +210,15 @@ export function createShade(colours: Colours) {
     gaze: { value: new Vector2() }, blink: { value: 0 }, joy: { value: 0 }, power: { value: 1 }, screen: { value: 1 }, heart: { value: 1 }, close: { value: 0 },
     colours: { value: [] as Color[] }, shine: { value: [] as Vector3[] },
   }
+  /** What is different on the arm. */
+  const arm = { colours: { value: [] as Color[] }, glow: { value: [] as readonly Color[] } }
+  const mixed = (c: Colours) => paints(c).map(([colour, , , , bright = 1]) => new Color(colour).multiplyScalar(bright))
   /** Gives everything its colour, and the page around it, which shows in its paint. */
   function paint(c: Colours) {
     const all = paints(c), page = new Color(c.mist), { picture, sky } = surroundings(c.mist)
-    shared.colours.value = all.map(([colour, , , , bright = 1]) => new Color(colour).multiplyScalar(bright))
+    shared.colours.value = mixed(c)
+    arm.colours.value = mixed(armed(c))
+    arm.glow.value = glow(c, c.arm)
     shared.shine.value = all.map(([, strong, blurred, metal]) => new Vector3(strong, blurred, metal))
     shared.glow.value = glow(c)
     shared.stripe.value.set(c.stripe)
@@ -234,11 +239,11 @@ export function createShade(colours: Colours) {
     /** For a part of the arm. `power` is how bright its lamp is, and `eye` where it is seen from. */
     live: (unit: number, power: { value: number }, eye = shared.eye) => new ShaderMaterial({
       vertexShader: vertex, fragmentShader: fragment,
-      uniforms: { ...shared, eye, power, unit: { value: unit }, side: { value: 1 }, part: { value: 2 }, live: { value: 1 } },
+      uniforms: { ...shared, ...arm, eye, power, unit: { value: unit }, side: { value: 1 }, part: { value: 2 }, live: { value: 1 } },
     }),
     hose: (paint: number, radius: number, flank: Vector3, pull: Vector2[], eye = shared.eye) => new ShaderMaterial({
       vertexShader: hose, fragmentShader: fragment,
-      uniforms: { ...shared, eye, part: { value: 2 }, paint: { value: paint }, radius: { value: radius }, size: { value: 1 }, pull: { value: [...pull, ...Array.from({ length: PLACES - pull.length }, () => new Vector2())] }, spans: { value: pull.length - 1 }, flank: { value: flank }, place: { value: Array.from({ length: PLACES }, () => new Vector3()) }, way: { value: Array.from({ length: PLACES }, () => new Vector3()) } },
+      uniforms: { ...shared, ...arm, eye, part: { value: 2 }, paint: { value: paint }, radius: { value: radius }, size: { value: 1 }, pull: { value: [...pull, ...Array.from({ length: PLACES - pull.length }, () => new Vector2())] }, spans: { value: pull.length - 1 }, flank: { value: flank }, place: { value: Array.from({ length: PLACES }, () => new Vector3()) }, way: { value: Array.from({ length: PLACES }, () => new Vector3()) } },
     }),
   }
 }
