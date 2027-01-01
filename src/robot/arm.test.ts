@@ -9,7 +9,7 @@ const parts = Object.fromEntries(names.map((name) => [name, { geometry: new Buff
 const many = () => ({ value: Array.from({ length: PLACES }, () => new Vector3()) })
 const shade = { live: () => new MeshBasicMaterial(), hose: () => new ShaderMaterial({ uniforms: { size: { value: 1 }, place: many(), way: many() } }) } as unknown as Shade
 
-const hold: Hold = { x: -7.6, y: 9, turn: 0.3, reach: 8, lean: 0, cups: 1, straight: 1, lamp: 0 }
+const hold: Hold = { x: -7.6, y: 9, turn: 0.3, reach: 8, lean: 0, cups: 1, straight: 1, free: 1, lamp: 0 }
 
 test('the cups are where they are asked to be', () => {
   const arm = createArm(parts, shade)
@@ -17,7 +17,7 @@ test('the cups are where they are asked to be', () => {
     arm.root.position.set(0, 26, 2.6)
     arm.root.scale.setScalar(size)
     arm.fit(110)
-    for (const change of [{}, { x: -34.5, y: 8.4, turn: 0.12, reach: 11, lean: -0.16 }, { x: -60, y: 13, turn: -1.7, reach: 19, cups: 0.8 }]) {
+    for (const change of [{}, { x: -34.5, y: 8.4, turn: 0.12, reach: 11, lean: -0.16 }, { x: -60, y: 13, turn: -1.7, reach: 19, cups: 0.8, free: 0 }]) {
       const to = { ...hold, ...change }, at = arm.set(to)
       const wanted = new Vector3(to.x + Math.cos(to.turn) * to.reach * size, to.y, 2.6 - Math.sin(to.turn) * to.reach * size)
       assert.ok(at.distanceTo(wanted) < 1e-6, `${at.toArray()} is not ${wanted.toArray()}`)

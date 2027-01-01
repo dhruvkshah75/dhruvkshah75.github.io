@@ -63,7 +63,7 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
   let at_work = false
   /** It holds the robot, which swings from it a little. */
   let held = false
-  const sway = new Spring(52, 4.2), hold: Hold = { x: 0, y: 0, turn: 0, reach: 10, lean: 0, cups: 1, straight: 0, lamp: 0 }
+  const sway = new Spring(52, 4.2), hold: Hold = { x: 0, y: 0, turn: 0, reach: 10, lean: 0, cups: 1, straight: 0, free: 1, lamp: 0 }
   let speed = 0, was = 0
   function addArm(made: Arm) {
     arm = made
@@ -109,8 +109,8 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
 
   /** The two holds that matter: when it sets the robot down, and at rest above the first name. */
   const size = () => arm!.root.scale.x
-  const down = (): Hold => ({ x: -7.6 * size(), y: TOP, turn: Math.atan2(-(-0.5 - DEPTH), 7.6 * size()), reach: Math.hypot(7.6, (-0.5 - DEPTH) / size()), lean: 0, cups: 1, straight: 1, lamp: 1 })
-  const folded = (): Hold => ({ x: -34.5, y: 8.4, turn: 0.12, reach: 11, lean: -0.16, cups: 1, straight: 1, lamp: 0.55 })
+  const down = (): Hold => ({ x: -7.6 * size(), y: TOP, turn: Math.atan2(-(-0.5 - DEPTH), 7.6 * size()), reach: Math.hypot(7.6, (-0.5 - DEPTH) / size()), lean: 0, cups: 1, straight: 1, free: 0, lamp: 1 })
+  const folded = (): Hold => ({ x: -34.5, y: 8.4, turn: 0.12, reach: 11, lean: -0.16, cups: 1, straight: 1, free: 1, lamp: 0.55 })
 
   function step(time: number, dt: number) {
     if (time - seen > 5000) look(0, 0)
@@ -238,7 +238,9 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
   /** The arm brings it, switched off, from beyond the left edge. */
   function deliver() {
     const end = down(), home = folded(), from = -(place.half * 1.06 + SHOULDERS + 2)
-    Object.assign(hold, end, { x: from, y: TOP + 4, turn: -1.7, reach: 19, cups: 0.8 })
+    /** It carries the robot as high as it can without touching its own forearm. */
+    const high = Math.min(3.4, Math.max(1.6, arm!.root.position.y - TOP - 14 * size()))
+    Object.assign(hold, end, { x: from, y: TOP + high, turn: -1.7, reach: 19, cups: 0.8 })
     held = true
     state.power = 0
     was = from
@@ -252,11 +254,13 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
       .add(words, { translateY: ['0em', '-.045em', '0em'], duration: 300, ease: 'outSine' }, 2270)
       // The cups let go.
       .add(hold, { cups: [0.8, 1.1, 1], duration: 280, ease: 'outSine' }, 2400)
-      .add(hold, { y: TOP + 3.4, duration: 280, ease: 'outCubic' }, 2430)
+      .add(hold, { y: TOP + 3, free: 1, duration: 280, ease: 'outCubic' }, 2430)
       .add(state, { power: [0, 1, 0.25, 1], duration: 420, ease: 'linear' }, 2460)
       .call(glance(-0.3, -0.3), 2760)
-      .add(hold, { x: home.x, turn: home.turn, reach: home.reach, lean: home.lean, duration: 1380 }, 2600)
-      .add(hold, { y: TOP + 5, duration: 400, ease: 'inOutSine' }, 2720)
+      .add(hold, { x: home.x, turn: home.turn, lean: home.lean, duration: 1380 }, 2600)
+      // It reaches out while it rises over the aerial.
+      .add(hold, { reach: home.reach, duration: 420, ease: 'inOutSine' }, 2600)
+      .add(hold, { y: TOP + 4.6, duration: 400, ease: 'inOutSine' }, 2720)
       .add(hold, { y: home.y, duration: 800 }, 3180)
       .call(() => { look(0, 0); blink() }, 3700)
       .add(hold, { lamp: home.lamp, duration: 260, ease: 'linear' }, 4000)
