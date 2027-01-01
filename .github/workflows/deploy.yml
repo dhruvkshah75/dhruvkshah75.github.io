@@ -1,11 +1,11 @@
 # Builds the site with Vite and publishes dist/ to GitHub Pages
-# (https://dhruvkshah75.github.io). Runs on every push to main, and can be
+# (https://dhruvkshah75.github.io). Runs on every push to robot-portfolio, and can be
 # started by hand from the Actions tab.
 name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [robot-portfolio]
   workflow_dispatch:
 
 permissions:
