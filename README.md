@@ -1,30 +1,24 @@
 # Dhruv Shah, software developer
 
-My portfolio. A robot arm slides in on an overhead track, sets a robot down between the two halves of my name, and folds up beside it. The robot then looks at the cursor. Point at its face, or tap it, and the faceplate lifts to show the electronics behind it.
+My portfolio. A robot arm slides in on an overhead track, and sets a robot down. That pushes the two halves of my name out from behind its head, and the arm folds up above them. The robot then looks at the cursor. Point at its face, or tap it, and the faceplate lifts to show the electronics behind it.
 
 ![A violet robot arm hangs from a track under the menu. Below it a glossy green robot stands between the names Dhruv and Shah](docs/start.jpg)
 
-The pages are quiet. The way from one to the next is not: the page itself comes apart, and the next one is put together from it. Each change acts out what the page it leads to is about.
+The pages are quiet. The way from one to the next is not: the page itself comes apart, and the next one is put together from it.
 
-![Twelve moments, each between two pages: the robot's face, the lights of its eye, a sign of slats, a conveyor, a block of pixels, rings of a signal, a magnifying glass, racing lanes, the robot arm with a page, characters under a light, a sorted staircase of columns, and a paper plane](docs/changes.jpg)
+![Eight moments between two pages: the robot's face, the lights of its eye, a stack of cards, the cards on their way to their rows, the robot arm with a page, the same arm setting another one down, a sorted staircase of columns, and a paper plane](docs/changes.jpg)
 
-| To | The page |
+| To | What happens |
 | --- | --- |
 | About | One flies into the robot's eye. Its lights divide until they are so fine that they are a page |
-| Projects | is a sign made of slats that turn over, one for each project |
-| taskflow | is cut into tasks that queue on a conveyor and are done one after the other |
-| LatentZip | is compressed into a small block, and unpacked again |
-| oxidrop | is sent through the air, in the rings of a wireless signal |
-| groundtruth | lies under a magnifying glass that shows what is really there |
-| cfast | runs in lanes, each as fast as it can |
-| droptray | is brought by the arm, and set down like the robot |
-| pageparse | turns into characters under a light |
-| Experience | is cut into columns, and a merge sort puts them in order |
-| Contact | folds itself into a paper plane and flies away |
+| Projects | The card with the tech stack turns into a stack of cards. It deals one for each project, and its last one is the heading |
+| Each project | The arm from the start page brings it and sets it down, as it did with the robot |
+| Experience | The page is cut into columns, and a merge sort puts them in order |
+| Contact | The page folds itself into a paper plane and flies away |
 
 | | |
 | --- | --- |
-| ![About, with the tech stack on a shelf along the bottom](docs/about.jpg) | ![The taskflow page: what there is to know on the left, and on the right a crew of three small robots at work](docs/project.jpg) |
+| ![About, with the words on the left and the tech stack in a round card on the right](docs/about.jpg) | ![The taskflow page: what there is to know on the left, and in a card on the right a crew of three small robots at work](docs/project.jpg) |
 
 Each project has a small drawing that acts out what it does. The jars of LatentZip are filled to scale. The times and memory shown for cfast are made up.
 
@@ -35,7 +29,7 @@ Every page keeps to the same shares of them, and the robot and the arm wear them
 | | | |
 | --- | --- | --- |
 | 60% | Mist `#ece7fc` | The ground, always |
-| 30% | Forest `#17492f` | The writing, and one solid panel on each page that holds what matters there |
+| 30% | Forest `#17492f` | The writing, and the cards that hold what matters on a page |
 | 10% | Violet `#9d33ff` | What can be pressed, where one is, and the arm |
 
 ## Getting around
@@ -88,14 +82,14 @@ npm run dev
 | `src/robot/robot.ts`, `src/robot/arm.ts` | The robot and the arm, joint by joint |
 | `src/robot/shade.ts` | How paint, metal and glass look |
 | `src/shared/pages.ts`, `src/shared/pages.css` | How scrolling turns into page changes |
-| `src/shared/gesture.ts` | Tells one swipe from the next |
+| `src/shared/gesture.ts`, `share.ts` | Tell one swipe from the next, and when a page has arrived |
 | `src/changes/index.ts` | The list of page changes: which there are, and how long each takes |
 | `src/changes/picture.ts` | Takes the picture of a page, word by word from where the browser put it |
-| `src/changes/stage.ts`, `props.ts`, `shine.ts` | The stage they all play on, and what several of them need |
+| `src/changes/stage.ts`, `board.ts`, `props.ts`, `shine.ts` | The stage they all play on, and what several of them need |
 | `src/drawings/` | The project drawings |
 | `scripts/` | Makes the robot and the arm, `src/robot/robot.bin` and `arm.bin` (Python with Blender) |
 
-To make a page change of your own, write a file like `src/changes/race.ts`, which is the shortest, add it to `index.ts`, and name it in `src/robot/page.ts`. At 0 it has to look just like the first page, and at 1 just like the second.
+To make a page change of your own, write a file like `src/changes/sort.ts`, add it to `index.ts`, and name it in `src/robot/page.ts`. At 0 it has to look just like the first page, and at 1 just like the second.
 
 Earlier versions of the site are on other branches: one with a robot arm that puts the letters of the name back up is on `claude/builder`.
 

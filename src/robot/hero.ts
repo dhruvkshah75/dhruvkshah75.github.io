@@ -37,7 +37,7 @@ const closest = (w: number, h: number) => Math.min(1.6, (1.15 * h) / w)
 export const pitch = (w: number, h: number) => (NET * h) / 2 / closest(w, h)
 
 let armParts: ReturnType<typeof loadParts<Link>> | undefined
-/** The arm is used twice: here, and on the way to one of the projects (src/changes/pick.ts). */
+/** The arm is used twice: here, and on the way to each project (src/changes/pick.ts). */
 export const loadArm = () => (armParts ??= loadParts<Link>(armFile))
 
 const FRONT = new Vector3(0, 0, 1), ORIGIN = new Vector3()
