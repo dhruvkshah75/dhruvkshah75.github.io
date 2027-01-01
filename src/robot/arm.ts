@@ -32,6 +32,8 @@ export interface Hold {
   turn: number; reach: number
   /** How far the hand tips up, how much of their length the cups have, and whether the hand stays straight while the arm turns. */
   lean: number; cups: number; straight: number
+  /** 0 while it carries something and has to stay level, 1 when it may also tip by itself to keep clear of the forearm. */
+  free: number
   lamp: number
 }
 
@@ -103,13 +105,14 @@ export function createArm(parts: Record<Link, Part>, { live, hose }: Shade) {
       power.value = to.lamp
 
       // Shoulder, elbow and wrist: the elbow hangs on the side away from where the arm points.
-      const long = PLATE + CUP * to.cups, out = to.reach - Math.sin(to.lean) * long, down = (to.y - root.position.y) / size + Math.cos(to.lean) * long
+      const long = PLATE + CUP * to.cups, low = (root.position.y - to.y) / size - long, lean = to.lean + to.free * Math.min(0.24, Math.max(0, 6 - low) * 0.09)
+      const out = to.reach - Math.sin(lean) * long, down = (to.y - root.position.y) / size + Math.cos(lean) * long
       const far = Math.min(UPPER + FORE - 0.05, Math.hypot(out, down))
       const a = Math.atan2(down, out) - Math.acos((UPPER * UPPER + far * far - FORE * FORE) / (2 * UPPER * far)), b = Math.acos((UPPER * UPPER + FORE * FORE - far * far) / (2 * UPPER * FORE))
       shoulder.rotation.y = to.turn
       upper.rotation.z = a - Math.PI / 2
       fore.rotation.z = Math.PI - b
-      wrist.rotation.z = b - a - Math.PI / 2 + to.lean
+      wrist.rotation.z = b - a - Math.PI / 2 + lean
       tool.rotation.y = -to.turn * to.straight
       for (const c of cups) c.scale.y = to.cups
 
