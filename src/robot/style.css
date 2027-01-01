@@ -35,10 +35,11 @@
   --arm: #9d33ff;
 
   --side: max(clamp(1.25rem, 4.2vw, 5rem), env(safe-area-inset-left), env(safe-area-inset-right));
-  --menu: calc(5rem + env(safe-area-inset-top));
-  --text: clamp(1rem, .93rem + .29vw, 1.3rem);
-  --lead: clamp(1.25rem, 1.02rem + .86vw, 1.95rem);
-  --huge: clamp(3rem, 8.55vw, 11.5rem);
+  /* Most windows on a laptop are wide and low, so everything follows the height as well. */
+  --menu: calc(clamp(3.75rem, 8.8svh, 5rem) + env(safe-area-inset-top));
+  --text: clamp(.95rem, min(.93rem + .29vw, 2.6svh), 1.35rem);
+  --lead: clamp(1.15rem, min(1.02rem + .86vw, 3.9svh), 2.1rem);
+  --huge: clamp(3rem, min(8.55vw, 13.4svh), 12.5rem);
   /* How much of a project's page is writing. The rest is the panel. */
   --split: 58%;
   background: var(--mist);
@@ -47,9 +48,9 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* --brand and --links are the two ends of the menu, which may lie on different colours. */
-.page { --bg: var(--mist); --fg: var(--ink); --name: var(--forest); --brand: var(--ink); --links: var(--ink); --bar: var(--mist) }
-.forest { --bg: var(--forest); --fg: var(--mist); --name: var(--mist); --brand: var(--mist); --links: var(--mist); --bar: var(--forest) }
+/* --brand and --links are the two ends of the menu, which may lie on different colours. --cap is what is at the top of the page. */
+.page { --bg: var(--mist); --fg: var(--ink); --name: var(--forest); --brand: var(--ink); --links: var(--ink); --bar: var(--mist); --cap: var(--mist) }
+.forest { --bg: var(--forest); --fg: var(--mist); --name: var(--mist); --brand: var(--mist); --links: var(--mist); --bar: var(--forest); --cap: var(--forest) }
 .panel { background: var(--forest); color: var(--mist) }
 
 ::selection { background: var(--violet); color: var(--on-violet) }
@@ -72,6 +73,7 @@ strong { font-weight: 680 }
 .brand { font-size: 1.3rem; color: var(--brand); transition: opacity .25s, color .25s }
 [data-page='home'] .brand { opacity: 0; pointer-events: none }
 /* The block that hangs over the current section. main.ts moves it. */
+.is-bare :is(.brand, .top nav) { color: var(--ink) }
 .trolley { position: absolute; left: 0; top: calc(var(--menu) / -2 + 50% - env(safe-area-inset-top) / 2); width: 1px; height: .6rem; background: var(--violet); transform-origin: 0 0; transform: translateX(var(--at, 0)) scaleX(var(--wide, 0)) scaleY(var(--down, 0)); transition: transform .7s cubic-bezier(.6, 0, .15, 1) }
 .top nav a::after { content: ''; position: absolute; inset: auto 0 .15rem; height: 2px; background: currentColor; transform: scaleX(0); transform-origin: 0 0; transition: transform .3s cubic-bezier(.3, 0, .1, 1) }
 .top nav a:hover::after { transform: none }
@@ -82,7 +84,7 @@ strong { font-weight: 680 }
 .button:not(:first-child):hover, .button:not(:first-child):focus-visible { background: var(--violet); color: var(--on-violet) }
 .links { display: flex; flex-wrap: wrap; gap: .7rem }
 
-.body { padding: calc(var(--menu) + 1.4vh) var(--side) 0; display: grid }
+.body { padding: calc(var(--menu) + 1.4svh) var(--side) 0; display: grid }
 
 /* 1. Start: the robot stands between the two names. --big is the size of the name, and hero.ts makes the robot fit it. */
 .hero { --big: min(11.25vw, 21svh); padding: 0; overflow: clip; cursor: pointer; align-content: end }
@@ -110,25 +112,26 @@ strong { font-weight: 680 }
 .about { grid-template: auto 1fr auto / minmax(0, 5fr) minmax(0, 7fr); column-gap: clamp(2rem, 5vw, 6rem) }
 .about .head { display: contents }
 .about h2 { grid-column: 1 / -1 }
-.about .lead, .about .text { align-self: first baseline; padding: clamp(1.5rem, 5vh, 4rem) 0 clamp(1.25rem, 4vh, 3rem) }
-.about .text { display: grid; gap: .8em; max-width: 42em }
-.about .panel { grid-column: 1 / -1; margin: 0 calc(-1 * var(--side)); padding: clamp(1.75rem, 4.6vh, 3.5rem) var(--side) clamp(1.75rem, 5vh, 3.5rem) }
-.shelf { display: flex; gap: clamp(1.5rem, 3.4vw, 4.4rem) }
+.about .lead, .about .text { align-self: first baseline; padding: clamp(1rem, 3.8svh, 4rem) 0 clamp(.9rem, 3.2svh, 3rem) }
+.about .text { display: grid; gap: .7em; max-width: 42em; line-height: 1.45 }
+.about .panel { grid-column: 1 / -1; margin: 0 calc(-1 * var(--side)); padding: clamp(1.1rem, 3.7svh, 3.5rem) var(--side) clamp(1.2rem, 4.2svh, 3.5rem) }
+.shelf { display: flex; gap: clamp(1.1rem, 3.4vw, 4.4rem) }
 .shelf > div { flex: var(--n) 1 0; min-width: 0 }
-.shelf dt { font-weight: 560; padding-bottom: .7rem; border-bottom: 2px solid var(--moss); margin-bottom: clamp(1rem, 2.8vh, 1.9rem) }
-.shelf ul { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: clamp(1rem, 2.8vh, 1.8rem) 0 }
-.shelf li { display: grid; gap: .6rem; font-size: clamp(.9rem, 1.12vw, 1.3rem); font-weight: 520; letter-spacing: -.015em; line-height: 1.2 }
-.shelf svg { width: clamp(1.9rem, 2.6vw, 3.2rem); height: clamp(1.9rem, 2.6vw, 3.2rem); fill: var(--glow); transform-origin: 50% 100%; transform: translateY(calc(var(--near, 0) * -.35rem)) scale(calc(1 + var(--near, 0) * .28)) }
+.shelf dt { font-weight: 560; padding-bottom: clamp(.4rem, 1.3svh, .7rem); border-bottom: 2px solid var(--moss); margin-bottom: clamp(.8rem, 2.8svh, 1.9rem) }
+.shelf ul { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: clamp(.7rem, 2.6svh, 1.8rem) 0 }
+.shelf li { display: grid; gap: clamp(.35rem, 1svh, .6rem); font-size: clamp(.88rem, min(1.12vw, 2.3svh), 1.3rem); font-weight: 520; letter-spacing: -.015em; line-height: 1.2 }
+.shelf svg { width: clamp(1.65rem, min(2.6vw, 4.4svh), 3.2rem); height: clamp(1.65rem, min(2.6vw, 4.4svh), 3.2rem); fill: var(--glow); transform-origin: 50% 100%; transform: translateY(calc(var(--near, 0) * -.35rem)) scale(calc(1 + var(--near, 0) * .28)); transition: transform .18s ease-out }
 
 /* 3. The list of projects. The bar follows the cursor from one to the next (main.ts). */
 .index { padding-top: 0; grid-template-rows: auto 1fr }
-.index .panel { margin: 0 calc(-1 * var(--side)); padding: calc(var(--menu) + 1.4vh) var(--side) clamp(1.1rem, 3.2vh, 2.4rem) }
-.index .lead { margin-top: clamp(.8rem, 2.6vh, 2rem) }
-.page:has(.index) { --brand: var(--mist); --links: var(--mist); --bar: var(--forest) }
-.names { position: relative; margin: 0 calc(-1 * var(--side)); display: grid; grid-auto-rows: 1fr; padding: clamp(.5rem, 1.6vh, 1.2rem) 0 }
+.index .panel { margin: 0 calc(-1 * var(--side)); padding: calc(var(--menu) + 1.4svh) var(--side) clamp(1rem, 3.2svh, 2.4rem) }
+.index .lead { margin-top: clamp(.6rem, 2.6svh, 2rem) }
+.page:has(.index) { --brand: var(--mist); --links: var(--mist); --bar: var(--forest); --cap: var(--forest) }
+.names { position: relative; margin: 0 calc(-1 * var(--side)); display: grid; grid-auto-rows: 1fr; padding: clamp(.3rem, 1.6svh, 1.2rem) 0 }
 .names .bar { position: absolute; inset: 0 0 auto; height: 1px; background: var(--violet); transform: translateY(var(--y, 0)) scaleY(var(--tall, 0)); transform-origin: 0 0; transition: transform .38s cubic-bezier(.3, 0, .1, 1) }
-.names a { position: relative; height: 100%; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: clamp(2rem, 5vw, 6rem); align-items: center; padding: .45rem var(--side); text-decoration: none; transition: color .2s }
-.names strong { font-size: clamp(1.7rem, min(3.5vw, 6.2vh), 4.4rem); line-height: 1; transition: color .2s }
+.names a { position: relative; height: 100%; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: clamp(2rem, 5vw, 6rem); align-items: center; padding: clamp(.15rem, .8svh, .5rem) var(--side); text-decoration: none; transition: color .2s }
+.names span { line-height: 1.4 }
+.names strong { font-size: clamp(1.6rem, min(3.5vw, 6svh), 4.4rem); line-height: 1; transition: color .2s }
 .names a:is(:hover, :focus-visible), .names a:is(:hover, :focus-visible) strong { color: var(--on-violet) }
 .names:not(:has(.bar)) a:is(:hover, :focus-visible) { background: var(--violet) }
 .names a:focus-visible { outline: none }
@@ -136,31 +139,31 @@ strong { font-weight: 680 }
 /* 4. A project: what there is to know on the left, and what it does on the right */
 .project { padding: 0; grid-template-columns: var(--split) minmax(0, 1fr) }
 .page:has(.project) { --links: var(--mist); --bar: linear-gradient(90deg, var(--mist) var(--split), var(--forest) 0) }
-.project .copy { display: flex; flex-direction: column; padding: calc(var(--menu) + 3vh) clamp(1.5rem, 3.6vw, 4rem) clamp(1.5rem, 4.6vh, 3rem) var(--side) }
-.title { font-size: min(7.35vw, 15svh); margin-left: -.04em; padding-bottom: .08em }
-.project .lead { margin-top: clamp(.5rem, 1.6vh, 1.2rem); max-width: 25em }
-.points { display: grid; gap: clamp(.85rem, 2.3vh, 1.7rem); margin: auto 0; padding: clamp(1.25rem, 3vh, 2.5rem) 0 }
-.points > li { display: grid; grid-template-columns: minmax(0, 11.2em) minmax(0, 1fr); column-gap: 1.6rem }
+.project .copy { display: flex; flex-direction: column; padding: calc(var(--menu) + 2.6svh) clamp(1.5rem, 3.6vw, 4rem) clamp(1.4rem, 4.6svh, 3rem) var(--side) }
+.title { font-size: min(7.35vw, 12svh); margin-left: -.04em; padding-bottom: .08em }
+.project .lead { margin-top: clamp(.35rem, 1.6svh, 1.2rem); max-width: 25em }
+.points { display: grid; gap: clamp(.6rem, 2.1svh, 1.7rem); margin: auto 0; padding: clamp(.8rem, 2.6svh, 2.5rem) 0; line-height: 1.45 }
+.points > li { display: grid; grid-template-columns: minmax(0, clamp(8.6em, 15vw, 11.2em)) minmax(0, 1fr); column-gap: clamp(1rem, 1.8vw, 1.8rem) }
 .points ul { display: flex; flex-wrap: wrap; gap: 0 1.35rem }
 .project .panel { position: sticky; top: 0; height: 100svh; overflow: clip }
 .stage { position: absolute; inset: 0 }
 
 /* 5. Experience */
 .experience { grid-template-rows: 1fr auto }
-.experience .lead { margin-top: clamp(.8rem, 2.6vh, 2rem) }
-.experience .panel { margin: clamp(2rem, 6vh, 5rem) calc(-1 * var(--side)) 0; padding: clamp(1.75rem, 4.6vh, 3.5rem) var(--side) clamp(2.25rem, 7vh, 5rem); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(2rem, 5vw, 6rem) }
+.experience .lead { margin-top: clamp(.6rem, 2.6svh, 2rem) }
+.experience .panel { margin: clamp(1.5rem, 6svh, 5rem) calc(-1 * var(--side)) 0; padding: clamp(1.25rem, 4.6svh, 3.5rem) var(--side) clamp(1.5rem, 7svh, 5rem); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(2rem, 5vw, 6rem) }
 .job { display: flex; flex-direction: column }
-.job .kind { font-weight: 560; padding-bottom: .7rem; border-bottom: 2px solid var(--moss); margin-bottom: clamp(1.1rem, 3.4vh, 2.2rem) }
-.job h3 { font-size: clamp(1.7rem, 3.1vw, 3.9rem); line-height: 1; text-wrap: balance }
+.job .kind { font-weight: 560; padding-bottom: clamp(.4rem, 1.3svh, .7rem); border-bottom: 2px solid var(--moss); margin-bottom: clamp(.9rem, 3.4svh, 2.2rem) }
+.job h3 { font-size: clamp(1.6rem, min(3.1vw, 5.6svh), 3.9rem); line-height: 1; text-wrap: balance }
 .job .place { font-size: var(--lead); font-weight: 480; line-height: 1.28; margin-top: .9rem; color: var(--glow) }
-.job .what { margin-top: clamp(1rem, 2.6vh, 1.8rem); max-width: 34em }
+.job .what { margin-top: clamp(.7rem, 2.6svh, 1.8rem); max-width: 34em }
 
 /* 6. Contact, with the footer as its last line */
 .contact { grid-template-rows: 1fr auto auto }
 .contact .head { align-self: center; padding: 1.5rem 0 }
-.contact .lead { margin-top: clamp(1rem, 3vh, 2.2rem); max-width: 25em }
+.contact .lead { margin-top: clamp(.9rem, 3svh, 2.2rem); max-width: 25em }
 .contact .links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 0 calc(-1 * var(--side)) }
-.way { --is: var(--mist); --on: var(--ink); padding: clamp(1.4rem, 4.4vh, 3rem) var(--side); background: var(--is); color: var(--on); font-size: clamp(1.4rem, 2.9vw, 3.6rem); font-weight: 780; font-stretch: expanded; line-height: 1; letter-spacing: -.045em; text-decoration: none; transition: background .3s, color .3s }
+.way { --is: var(--mist); --on: var(--ink); padding: clamp(1.2rem, 4.4svh, 3rem) var(--side); background: var(--is); color: var(--on); font-size: clamp(1.4rem, 2.9vw, 3.6rem); font-weight: 780; font-stretch: expanded; line-height: 1; letter-spacing: -.045em; text-decoration: none; transition: background .3s, color .3s }
 .way:first-child { --is: var(--violet); --on: var(--on-violet) }
 .way:is(:hover, :focus-visible) { --is: var(--glow); --on: var(--ink) }
 .foot { padding: 1.1rem 0 calc(1.2rem + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; gap: 1rem }
@@ -182,8 +185,8 @@ strong { font-weight: 680 }
   .role, .words { width: auto }
 }
 @media (max-width: 60rem) {
-  :root { --huge: clamp(3rem, 13.4vw, 6.4rem) }
-  .page:has(.project) { --brand: var(--mist); --bar: var(--forest) }
+  :root { --huge: clamp(2.9rem, 13.4vw, 6.4rem) }
+  .page:has(.project) { --brand: var(--mist); --bar: var(--forest); --cap: var(--forest) }
   .about, .project, .experience .panel { grid-template-columns: minmax(0, 1fr) }
   .about { grid-template-rows: auto auto auto 1fr }
   .about .lead { padding-bottom: 0 }

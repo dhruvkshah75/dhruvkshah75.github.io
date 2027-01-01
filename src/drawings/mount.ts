@@ -29,6 +29,8 @@ export function mountDrawings(look: (slug: string) => Look, calm: boolean) {
       const on = still && p.in && p.open >= 1
       if (holder.dataset.on !== String(on)) {
         holder.dataset.on = String(on)
+        // So that a picture of the page knows whether it is still right (src/changes/stage.ts)
+        if (on) holder.dataset.runs = String(Number(holder.dataset.runs ?? 0) + 1)
         update()
       }
     }

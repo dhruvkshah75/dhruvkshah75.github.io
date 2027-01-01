@@ -222,7 +222,7 @@ export const latentzip = (): Drawing => {
         g.stroke()
         g.setLineDash([])
         g.globalAlpha = part(told, 0.8, 1)
-        write(paper, '−53%', look.ink, jars[2].x, mix(level, low, 0.5), jw * 0.29, 'center', 'display')
+        write(paper, '−53%', look.ink, jars[2].x + jw * 0.04, mix(level, low, 0.5), jw * 0.225, 'center', 'display')
         g.globalAlpha = 1
       }
       write(paper, WORDS.find(([until]) => t < until)![1], look.word, left, line, Math.min(em * 1.9, paper.w * 0.085), 'left', 'display')

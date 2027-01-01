@@ -1,8 +1,9 @@
 // Stacks the sections of the site so that each one changes into the next in place.
 //
-// Scrolling is left to the browser: wheel, touch, keyboard, scrollbar and #links all work as usual. Each section
-// is held still with position: sticky (see pages.css) while it changes into the next one, and the change is moved
-// to match the scroll position. When nothing scrolls, nothing here runs.
+// It is a page that scrolls: touch, scrollbar, #links and "find in page" work as usual. Each section is held still with
+// position: sticky (see pages.css) while it changes into the next one, and the change is moved to match the scroll
+// position. A wheel, a trackpad or a key turns one page at a time, at the speed that suits the change: to go on
+// scrolling makes it faster, and to scroll back turns it around. When nothing scrolls, nothing here runs.
 import { animate, cubicBezier } from 'animejs'
 
 export interface Page {
@@ -38,8 +39,8 @@ interface Stage {
 interface Options {
   /** Without it, or when it breaks down, each page is uncovered from below. */
   stage: Stage | null
-  /** How long each change takes when it runs by itself, and when the page under it may be exchanged. */
-  plans: Record<string, { seconds: number; swap?: number }>
+  /** How long each change takes when it runs by itself, when the page under it may be exchanged, and whether the ground is bare in between. */
+  plans: Record<string, { seconds: number; swap?: number; bare?: boolean }>
   /** Called whenever what can be seen of the pages changes. `still` is true while no change is going on. */
   move?(pages: readonly Page[], still: boolean): void
   /** Called when one is on another page. */
@@ -50,8 +51,8 @@ interface Options {
 const NUDGE = 0.03
 /** Without the stage, how long it takes. */
 const PLAIN = 0.7
-/** Sets off at once, and comes in slowly. */
-const glideEase = cubicBezier(0.36, 0.08, 0.16, 1)
+/** Sets off at once and comes in softly, and is even between: every change has its own rhythm. */
+const glideEase = cubicBezier(0.28, 0.22, 0.6, 0.96)
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 
@@ -101,7 +102,7 @@ export function createPages({ stage, plans, move, arrive }: Options) {
     root.dataset.page = id
     const look = getComputedStyle(el)
     for (const name of ['--brand', '--links', '--bar']) root.style.setProperty(name, look.getPropertyValue(name))
-    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = look.getPropertyValue('--bg')
+    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = look.getPropertyValue('--cap')
     const at = `#${el.dataset.group ?? id}`
     for (const a of document.querySelectorAll<HTMLAnchorElement>('.top a[href^="#"]')) {
       if (a.getAttribute('href') === at) a.setAttribute('aria-current', 'true')
@@ -114,14 +115,24 @@ export function createPages({ stage, plans, move, arrive }: Options) {
   /** A change that plays from one page straight to another, whatever lies between them. */
   let far: { run: ReturnType<typeof animate>; land(): void } | null = null
 
+  /** Draws a change. Where the ground is bare the menu has to be dark. */
+  function draw(name: string, from: Page, to: Page, t: number) {
+    stage!.draw(name, from, to, t)
+    root.classList.toggle('is-bare', !!plans[name].bare && t > 0.2 && t < 0.8)
+  }
+  function clear() {
+    stage?.rest()
+    root.classList.remove('is-bare')
+  }
+
   /** Puts every page where the given scroll position says. */
   function place(at: number) {
     for (const p of pages) if (p.index) p.open = clamp((at - p.from) / p.run)
     for (const p of pages) p.covered = pages[p.index + 1]?.open ?? 0
     const half = pages.find((p) => p.index && p.open > 0 && p.open < 1), onStage = drawn()
     if (!far) {
-      if (half && onStage) stage!.draw(half.change, pages[half.index - 1], half, half.open)
-      else stage?.rest()
+      if (half && onStage) draw(half.change, pages[half.index - 1], half, half.open)
+      else clear()
     }
     for (const p of pages) {
       const next = pages[p.index + 1]
@@ -146,16 +157,17 @@ export function createPages({ stage, plans, move, arrive }: Options) {
   function prepare() {
     if (!stage || ready === current) return
     clearTimeout(idle)
+    // On the first page the arm is still at work then, and has to run smoothly.
     idle = setTimeout(async () => {
       const here = pages[current], next = pages[current + 1]
       ready = current
       await document.fonts.ready
       if (next && pages[current] === here) await stage.prepare(next.change, here, next)
       if (here.index && pages[current] === here) await stage.prepare(here.change, pages[here.index - 1], here)
-    }, 260)
+    }, current ? 260 : Math.max(260, 5600 - performance.now()))
   }
 
-  /** Follows the scroll position closely, which takes the steps out of a mouse wheel. */
+  /** Follows the scroll position closely, which takes the steps out of a scrollbar. */
   function follow(now: number) {
     const dt = Math.min(0.05, (now - last) / 1000 || 0.016)
     last = now
@@ -172,39 +184,111 @@ export function createPages({ stage, plans, move, arrive }: Options) {
     place(shown)
   }
 
-  // A page change that was started is also finished, the way it was going. On touch screens the browser's own
-  // snapping does this (pages.css). It is not used for a mouse, whose wheel moves too little to get past it.
-  const touch = matchMedia('(pointer: coarse)')
-  let glide: ReturnType<typeof animate> | null = null
-  let way = 1
-  let waiting: ReturnType<typeof setTimeout> | undefined
-  let steered = false
-
   const seconds = (p: Page) => (drawn() ? plans[p.change].seconds : PLAIN)
-  function finish() {
-    const p = pages.find((p) => p.index && p.open > 0.002 && p.open < 0.998)
-    if (!p || touch.matches || far) return
-    const on = way > 0 ? p.open > NUDGE : p.open > 1 - NUDGE
-    slide(on ? p.from + p.run : p.from, seconds(p) * 1000 * Math.max(0.3, Math.abs((on ? p.from + p.run : p.from) - scrollY) / p.run) ** 0.7)
-  }
+  /** The page is moving by itself: to `to`, and if somebody wants that, back to `back`. */
+  let glide: { run: ReturnType<typeof animate>; to: number; back: number } | null = null
+  /** Scrolls, but only if that is necessary. */
+  const scroll = (y: number) => { if (Math.abs(scrollY - y) > 0.5) scrollTo({ top: y, behavior: 'instant' }) }
   /** Moves the page to a scroll position. On a touch screen it must not snap to a section on the way. */
-  function slide(to: number, duration: number, done?: () => void) {
+  function slide(to: number, duration: number, done?: () => void, back = scrollY) {
     release()
-    const at = { y: scrollY }
+    cancelAnimationFrame(frame)
+    frame = 0
+    const at = { y: shown }, down = to > shown
     root.style.scrollSnapType = 'none'
-    glide = animate(at, {
-      y: to, ease: glideEase, duration,
-      onUpdate: () => scrollTo({ top: at.y, behavior: 'instant' }),
-      onComplete: () => {
-        release()
-        done?.()
-      },
-    })
+    glide = {
+      to, back,
+      run: animate(at, {
+        y: to, ease: glideEase, duration: Math.max(1, duration),
+        onUpdate: () => {
+          shown = at.y
+          // While a page changes, everything is held in place, so the scrollbar can wait until that is done.
+          const p = pages.find((p) => p.index && shown > p.from && shown < p.from + p.run)
+          scroll(p ? p.from + (down ? 0 : p.run) : shown)
+          place(shown)
+        },
+        onComplete: () => {
+          glide = null
+          root.style.scrollSnapType = ''
+          scroll(to)
+          settle()
+          done?.()
+        },
+      }),
+    }
   }
+  /** Stops where it is. */
   function release() {
-    glide?.pause()
+    if (!glide) return
+    glide.run.pause()
     glide = null
     root.style.scrollSnapType = ''
+    scroll(shown)
+  }
+
+  // On touch screens the browser's own snapping finishes a change (pages.css). Here it is done for the scrollbar and
+  // whatever else moves the page.
+  const touch = matchMedia('(pointer: coarse)')
+  let way = 1
+  let waiting: ReturnType<typeof setTimeout> | undefined
+  function finish() {
+    if (glide || far || touch.matches) return
+    for (const p of pages) {
+      const open = p.index ? (scrollY - p.from) / p.run : 0
+      if (open <= 0.002 || open >= 0.998) continue
+      const on = way > 0 ? open > NUDGE : open > 1 - NUDGE
+      slide(on ? p.from + p.run : p.from, seconds(p) * 1000 * Math.max(0.3, on ? 1 - open : open) ** 0.7)
+    }
+  }
+
+  /** Turns to the next page or the one before. Inside a page that is longer than the screen it returns how far there is still to go. */
+  function turn(by: 1 | -1) {
+    const next = pages[current + 1], here = pages[current], limit = by > 0 ? (next?.from ?? scrollY) : here.index ? here.from + here.run : 0
+    const left = (limit - scrollY) * by
+    // A few lines that do not fit are taken along on the way.
+    if (left > innerHeight * 0.08) return left
+    const p = by > 0 ? next : here.index ? here : undefined
+    if (p) slide(by > 0 ? p.from + p.run : p.from, seconds(p) * 1000)
+    return 0
+  }
+
+  // What a wheel or a trackpad sends goes on long after the fingers have left it. All of that is one gesture, until
+  // there is a pause, or it suddenly gets stronger again.
+  let heard = 0, strength = 0, spent = false, long = { to: 0, frame: 0 }
+  function wheel(e: WheelEvent) {
+    if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
+    e.preventDefault()
+    const d = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? innerHeight : 1), much = Math.abs(d), by = d > 0 ? 1 : -1
+    const fresh = e.timeStamp - heard > 170 || much > strength * 1.7 + 14
+    heard = e.timeStamp
+    strength = fresh ? much : strength * 0.8 + much * 0.2
+    if (far || much < 2) return
+    if (glide) {
+      if (!fresh) return
+      const ahead = Math.sign(glide.to - glide.back)
+      if (by === ahead) glide.run.speed = 2.4
+      else {
+        const { to, back } = glide, p = pages.find((p) => p.index && p.open > 0 && p.open < 1)
+        if (p) slide(back, seconds(p) * 1000 * Math.max(0.25, Math.abs(shown - back) / Math.abs(to - back)), undefined, to)
+      }
+      return
+    }
+    if (fresh) spent = false
+    if (spent) return
+    const left = turn(by)
+    if (!left) return void (spent = true)
+    // A page that is longer than the screen scrolls, but not into the next one.
+    const end = scrollY + left * by
+    long.to = (long.frame ? long.to : scrollY) + d
+    if ((end - long.to) * by <= 0) {
+      long.to = end
+      spent = true
+    }
+    long.frame ||= requestAnimationFrame(function run() {
+      const gap = long.to - scrollY
+      scrollTo({ top: Math.abs(gap) < 1 ? long.to : scrollY + gap * 0.24, behavior: 'instant' })
+      long.frame = Math.abs(gap) < 1 || glide ? 0 : requestAnimationFrame(run)
+    })
   }
 
   /** Where to scroll to for a page, or for a place inside it. */
@@ -228,7 +312,7 @@ export function createPages({ stage, plans, move, arrive }: Options) {
     far?.land()
     release()
     const look = () => { if (focus) to.stop.focus({ preventScroll: true }) }
-    if (index === current) return slide(goal, Math.min(900, 380 + Math.abs(goal - scrollY) * 0.35), look)
+    if (index === current) return Math.abs(goal - scrollY) < 1 ? look() : slide(goal, Math.min(900, 380 + Math.abs(goal - scrollY) * 0.35), look)
     // To a neighbour one simply scrolls.
     if (Math.abs(index - current) === 1 && !inside) return slide(goal, 1000 * seconds(index > current ? to : pages[current]), look)
     if (!drawn()) {
@@ -247,16 +331,16 @@ export function createPages({ stage, plans, move, arrive }: Options) {
       settle()
       look()
     }
-    const draw = () => stage!.draw(name, from, next, back ? 1 - at.t : at.t)
+    const play = () => draw(name, from, next, back ? 1 - at.t : at.t)
     far = {
       land: () => {
         far = null
         land()
       },
       run: animate(at, {
-        t: 1, ease: 'inOut(1.7)', duration: plans[name].seconds * 1000,
+        t: 1, ease: glideEase, duration: plans[name].seconds * 1000,
         onUpdate: () => {
-          draw()
+          play()
           if (back ? 1 - at.t < swap(pages[1]) + 0.1 : at.t > 0.7) land()
         },
         onComplete: () => {
@@ -266,7 +350,7 @@ export function createPages({ stage, plans, move, arrive }: Options) {
         },
       }),
     }
-    draw()
+    play()
   }
 
   if (!paged) {
@@ -302,34 +386,39 @@ export function createPages({ stage, plans, move, arrive }: Options) {
   if (start.inside && document.readyState !== 'complete') addEventListener('load', () => requestAnimationFrame(open), { once: true })
   let before = scrollY
   addEventListener('scroll', () => {
-    if (!glide) {
-      way = Math.sign(scrollY - before) || way
-      clearTimeout(waiting)
-      // Nothing says when a scrollbar is let go of except scrollend, or a longer rest where there is none.
-      waiting = setTimeout(finish, steered ? 110 : 'onscrollend' in window ? 4000 : 700)
-    }
+    if (glide) return
+    way = Math.sign(scrollY - before) || way
     before = scrollY
+    clearTimeout(waiting)
+    // Nothing says when a scrollbar is let go of except scrollend, or a longer rest where there is none.
+    if (!('onscrollend' in window)) waiting = setTimeout(finish, 700)
     if (frame) return
     last = performance.now()
     frame = requestAnimationFrame(follow)
   }, { passive: true })
-  addEventListener('scrollend', () => {
-    if (!glide && !steered) finish()
-    steered = false
-  })
-  addEventListener('wheel', () => {
-    steered = true
-    release()
-  }, { passive: true })
+  addEventListener('scrollend', finish)
+  addEventListener('wheel', wheel, { passive: false })
   addEventListener('keydown', (e) => {
-    if (!/^(Arrow|Page| |Home|End)/.test(e.key)) return
-    steered = true
-    release()
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || (e.target as Element).closest?.('button, input, textarea') && e.key === ' ') return
+    const ends = e.key === 'Home' || (e.metaKey && e.key === 'ArrowUp') ? 0 : e.key === 'End' || (e.metaKey && e.key === 'ArrowDown') ? pages.length - 1 : -1
+    if (ends >= 0) {
+      e.preventDefault()
+      if (!far) jump(ends)
+      return
+    }
+    const by = { PageDown: 1, ArrowDown: 1, PageUp: -1, ArrowUp: -1, ' ': e.shiftKey ? -1 : 1 }[e.key] as 1 | -1 | undefined
+    if (!by || e.metaKey) return
+    if (glide || far) {
+      e.preventDefault()
+      if (glide && !e.repeat) glide.run.speed = 2.4
+    } else if (!turn(by)) e.preventDefault()
   })
-  addEventListener('pointerdown', release)
+  // A finger on the page, or the mouse on the scrollbar, takes over.
+  addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.target === root) release() })
 
   let width = innerWidth, height = innerHeight
   const refit = () => {
+    if (innerWidth !== width) release()
     const keep = pages[current], ahead = scrollY - keep.from - (keep.index ? keep.run : 0)
     measure()
     stage?.forget()

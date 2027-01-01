@@ -68,6 +68,24 @@ names.addEventListener('pointerleave', leave)
 names.addEventListener('focusin', point)
 names.addEventListener('focusout', leave)
 
+// The tools on the shelf come up to meet the cursor, the nearest the most.
+const shelf = document.querySelector<HTMLElement>('.shelf')!, tools = [...shelf.querySelectorAll<HTMLElement>('li')]
+let near = 0
+shelf.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || calm) return
+  cancelAnimationFrame(near)
+  near = requestAnimationFrame(() => {
+    for (const tool of tools) {
+      const box = tool.getBoundingClientRect(), far = Math.hypot(e.clientX - box.left - box.width * 0.2, e.clientY - box.top - box.height * 0.4)
+      tool.style.setProperty('--near', Math.max(0, 1 - far / 150).toFixed(3))
+    }
+  })
+})
+shelf.addEventListener('pointerleave', () => {
+  cancelAnimationFrame(near)
+  for (const tool of tools) tool.style.setProperty('--near', '0')
+})
+
 createHero(document.querySelector<HTMLCanvasElement>('.scene')!, document.querySelector<HTMLCanvasElement>('.rest')!, shade, calm)
   .then((made) => {
     hero = made

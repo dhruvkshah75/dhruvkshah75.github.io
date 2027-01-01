@@ -29,26 +29,25 @@ export function paint(body: HTMLElement, g: CanvasRenderingContext2D, scale: num
     g.fillStyle = style.color
     if (spaced) g.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing
     const { fontBoundingBoxAscent: up } = g.measureText('x')
-    // What stands on one line is written in one go. Without letterSpacing each letter is put in its place by itself.
-    let run = '', x = 0, y = 0, tall = 0
+    // What stands on one line is written in one go. A line can also end at a hyphen inside of a word. Without letterSpacing
+    // each letter is put in its place by itself.
+    let from = -1, to = 0, x = 0, y = 0, tall = 0
     const write = () => {
       // The browser puts the foot of a line on a whole pixel.
-      if (run && y < high && y + tall > 0) g.fillText(run, x, Math.round(y + up))
-      run = ''
+      if (from >= 0 && y < high && y + tall > 0) g.fillText(text.slice(from, to).replace(/\s+/g, ' '), x, Math.round(y + up))
     }
-    for (const { 0: word, index } of text.matchAll(spaced ? /\S+/g : /\S/g)) {
+    for (const { 0: piece, index } of text.matchAll(spaced ? /[^\s-]*-|[^\s-]+/g : /\S/g)) {
       line.setStart(node, index)
-      line.setEnd(node, index + word.length)
+      line.setEnd(node, index + piece.length)
       const box = line.getBoundingClientRect(), at = box.top - top
-      if (spaced && run && Math.abs(at - y) < 2) {
-        run += ` ${word}`
-        continue
+      if (!spaced || from < 0 || Math.abs(at - y) > 2) {
+        write()
+        from = index
+        x = box.left - left
+        y = at
+        tall = box.height
       }
-      write()
-      run = word
-      x = box.left - left
-      y = at
-      tall = box.height
+      to = index + piece.length
     }
     write()
   }

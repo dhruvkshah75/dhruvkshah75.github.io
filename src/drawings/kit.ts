@@ -144,7 +144,8 @@ export async function show(holder: HTMLElement, make: () => Drawing, look: Look,
   const p5 = await load()
   const drawing = make()
   const paper = { look } as Paper
-  let time = 0, on = false, shown = 0
+  // Everything has come into its place by then, so a page is complete when it arrives.
+  let time = calm ? 0 : 0.5, on = false, shown = 0
   const instance = new p5((p: P5) => {
     paper.p = p
     const fit = () => {

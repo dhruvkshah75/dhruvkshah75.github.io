@@ -34,6 +34,10 @@ export interface Plan {
   seconds: number
   /** When the page underneath may be exchanged, because nothing of it can be seen. */
   swap?: number
+  /** In between there is nothing but the ground at the top, where the menu is. */
+  bare?: boolean
+  /** It does not need a picture of the page that goes, as it moves that page itself. */
+  live?: boolean
 }
 
 const share = (around: { value: Texture | null }, c: Colours) => ({
@@ -47,7 +51,7 @@ const share = (around: { value: Texture | null }, c: Colours) => ({
 
 /** A page cannot be finer than this many dots, or its picture would take too long. */
 const DOTS = 5.6e6
-/** So many pictures are kept: the page one is on and its neighbours. */
+/** So many pictures are kept: the page one is on and its neighbours, and where pages are longer than the screen both ends of one. */
 const KEPT = 4
 
 interface Picture {
@@ -55,9 +59,13 @@ interface Picture {
   end: boolean
   g: CanvasRenderingContext2D
   texture: CanvasTexture
-  fresh: boolean
+  /** What the drawing on it was like: see `state`. Empty while there is no picture yet. */
+  as: string
   used: number
 }
+
+/** Changes whenever a drawing on the page has run since, or has only now been put there. */
+const state = (body: HTMLElement) => [...body.querySelectorAll<HTMLElement>('[data-sketch]')].map((el) => `${el.childElementCount} ${el.dataset.runs ?? 0}`).join() || 'still'
 
 export type Stage = ReturnType<typeof createStage>
 
@@ -100,13 +108,13 @@ export function createStage(plans: Record<string, Plan>, colours: Colours, aroun
   }
 
   /** The picture of a page: how it looks when one comes to it, or when one leaves it at its end. */
-  function picture(page: Page, end: boolean, anew: boolean) {
+  function picture(page: Page, end: boolean) {
     const body = page.el.querySelector<HTMLElement>('.body')!, long = body.offsetHeight - h
     if (long < 8) end = false
     let p = pictures.find((p) => p.page === page && p.end === end)
     if (!p) {
       p = pictures.length < KEPT ? undefined : pictures.reduce((a, b) => (a.used < b.used ? a : b))
-      if (p) Object.assign(p, { page, end, fresh: false })
+      if (p) Object.assign(p, { page, end, as: '' })
       else {
         const sheet = document.createElement('canvas')
         sheet.width = Math.round(w * scale)
@@ -118,15 +126,17 @@ export function createStage(plans: Record<string, Plan>, colours: Colours, aroun
         texture.minFilter = LinearMipmapLinearFilter
         texture.magFilter = LinearFilter
         texture.anisotropy = 8
-        p = { page, end, g: sheet.getContext('2d')!, texture, fresh: false, used: 0 }
+        p = { page, end, g: sheet.getContext('2d')!, texture, as: '', used: 0 }
         pictures.push(p)
       }
     }
     p.used = ++count
-    // A drawing has moved on since.
-    if (!p.fresh || (anew && body.querySelector('canvas'))) {
+    // The robot never stands still for long.
+    const as = page.index ? state(body) : String(count)
+    if (p.as !== as) {
       paint(body, p.g, scale, end ? long : 0, getComputedStyle(page.el).getPropertyValue('--bg'), live)
-      p.texture.needsUpdate = p.fresh = true
+      p.texture.needsUpdate = true
+      p.as = as
     }
     return p.texture
   }
@@ -178,8 +188,8 @@ export function createStage(plans: Record<string, Plan>, colours: Colours, aroun
       if (key !== now) {
         now = key
         before = 0
-        if (from.index || to.el.dataset.change !== name) shared.a.value = picture(from, true, true)
-        shared.b.value = picture(to, false, true)
+        if (!plans[name].live) shared.a.value = picture(from, true)
+        shared.b.value = picture(to, false)
       }
       camera.position.set(0, 0, shared.far.value)
       camera.rotation.set(0, 0, 0)
@@ -200,8 +210,8 @@ export function createStage(plans: Record<string, Plan>, colours: Colours, aroun
     async prepare(name: string, from: Page, to: Page) {
       resize()
       if (now || lost) return
-      if (from.index) shared.a.value = picture(from, true, false)
-      shared.b.value = picture(to, false, false)
+      if (!plans[name].live) shared.a.value = picture(from, true)
+      shared.b.value = picture(to, false)
       await renderer.compileAsync(change(name, to).scene, camera)
       if (now || lost) return
       if (shared.a.value) renderer.initTexture(shared.a.value)
@@ -209,7 +219,7 @@ export function createStage(plans: Record<string, Plan>, colours: Colours, aroun
     },
     /** The pages have a new size, or look different. */
     forget() {
-      for (const p of pictures) p.fresh = false
+      for (const p of pictures) p.as = ''
     },
   }
 }

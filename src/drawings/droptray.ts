@@ -104,7 +104,7 @@ export const droptray = (): Drawing => {
       }
       pointer(paper, hand.x + size * 0.1, hand.y + size * 0.18, size * 0.62)
       const word = t < 1.35 ? 'Drag' : t < 3.7 ? 'Drop' : t < 4.4 ? 'Switch app' : t < 5.4 ? 'Take one' : 'Done'
-      write(paper, word, look.ink, x - w / 2, y + h * 0.5 + em * 2.2, Math.min(em * 1.9, w * 0.085), 'left', 'display')
+      write(paper, word, look.word, x - w / 2, y + h * 0.5 + em * 2.2, Math.min(em * 1.9, w * 0.085), 'left', 'display')
     },
   }
 }

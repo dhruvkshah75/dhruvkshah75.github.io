@@ -123,8 +123,8 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
     }
     aim()
     if (arm && wide) {
-      // The track runs just below the menu. Where there is less room under it, the arm is smaller.
-      const line = menu * 0.82 + 3.4 * place.unit, height = middle + Math.tan(Math.atan(((1 - (2 * line) / h) * tall) / 2 / far) - 0.05) * (camera.position.z - DEPTH) + Math.sin(0.05) * far
+      // The track runs just below the menu, with room for the motor above it. Where there is less room under it, the arm is smaller.
+      const line = Math.max(menu * 0.82 + 3.4 * place.unit, 8 * place.unit + 4), height = middle + Math.tan(Math.atan(((1 - (2 * line) / h) * tall) / 2 / far) - 0.05) * (camera.position.z - DEPTH) + Math.sin(0.05) * far
       arm.root.position.set(0, height, DEPTH)
       arm.root.scale.setScalar(Math.min(1, Math.max(0.6, (height - TOP) / 15.4)))
       arm.fit(((place.half * 2) / arm.root.scale.x) * 1.12)

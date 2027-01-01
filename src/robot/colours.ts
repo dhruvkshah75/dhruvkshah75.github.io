@@ -18,10 +18,12 @@ export const blend = (a: string, b: string, t: number) =>
 export function looks(c: Colours): Record<string, Look> {
   const type = { most: 14, display: "expanded 780 SIZE 'Hubot Sans'", text: "560 SIZE 'Hubot Sans'" }
   const look = { ...type, ground: c.forest, ink: c.mist, soft: c.moss, pop: c.glow, paper: c.mist, word: c.mist }
+  // Where there are screens and windows, their frames are dark, and so is what is on them.
+  const framed = { ...look, ink: c.ink }
   return {
-    taskflow: look, latentzip: look, oxidrop: look, cfast: look, droptray: look, pageparse: look,
+    taskflow: look, latentzip: look, oxidrop: framed, cfast: look, droptray: framed, pageparse: look,
     // What is on the map is drawn on light paper.
-    groundtruth: { ...look, ink: c.ink, soft: blend(c.violet, c.mist, 0.6), pop: c.violet },
+    groundtruth: { ...framed, soft: blend(c.violet, c.mist, 0.6), pop: c.violet },
   }
 }
 
