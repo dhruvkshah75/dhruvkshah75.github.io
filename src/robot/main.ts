@@ -37,7 +37,7 @@ const { pages } = createPages({
     nav.style.setProperty('--down', link ? '1' : '0')
     if (link) {
       nav.style.setProperty('--at', `${link.offsetLeft}px`)
-      nav.style.setProperty('--wide', String(link.offsetWidth))
+      nav.style.setProperty('--wide', `${link.offsetWidth}px`)
     }
   },
 })
@@ -50,38 +50,37 @@ names.prepend(bar)
 const point = (e: Event) => {
   const row = (e.target as Element).closest?.<HTMLElement>('.names > li:not(.bar)')
   if (!row) return
-  // It opens where it is first needed, and only then starts to travel.
+  // It shows where it is first needed, and only then starts to travel.
   if (!names.classList.contains('is-on')) {
-    names.style.setProperty('--y', `${row.offsetTop + row.offsetHeight / 2}px`)
+    bar.style.transition = 'none'
+    names.style.setProperty('--y', `${row.offsetTop}px`)
     void bar.offsetWidth
+    bar.style.transition = ''
   }
   names.classList.add('is-on')
   names.style.setProperty('--y', `${row.offsetTop}px`)
-  names.style.setProperty('--tall', String(row.offsetHeight))
+  names.style.setProperty('--tall', `${row.offsetHeight}px`)
 }
-const leave = () => {
-  names.classList.remove('is-on')
-  names.style.setProperty('--tall', '0')
-}
+const leave = () => names.classList.remove('is-on')
 names.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') point(e) })
 names.addEventListener('pointerleave', leave)
 names.addEventListener('focusin', point)
 names.addEventListener('focusout', leave)
 
-// The tools on the shelf come up to meet the cursor, the nearest the most.
-const shelf = document.querySelector<HTMLElement>('.shelf')!, tools = [...shelf.querySelectorAll<HTMLElement>('li')]
+// The logos of the tools come up to meet the cursor, the nearest the most.
+const stack = document.querySelector<HTMLElement>('.stack')!, tools = [...stack.querySelectorAll<HTMLElement>('li')]
 let near = 0
-shelf.addEventListener('pointermove', (e) => {
+stack.addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse' || calm) return
   cancelAnimationFrame(near)
   near = requestAnimationFrame(() => {
     for (const tool of tools) {
-      const box = tool.getBoundingClientRect(), far = Math.hypot(e.clientX - box.left - box.width * 0.2, e.clientY - box.top - box.height * 0.4)
-      tool.style.setProperty('--near', Math.max(0, 1 - far / 150).toFixed(3))
+      const box = tool.getBoundingClientRect(), far = Math.hypot(e.clientX - box.left - box.height / 2, e.clientY - box.top - box.height / 2)
+      tool.style.setProperty('--near', Math.max(0, 1 - far / 130).toFixed(3))
     }
   })
 })
-shelf.addEventListener('pointerleave', () => {
+stack.addEventListener('pointerleave', () => {
   cancelAnimationFrame(near)
   for (const tool of tools) tool.style.setProperty('--near', '0')
 })

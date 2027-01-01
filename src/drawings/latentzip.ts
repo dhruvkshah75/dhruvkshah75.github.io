@@ -30,9 +30,11 @@ function paint(look: Look, w: number, h: number) {
     g.fill()
   }
   g.fillStyle = look.paper
-  g.fillRect(0, 0, w, h)
   g.beginPath()
-  g.rect(rim, rim, w - rim * 2, h - rim * 2)
+  g.roundRect(0, 0, w, h, rim * 2)
+  g.fill()
+  g.beginPath()
+  g.roundRect(rim, rim, w - rim * 2, h - rim * 2, rim)
   g.clip()
   g.fillStyle = look.soft
   g.fillRect(0, 0, w, h)
@@ -135,7 +137,9 @@ export const latentzip = (): Drawing => {
         g.setLineDash([em * 0.55, em * 0.45])
         g.lineWidth = Math.max(2, em * 0.13)
         g.strokeStyle = look.soft
-        g.strokeRect(x0 + 2, y0 + 2, W - 4, H - 4)
+        g.beginPath()
+        g.roundRect(x0 + 2, y0 + 2, W - 4, H - 4, em * 0.8)
+        g.stroke()
         g.setLineDash([])
         g.globalAlpha = 1
       }

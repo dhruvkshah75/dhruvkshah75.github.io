@@ -83,10 +83,19 @@ export function paint(body: HTMLElement, g: CanvasRenderingContext2D, scale: num
         g.fillStyle = style.borderBottomColor
         g.fillRect(x, y + box.height - border, box.width, border)
       }
+      // A drawing does not go beyond the round corners of its card.
+      const cut = el !== body && style.overflowX === 'clip'
+      if (cut) {
+        g.save()
+        g.beginPath()
+        g.roundRect(x, y, box.width, box.height, parseFloat(style.borderTopLeftRadius) || 0)
+        g.clip()
+      }
       for (const child of el.childNodes) {
         if (child instanceof Text) words(child, style)
         else if (child instanceof Element) visit(child)
       }
+      if (cut) g.restore()
     }
     g.globalAlpha = before
   }

@@ -1,6 +1,6 @@
 import { about, contactLead, contactTitle, experience, person, projects, projectsLead, projectsTitle, slogan } from '../shared/content.ts'
 import { SHOWS } from '../shared/shows.ts'
-import { built, drawing, footer, head, link, menu, profileLinks, section, shelf } from '../shared/html.ts'
+import { built, drawing, footer, head, link, menu, profileLinks, section, stack } from '../shared/html.ts'
 
 /** The change that leads to each project. It acts out what the project does. */
 const CHANGE: Record<string, string> = { taskflow: 'queue', latentzip: 'zip', oxidrop: 'waves', groundtruth: 'lens', cfast: 'race', droptray: 'pick', pageparse: 'scan' }
@@ -8,7 +8,7 @@ const CHANGE: Record<string, string> = { taskflow: 'queue', latentzip: 'zip', ox
 const strong = (text: string) => about.key.reduce((t, words) => t.replace(words, '<strong>$&</strong>'), text)
 
 const job = ({ kind, title, place, text }: (typeof experience)['work']) => `
-        <article class="job">
+        <article class="panel job">
           <p class="kind">${kind}</p>
           <h3>${title}</h3>
           <p class="place">${place}</p>
@@ -33,12 +33,12 @@ ${section({
 })}
 ${section({
   id: 'about', change: 'eye', cls: 'about',
-  html: `${head('about', about.title, about.lead)}
-      <div class="text">
+  html: `
+      <div class="copy">${head('about', about.title, about.lead)}
         ${about.body.map((p) => `<p>${strong(p)}</p>`).join('\n        ')}
       </div>
       <div class="panel">
-        ${shelf(about.stack)}
+        ${stack(about.stack)}
       </div>`,
 })}
 ${section({
@@ -70,7 +70,7 @@ ${projects
 ${section({
   id: 'experience', change: 'sort', cls: 'experience',
   html: `${head('experience', experience.title, experience.lead)}
-      <div class="panel jobs">${job(experience.work)}${job(experience.education)}
+      <div class="jobs">${job(experience.work)}${job(experience.education)}
       </div>`,
 })}
 ${section({

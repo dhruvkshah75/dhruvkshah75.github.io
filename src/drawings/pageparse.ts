@@ -20,13 +20,13 @@ export const pageparse = (): Drawing => {
   let left = { x: 0, y: 0 }, right = { x: 0, y: 0 }, s = 0, high = 0, down = false
   return {
     fit({ w, h, em }) {
-      down = h > w * 1.25
-      // One above the other, both stay clear of the menu and of the names below them.
-      const top = clamp(h * 0.11, 70, 110), room = h - top - em * 5.5
-      s = down ? Math.min(w * 0.52, room / 2.72) : Math.min(w * 0.42, h * 0.58)
+      down = h > w * 1.1
+      // One above the other, both stay clear of the names below them.
+      const top = clamp(h * 0.07, 24, 70), room = h - top - em * 5.5
+      s = down ? Math.min(w * 0.52, room / 2.72) : Math.min(w * 0.385, h * 0.58)
       high = s * 1.3
-      left = down ? { x: w * 0.33, y: top + high * 0.53 } : { x: w * 0.25, y: h * 0.46 }
-      right = down ? { x: w * 0.64, y: top + room - high * 0.5 } : { x: w * 0.74, y: h * 0.46 }
+      left = down ? { x: w * 0.33, y: top + high * 0.53 } : { x: w * 0.265, y: h * 0.46 }
+      right = down ? { x: w * 0.64, y: top + room - high * 0.5 } : { x: w * 0.735, y: h * 0.46 }
     },
     draw(paper: Paper, time) {
       const { look, em, p } = paper, t = time % LOOP, g = p.drawingContext as CanvasRenderingContext2D

@@ -6,9 +6,9 @@ import { logos } from './logos.ts'
 export const link = ({ label, href }: { label: string; href: string }, cls = 'link', of = '') =>
   `<a class="${cls}" href="${href}"${of && ` aria-label="${label}, ${of}"`}${href.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${label}</a>`
 
-/** The tech stack as one long shelf: a group for each kind of tool. `--n` is how many stand side by side, two deep where there are more. */
-export const shelf = (groups: { label: string; items: string[] }[]) => `<dl class="shelf">
-        ${groups.map(({ label, items }) => `<div style="--n:${items.length > 3 ? Math.ceil(items.length / 2) : items.length}"><dt>${label}</dt><dd><ul>${items.map((i) => `<li><svg viewBox="${logos[i].box}" aria-hidden="true"><path d="${logos[i].path}"/></svg>${i}</li>`).join('')}</ul></dd></div>`).join('\n        ')}
+/** The tech stack: a group for each kind of tool, with everything lined up in the same columns. */
+export const stack = (groups: { label: string; items: string[] }[]) => `<dl class="stack">
+        ${groups.map(({ label, items }) => `<div><dt>${label}</dt><dd><ul>${items.map((i) => `<li><svg viewBox="${logos[i].box}" aria-hidden="true"><path d="${logos[i].path}"/></svg>${i}</li>`).join('')}</ul></dd></div>`).join('\n        ')}
       </dl>`
 
 /** What a project is made with, as one plain line. */
