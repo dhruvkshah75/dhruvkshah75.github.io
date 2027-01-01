@@ -63,6 +63,8 @@ npm run dev
 | `src/drawings/` | The project drawings |
 | `scripts/` | Makes the robot and the arm, `src/robot/robot.bin` and `arm.bin` (Python with Blender) |
 
+This branch also has a small panel, `src/robot/schemes.ts` and `schemes.css`, to try six colour sets on the running site. The set that is chosen moves into `style.css`, and both files go.
+
 An earlier version of the site, with a robot arm that puts the letters of the name back up, is on the branch `claude/builder`.
 
 Every push to `main` builds the site and publishes it to GitHub Pages.
