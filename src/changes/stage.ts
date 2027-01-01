@@ -32,7 +32,7 @@ export interface Plan {
   make(kit: Kit): Change
   /** How long it takes when it runs by itself. */
   seconds: number
-  /** When the page underneath may be exchanged, because nothing of it can be seen. */
+  /** When the next page takes over: the menu then belongs to it, and the page under the stage is exchanged. Half way, if nothing is said. */
   swap?: number
   /** In between there is nothing but the ground at the top, where the menu is. */
   bare?: boolean
@@ -56,7 +56,8 @@ const KEPT = 4
 
 interface Picture {
   page: Page
-  end: boolean
+  /** How far down the page was scrolled. */
+  down: number
   g: CanvasRenderingContext2D
   texture: CanvasTexture
   /** What the drawing on it was like: see `state`. Empty while there is no picture yet. */
@@ -64,8 +65,9 @@ interface Picture {
   used: number
 }
 
-/** Changes whenever a drawing on the page has run since, or has only now been put there. */
-const state = (body: HTMLElement) => [...body.querySelectorAll<HTMLElement>('[data-sketch]')].map((el) => `${el.childElementCount} ${el.dataset.runs ?? 0}`).join() || 'still'
+/** Tells whether a picture of the page is still right: a drawing that runs is a different one every time, and one that stands still is as it was after so many runs. */
+const state = (body: HTMLElement) =>
+  [...body.querySelectorAll<HTMLElement>('[data-sketch]')].map(({ childElementCount, dataset }) => `${childElementCount} ${dataset.on === 'true' ? performance.now() : dataset.runs}`).join() || 'still'
 
 export type Stage = ReturnType<typeof createStage>
 
@@ -78,7 +80,7 @@ export function createStage(plans: Record<string, Plan>, colours: Colours, aroun
   const camera = new PerspectiveCamera(40, 1, 1, 10), shared = share(around, colours)
   document.body.append(canvas)
 
-  let w = 0, h = 0, scale = 1, count = 0, lost = false
+  let w = 0, h = 0, fine = 0, scale = 1, count = 0, lost = false
   let pictures: Picture[] = []
   const made = new Map<string, Change>()
   /** Which change is on, between which pages. */
@@ -86,9 +88,10 @@ export function createStage(plans: Record<string, Plan>, colours: Colours, aroun
 
   function resize() {
     const width = canvas.clientWidth, height = canvas.clientHeight
-    if (width === w && height === h) return
+    if (width === w && height === h && fine === devicePixelRatio) return
     w = width
     h = height
+    fine = devicePixelRatio
     scale = Math.min(2, devicePixelRatio, Math.sqrt(DOTS / (w * h)))
     ratio = scale
     renderer.setPixelRatio(ratio)
@@ -102,19 +105,22 @@ export function createStage(plans: Record<string, Plan>, colours: Colours, aroun
     shared.dots.value = scale
     for (const change of made.values()) change.dispose?.()
     made.clear()
-    for (const p of pictures) p.texture.dispose()
+    for (const p of pictures) {
+      p.texture.dispose()
+      p.g.canvas.width = 0
+    }
     pictures = []
     now = ''
   }
 
-  /** The picture of a page: how it looks when one comes to it, or when one leaves it at its end. */
-  function picture(page: Page, end: boolean) {
+  /** The picture of a page, scrolled down by so many pixels. */
+  function picture(page: Page, down: number) {
     const body = page.el.querySelector<HTMLElement>('.body')!, long = body.offsetHeight - h
-    if (long < 8) end = false
-    let p = pictures.find((p) => p.page === page && p.end === end)
+    down = long < 8 ? 0 : Math.round(Math.min(long, Math.max(0, down)))
+    let p = pictures.find((p) => p.page === page && p.down === down)
     if (!p) {
       p = pictures.length < KEPT ? undefined : pictures.reduce((a, b) => (a.used < b.used ? a : b))
-      if (p) Object.assign(p, { page, end, as: '' })
+      if (p) Object.assign(p, { page, down, as: '' })
       else {
         const sheet = document.createElement('canvas')
         sheet.width = Math.round(w * scale)
@@ -126,7 +132,7 @@ export function createStage(plans: Record<string, Plan>, colours: Colours, aroun
         texture.minFilter = LinearMipmapLinearFilter
         texture.magFilter = LinearFilter
         texture.anisotropy = 8
-        p = { page, end, g: sheet.getContext('2d')!, texture, as: '', used: 0 }
+        p = { page, down, g: sheet.getContext('2d')!, texture, as: '', used: 0 }
         pictures.push(p)
       }
     }
@@ -134,7 +140,7 @@ export function createStage(plans: Record<string, Plan>, colours: Colours, aroun
     // The robot never stands still for long.
     const as = page.index ? state(body) : String(count)
     if (p.as !== as) {
-      paint(body, p.g, scale, end ? long : 0, getComputedStyle(page.el).getPropertyValue('--bg'), live)
+      paint(body, p.g, scale, down, getComputedStyle(page.el).getPropertyValue('--bg'), live)
       p.texture.needsUpdate = true
       p.as = as
     }
@@ -181,15 +187,18 @@ export function createStage(plans: Record<string, Plan>, colours: Colours, aroun
   return {
     canvas,
     get lost() { return lost },
-    /** Draws the change `name` from one page to another at `t`, and shows it. */
-    draw(name: string, from: Page, to: Page, t: number) {
+    /**
+     * Draws the change `name` from one page to another at `t`, and shows it. As a rule one leaves a page at its end and
+     * comes to the next at its beginning; `left` and `right` are how far down one is if that is not so.
+     */
+    draw(name: string, from: Page, to: Page, t: number, left = Infinity, right = 0) {
       resize()
       const key = `${name} ${from.index} ${to.index}`
       if (key !== now) {
         now = key
         before = 0
-        if (!plans[name].live) shared.a.value = picture(from, true)
-        shared.b.value = picture(to, false)
+        if (!plans[name].live) shared.a.value = picture(from, left)
+        shared.b.value = picture(to, right)
       }
       camera.position.set(0, 0, shared.far.value)
       camera.rotation.set(0, 0, 0)
@@ -210,8 +219,8 @@ export function createStage(plans: Record<string, Plan>, colours: Colours, aroun
     async prepare(name: string, from: Page, to: Page) {
       resize()
       if (now || lost) return
-      if (!plans[name].live) shared.a.value = picture(from, true)
-      shared.b.value = picture(to, false)
+      if (!plans[name].live) shared.a.value = picture(from, Infinity)
+      shared.b.value = picture(to, 0)
       await renderer.compileAsync(change(name, to).scene, camera)
       if (now || lost) return
       if (shared.a.value) renderer.initTexture(shared.a.value)

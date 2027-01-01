@@ -72,7 +72,7 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
   const state = { rise: 0, blink: 0, joy: 0, power: 1, cover: 0 }
   /** How far one has flown into its eye, and what the camera has to know for that. */
   let dive = 0
-  const view = { w: 1, h: 1, middle: 0, far: 1, parts: [] as { el: HTMLElement; x: number; y: number }[] }, home = new Vector3(), from_ = new Vector3(), aimed = new Vector3()
+  const view = { w: 1, h: 1, middle: 0, far: 1, parts: [] as { el: HTMLElement; x: number; y: number }[] }, home = new Vector3(), toward = new Vector3(), aimed = new Vector3()
   /** Where the middle of the head is on the page, how many pixels a centimetre has, and half the width of the page. */
   const place = { x: 0, y: 0, unit: 10, half: 50 }
   let busy = 0, spin = 0, seen = -1e9, shown = false
@@ -115,16 +115,16 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
     Object.assign(view, { w, h, middle, far })
     if (dive) {
       // What is beside the robot is scaled with it.
-      const page_ = page.getBoundingClientRect()
+      const sheet = page.getBoundingClientRect()
       view.parts = [name, rest, page.querySelector<HTMLElement>('.intro')!].map((el) => {
         const { left, top } = el.getBoundingClientRect()
-        return { el, x: place.x - left + page_.left, y: place.y - top + page_.top }
+        return { el, x: place.x - left + sheet.left, y: place.y - top + sheet.top }
       })
     }
     aim()
     if (arm && wide) {
       // The track runs just below the menu, with room for the motor above it. Where there is less room under it, the arm is smaller.
-      const line = Math.max(menu * 0.82 + 3.4 * place.unit, 8 * place.unit + 4), height = middle + Math.tan(Math.atan(((1 - (2 * line) / h) * tall) / 2 / far) - 0.05) * (camera.position.z - DEPTH) + Math.sin(0.05) * far
+      const line = Math.max(menu * 0.82 + 3.4 * place.unit, 8 * place.unit + 4), height = middle + Math.tan(Math.atan(((1 - (2 * line) / h) * tall) / 2 / far) - 0.05) * (home.z - DEPTH) + Math.sin(0.05) * far
       arm.root.position.set(0, height, DEPTH)
       arm.root.scale.setScalar(Math.min(1, Math.max(0.6, (height - TOP) / 15.4)))
       arm.fit(((place.half * 2) / arm.root.scale.x) * 1.12)
@@ -143,8 +143,8 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
     } else {
       // At the end its eye covers the whole screen. On the way everything grows at the same rate.
       const first = home.distanceTo(LIGHT), last = closest(w, h) / Math.tan((camera.fov * Math.PI) / 360), away = first * (last / first) ** dive
-      from_.copy(home).sub(LIGHT).normalize().lerp(FRONT, dive).normalize()
-      camera.position.copy(LIGHT).addScaledVector(from_, away)
+      toward.copy(home).sub(LIGHT).normalize().lerp(FRONT, dive).normalize()
+      camera.position.copy(LIGHT).addScaledVector(toward, away)
       camera.lookAt(aimed.set(0, middle, 0).sub(LIGHT).multiplyScalar(((1 - dive) * away) / first).add(LIGHT))
       camera.near = Math.max(0.3, away - 30)
       camera.far = away + 60
@@ -392,9 +392,9 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
 
   /** See Hero.dive. */
   function flyTo(share: number) {
-    const was_ = dive
+    const began = !dive !== !share
     dive = share
-    if (!was_ !== !dive) {
+    if (began) {
       layout()
       if (!dive && !parked) park()
     } else aim()

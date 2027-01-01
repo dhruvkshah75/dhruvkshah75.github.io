@@ -29,7 +29,7 @@ interface Measured extends Page {
 
 /** Draws the changes. See src/changes/stage.ts. */
 interface Stage {
-  draw(name: string, from: Page, to: Page, t: number): void
+  draw(name: string, from: Page, to: Page, t: number, left?: number, right?: number): void
   rest(): void
   prepare(name: string, from: Page, to: Page): Promise<void>
   forget(): void
@@ -39,7 +39,7 @@ interface Stage {
 interface Options {
   /** Without it, or when it breaks down, each page is uncovered from below. */
   stage: Stage | null
-  /** How long each change takes when it runs by itself, when the page under it may be exchanged, and whether the ground is bare in between. */
+  /** How long each change takes when it runs by itself, when the next page takes over, and whether the ground is bare in between. */
   plans: Record<string, { seconds: number; swap?: number; bare?: boolean }>
   /** Called whenever what can be seen of the pages changes. `still` is true while no change is going on. */
   move?(pages: readonly Page[], still: boolean): void
@@ -115,10 +115,11 @@ export function createPages({ stage, plans, move, arrive }: Options) {
   /** A change that plays from one page straight to another, whatever lies between them. */
   let far: { run: ReturnType<typeof animate>; land(): void } | null = null
 
-  /** Draws a change. Where the ground is bare the menu has to be dark. */
-  function draw(name: string, from: Page, to: Page, t: number) {
-    stage!.draw(name, from, to, t)
+  /** Draws a change. Where the ground is bare the menu has to be dark, and it has no bar behind it. */
+  function draw(name: string, from: Page, to: Page, t: number, left?: number, right?: number) {
+    stage!.draw(name, from, to, t, left, right)
     root.classList.toggle('is-bare', !!plans[name].bare && t > 0.2 && t < 0.8)
+    root.classList.remove('is-deep')
   }
   function clear() {
     stage?.rest()
@@ -143,11 +144,11 @@ export function createPages({ stage, plans, move, arrive }: Options) {
       if (!onStage && p === half) p.el.style.setProperty('--open', String(p.open))
     }
     let on = 0
-    for (const p of pages) if (p.open >= 0.5) on = p.index
+    for (const p of pages) if (p.open >= swap(p)) on = p.index
     setCurrent(on)
-    // Scrolled inside a page that is longer than the screen. The way to the next page does not count.
-    root.classList.toggle('is-deep', Math.min(at, pages[on + 1]?.from ?? at) > pages[on].from + (on ? pages[on].run : 0) + 6)
     const still = !half && !far
+    // Scrolled inside a page that is longer than the screen
+    root.classList.toggle('is-deep', still && at > pages[on].from + (on ? pages[on].run : 0) + 6)
     move?.(pages, still)
     if (still) prepare()
   }
@@ -157,13 +158,13 @@ export function createPages({ stage, plans, move, arrive }: Options) {
   function prepare() {
     if (!stage || ready === current) return
     clearTimeout(idle)
-    // On the first page the arm is still at work then, and has to run smoothly.
     idle = setTimeout(async () => {
       const here = pages[current], next = pages[current + 1]
       ready = current
       await document.fonts.ready
       if (next && pages[current] === here) await stage.prepare(next.change, here, next)
       if (here.index && pages[current] === here) await stage.prepare(here.change, pages[here.index - 1], here)
+      // On the first page this waits until the arm is done, which has to run smoothly.
     }, current ? 260 : Math.max(260, 5600 - performance.now()))
   }
 
@@ -322,7 +323,8 @@ export function createPages({ stage, plans, move, arrive }: Options) {
     }
     // To the start it is the way to the second page, backwards.
     const back = !index, from = back ? to : pages[current], next = back ? pages[current] : to, name = back ? pages[1].change : to.change
-    const at = { t: 0 }
+    // One may be in the middle of a page that is longer than the screen.
+    const down = scrollY - rest(pages[current]), at = { t: 0 }
     let landed = false
     const land = () => {
       if (landed) return
@@ -331,7 +333,7 @@ export function createPages({ stage, plans, move, arrive }: Options) {
       settle()
       look()
     }
-    const play = () => draw(name, from, next, back ? 1 - at.t : at.t)
+    const play = () => (back ? draw(name, from, next, 1 - at.t, 0, down) : draw(name, from, next, at.t, down))
     far = {
       land: () => {
         far = null
@@ -341,7 +343,7 @@ export function createPages({ stage, plans, move, arrive }: Options) {
         t: 1, ease: glideEase, duration: plans[name].seconds * 1000,
         onUpdate: () => {
           play()
-          if (back ? 1 - at.t < swap(pages[1]) + 0.1 : at.t > 0.7) land()
+          if (back ? 1 - at.t < swap(pages[1]) + 0.1 : at.t >= swap(to)) land()
         },
         onComplete: () => {
           far = null
@@ -375,6 +377,13 @@ export function createPages({ stage, plans, move, arrive }: Options) {
     return { pages: pages as readonly Page[], jump: (i: number) => pages[i].stop.scrollIntoView() }
   }
 
+  // The address says which page to be on. If the browser went back to an old scroll position as well, it would come last
+  // and win, for example when somebody reloads before everything is there.
+  try {
+    history.scrollRestoration = 'manual'
+  } catch {
+    // A frame may forbid it.
+  }
   measure()
   const start = find(location.hash)
   const open = () => {

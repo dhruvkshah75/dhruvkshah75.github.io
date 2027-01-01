@@ -37,5 +37,5 @@ export const makePlans = (hero: () => Hero | undefined, shade: Shade, colours: C
   /** A merge sort */
   sort: { make: sort, seconds: 2.5, bare: true },
   /** A paper plane */
-  plane: { make: plane, seconds: 2.5 },
+  plane: { make: plane, seconds: 2.5, swap: 0.22 },
 })

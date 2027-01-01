@@ -67,8 +67,9 @@ const fragment = /* glsl */ `${shine}
 const shadow = /* glsl */ `
   attribute vec2 on;
   void main() {
+    // Just behind the sheet, or the two would flicker while it still lies flat
     float z = max(position.z, 0.);
-    gl_Position = projectionMatrix * viewMatrix * vec4(position.x + z * .3, position.y - z * .42, 0., 1.);
+    gl_Position = projectionMatrix * viewMatrix * vec4(position.x + z * .3, position.y - z * .42, -3., 1.);
   }`
 
 export function plane({ w, h, far, shared }: Kit): Change {
