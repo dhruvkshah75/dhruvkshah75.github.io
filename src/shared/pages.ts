@@ -6,6 +6,7 @@
 // scrolling makes it faster, and to scroll back turns it around. When nothing scrolls, nothing here runs.
 import { animate, cubicBezier } from 'animejs'
 import { createGestures } from './gesture.ts'
+import { share } from './share.ts'
 
 export interface Page {
   el: HTMLElement
@@ -54,8 +55,6 @@ const NUDGE = 0.03
 const PLAIN = 0.7
 /** Sets off at once and comes in softly, and is even between: every change has its own rhythm. */
 const glideEase = cubicBezier(0.28, 0.22, 0.6, 0.96)
-
-const clamp = (v: number) => Math.min(1, Math.max(0, v))
 
 /** Puts a page's name in the address bar. A frame may forbid that, and then the site works without it. */
 function address(id: string, add: boolean) {
@@ -129,7 +128,7 @@ export function createPages({ stage, plans, move, arrive }: Options) {
 
   /** Puts every page where the given scroll position says. */
   function place(at: number) {
-    for (const p of pages) if (p.index) p.open = clamp((at - p.from) / p.run)
+    for (const p of pages) if (p.index) p.open = share(at - p.from, p.run)
     for (const p of pages) p.covered = pages[p.index + 1]?.open ?? 0
     const half = pages.find((p) => p.index && p.open > 0 && p.open < 1), onStage = drawn()
     if (!far) {
@@ -236,8 +235,8 @@ export function createPages({ stage, plans, move, arrive }: Options) {
   function finish() {
     if (glide || far || touch.matches) return
     for (const p of pages) {
-      const open = p.index ? (scrollY - p.from) / p.run : 0
-      if (open <= 0.002 || open >= 0.998) continue
+      const open = p.index ? share(scrollY - p.from, p.run) : 0
+      if (!open || open === 1) continue
       const on = way > 0 ? open > NUDGE : open > 1 - NUDGE
       slide(on ? p.from + p.run : p.from, seconds(p) * 1000 * Math.max(0.3, on ? 1 - open : open) ** 0.7)
     }
