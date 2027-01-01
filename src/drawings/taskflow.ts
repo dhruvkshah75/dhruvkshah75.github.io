@@ -177,7 +177,7 @@ export const taskflow = (): Drawing => {
         task(paper, mix(desks[1].x, end[0], k), mix(top, end[1], k) - Math.sin(k * Math.PI) * body * 0.6, mix(card, size, k), -k * Math.PI * 2)
       }
 
-      write(paper, WORDS.find(([until]) => t < until)![1], look.ink, left, line, Math.min(em * 1.9, paper.w * 0.085), 'left', 'display')
+      write(paper, WORDS.find(([until]) => t < until)![1], look.word, left, line, Math.min(em * 1.9, paper.w * 0.085), 'left', 'display')
     },
   }
 }

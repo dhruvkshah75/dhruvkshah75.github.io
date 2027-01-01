@@ -1,12 +1,15 @@
 /* How the sections of the site are stacked. Colours and type are in src/robot/style.css.
 
    Without the class "paged" (no JavaScript, or a visitor who asked for less motion) this is a plain page:
-   one section under the other. With it, each section is held in place while the next one opens over it.
+   one section under the other. With it, each section is held in place while it changes into the next one.
 
-   One section, from the scroll position where it starts to open:
-     run    100lvh   it is pinned while its cut plays
-     h      100lvh+  it is open; anything taller than the screen scrolls by
-     after  100lvh   it is pinned again while the next one opens                                               */
+   One section, from the scroll position where it starts to come:
+     run    100lvh   the one before it changes into it
+     h      100lvh+  it is there; anything taller than the screen scrolls by
+     after  100lvh   it is held again while it changes into the next one
+
+   The change itself is drawn on one canvas above all sections (src/changes). Where that is not possible, the next
+   section is simply uncovered from below. */
 
 *, *::before, *::after { box-sizing: border-box }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent }
@@ -18,17 +21,14 @@ a { color: inherit }
 a, button { touch-action: manipulation }
 canvas, svg { display: block }
 /* p5 stops a finger from scrolling the page on its canvas. The drawings are only to look at. */
-[data-sketch] canvas { pointer-events: none; touch-action: auto !important }
-[data-sketch] { position: absolute; inset: 0 }
-.show { position: relative }
+[data-sketch] canvas { pointer-events: none; touch-action: auto !important; position: absolute; inset: 0; width: 100% !important; height: 100% !important }
 /* Everything that keeps moving can be stopped. */
-.pause { position: absolute; right: .75rem; bottom: .6rem; padding: .5rem .75rem; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; line-height: 1.3; cursor: pointer; opacity: .75; transition: opacity .2s }
+.pause { position: absolute; z-index: 1; right: .75rem; bottom: .6rem; padding: .5rem .75rem; border: 0; background: none; color: inherit; font: inherit; font-weight: 560; line-height: 1.3; cursor: pointer; opacity: .75; transition: opacity .2s }
 .pause:hover, .pause:focus-visible { opacity: 1; text-decoration: underline; text-underline-offset: .25em }
 html:not(.paged) .pause { display: none }
 
-.page { position: relative; background: var(--bg); color: var(--ink) }
+.page { position: relative; background: var(--bg); color: var(--fg) }
 .body { position: relative; min-height: 100svh }
-.cut { display: none }
 .stop { position: absolute; inset: 0; pointer-events: none }
 .stop:focus, .stop:focus-visible { outline: none }
 
@@ -41,23 +41,25 @@ html:not(.paged) .pause { display: none }
 .paged .pin { position: sticky; top: 0; min-height: 100lvh; overflow: clip }
 .paged .stop { inset: var(--run) 0 auto; height: max(var(--h, 0px), 100lvh); scroll-snap-align: start; scroll-snap-stop: always }
 
-.paged .is-open .pin, .paged .page:first-child .pin { background: var(--bg) }
-.paged .cut { display: block; position: absolute; inset: 0; overflow: clip; contain: strict }
-.paged .is-open .cut, .paged .is-gone .cut { visibility: hidden }
-.paged .body { opacity: 0; transition: opacity .13s }
-.paged .is-in .body { opacity: 1; pointer-events: auto; transition: none }
+/* Only what can be seen is painted. The rest stays there for the keyboard and for screen readers. */
+.paged .body { opacity: 0 }
+.paged .is-in .pin { background: var(--bg) }
+.paged .is-in .body { opacity: 1; pointer-events: auto }
+/* Without the canvas: uncovered from below. --open goes from 0 to 1. */
+.paged .is-half .pin { clip-path: inset(calc((1 - var(--open)) * 100%) 0 0) }
+
+/* The canvas on which one page changes into the next */
+.changes { position: fixed; z-index: 9; left: 0; top: 0; width: 100%; height: 100lvh; pointer-events: none; visibility: hidden }
+.changes.is-on { visibility: visible }
 
 /* The menu. Without JavaScript it stays with the first page, as nothing could change its colour. */
-.top { position: fixed; z-index: 10; inset: 0 0 auto; color: var(--nav); transition: color .2s }
+.top { position: fixed; z-index: 10; inset: 0 0 auto }
 /* What scrolls by under the menu on a long page does not show through it. */
-.top::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--nav-bg); opacity: 0; transition: opacity .2s }
+.top::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--bar); opacity: 0; transition: opacity .2s }
 .is-deep .top::before { opacity: 1 }
 html:not(.js) .top { position: absolute }
-.skip { position: fixed; z-index: 11; left: 1rem; top: 1rem; padding: .6rem 1rem; background: var(--nav); color: var(--nav-bg); transform: translateY(-300%) }
+.skip { position: fixed; z-index: 11; left: 1rem; top: 1rem; padding: .6rem 1rem; background: var(--violet); color: var(--on-violet); transform: translateY(-300%) }
 .skip:focus { transform: none }
-
-/* Going straight to a page: its cut plays over everything but the menu (pages.ts) */
-.over { position: fixed; inset: 0; z-index: 9; overflow: clip; display: block }
 
 @media print {
   .top { display: none }

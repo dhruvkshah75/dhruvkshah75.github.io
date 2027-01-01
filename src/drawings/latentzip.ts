@@ -225,7 +225,7 @@ export const latentzip = (): Drawing => {
         write(paper, '−53%', look.ink, jars[2].x, mix(level, low, 0.5), jw * 0.29, 'center', 'display')
         g.globalAlpha = 1
       }
-      write(paper, WORDS.find(([until]) => t < until)![1], look.ink, left, line, Math.min(em * 1.9, paper.w * 0.085), 'left', 'display')
+      write(paper, WORDS.find(([until]) => t < until)![1], look.word, left, line, Math.min(em * 1.9, paper.w * 0.085), 'left', 'display')
     },
   }
 }

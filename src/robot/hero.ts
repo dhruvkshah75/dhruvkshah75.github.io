@@ -1,20 +1,24 @@
 // The start page. On a wide screen an arm brings the robot, sets it down between the two names, and folds up beside it;
 // on a tall one the robot comes up by itself. Then it looks at the cursor, lifts its faceplate when the cursor is on its
-// head, and is glad about a click. The page holds still, and draws nothing, whenever the robot does.
+// head, and is glad about a click. The page holds still, and draws nothing, whenever the robot does. On the way to the
+// next page one flies into its eye (see src/changes/eye.ts).
 import { animate, createTimeline } from 'animejs'
-import { PerspectiveCamera, Scene } from 'three'
+import { PerspectiveCamera, Scene, Vector3 } from 'three'
 import { createLoop, createRenderer, gentle } from '../shared/render.ts'
 import { createArm, type Arm, type Hold, type Link } from './arm.ts'
-import type { Colours } from './colours.ts'
 import { loadParts, type Group } from './model.ts'
 import { createRobot } from './robot.ts'
-import { createShade } from './shade.ts'
+import type { Shade } from './shade.ts'
 import file from './robot.bin?url'
 import armFile from './arm.bin?url'
 
 export interface Hero {
+  /** How much of the change to the next page is done. */
   cover(share: number): void
-  paint(colours: Colours): void
+  /** Flies into its eye, 0 to 1, and returns where the light in the middle of it is on the page, and how far the lights are apart. */
+  dive(share: number): { x: number; y: number; pitch: number }
+  /** Paints the robot onto a picture of the page. */
+  copy(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): boolean
 }
 
 /** The width of the robot's shoulders and head, and how much of it a tall screen shows, in centimetres. */
@@ -25,6 +29,18 @@ const SCALE = 0.0907
 const ROOM = '(min-aspect-ratio: 105/100) and (min-width: 48rem) and (min-height: 32rem)'
 /** Where the cups take hold, above the middle of the head, and how far in front of it the arm hangs. */
 const TOP = 9, DEPTH = 2.6
+/** The light of its eye that one flies into, and how far the lights are apart. The same number is in shade.ts. */
+const LIGHT = new Vector3(3.42, 0.18, 10.26), NET = 0.36
+/** How much of the eye, in centimetres from its middle to the upper edge of the screen, one sees at the end of the flight: nothing but lights. */
+const closest = (w: number, h: number) => Math.min(1.6, (1.15 * h) / w)
+/** How far its lights are apart then, in pixels. */
+export const pitch = (w: number, h: number) => (NET * h) / 2 / closest(w, h)
+
+let armParts: ReturnType<typeof loadParts<Link>> | undefined
+/** The arm is used twice: here, and on the way to one of the projects (src/changes/pick.ts). */
+export const loadArm = () => (armParts ??= loadParts<Link>(armFile))
+
+const FRONT = new Vector3(0, 0, 1), ORIGIN = new Vector3()
 
 class Spring {
   value = 0
@@ -45,15 +61,18 @@ class Spring {
   }
 }
 
-export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElement, colours: Colours, calm: boolean): Promise<Hero> {
-  const room = matchMedia(ROOM), shade = createShade(colours), { shared } = shade
-  const loadArm = () => loadParts<Link>(armFile).then((parts) => createArm(parts, shade))
-  const [parts, early] = await Promise.all([loadParts<Group>(file), room.matches ? loadArm() : null])
+export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElement, shade: Shade, calm: boolean): Promise<Hero> {
+  const room = matchMedia(ROOM), { shared } = shade
+  const makeArm = () => loadArm().then((parts) => createArm(parts, shade))
+  const [parts, early] = await Promise.all([loadParts<Group>(file), room.matches ? makeArm() : null])
   const robot = createRobot(parts, shade), { root } = robot
   const renderer = createRenderer(canvas, gentle), scene = new Scene().add(root), camera = new PerspectiveCamera(18, 1, 4, 60)
   const page = canvas.parentElement!, name = page.querySelector<HTMLElement>('.name')!, words = [...name.querySelectorAll<HTMLElement>('b')]
   const turn = new Spring(46, 11), tilt = new Spring(46, 11), gazeX = new Spring(160, 22), gazeY = new Spring(160, 22), lift = new Spring(62, 12.5)
   const state = { rise: 0, blink: 0, joy: 0, power: 1, cover: 0 }
+  /** How far one has flown into its eye, and what the camera has to know for that. */
+  let dive = 0
+  const view = { w: 1, h: 1, middle: 0, far: 1, parts: [] as { el: HTMLElement; x: number; y: number }[] }, home = new Vector3(), from_ = new Vector3(), aimed = new Vector3()
   /** Where the middle of the head is on the page, how many pixels a centimetre has, and half the width of the page. */
   const place = { x: 0, y: 0, unit: 10, half: 50 }
   let busy = 0, spin = 0, seen = -1e9, shown = false
@@ -71,7 +90,8 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
   }
   if (early) addArm(early)
 
-  function layout(whole = at_work) {
+  function layout(whole = at_work || dive > 0) {
+    for (const { el } of view.parts) el.style.transform = ''
     const w = page.clientWidth, h = page.clientHeight, box = name.getBoundingClientRect(), top = box.top - page.getBoundingClientRect().top
     const wide = getComputedStyle(name).display === 'grid', menu = document.querySelector('.top')?.clientHeight ?? 80
     if (wide) {
@@ -85,19 +105,23 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
     place.half = w / 2 / place.unit
     // The canvas is no larger than the robot, unless the arm is at work.
     const from = whole ? 0 : Math.max(0, Math.round(place.x - SHOULDERS * place.unit)), to = whole ? w : Math.min(w, Math.round(place.x + SHOULDERS * place.unit))
-    const end = wide ? h : Math.round(top + box.height * 0.2)
+    const end = wide || dive ? h : Math.round(top + box.height * 0.2)
     // While it is carried in, the robot passes before the words as well.
-    canvas.style.cssText = `left:${from}px;width:${to - from}px;height:${end}px;z-index:${whole ? 3 : 1}`
+    canvas.style.cssText = `left:${from}px;width:${to - from}px;height:${end}px;z-index:${whole ? 3 : 1}${dive ? ';mask-image:none' : ''}`
     renderer.setSize(to - from, end, false)
     const tall = h / place.unit, far = tall / 2 / Math.tan((camera.fov * Math.PI) / 360), middle = (place.y - h / 2) / place.unit
     camera.setViewOffset(w, h, from, 0, to - from, end)
     camera.aspect = w / h
-    camera.position.set(0, middle + Math.sin(0.05) * far, Math.cos(0.05) * far)
-    camera.lookAt(0, middle, 0)
-    camera.near = far - 36
-    camera.far = far + 40
-    camera.updateProjectionMatrix()
-    shared.eye.value.copy(camera.position)
+    Object.assign(view, { w, h, middle, far })
+    if (dive) {
+      // What is beside the robot is scaled with it.
+      const page_ = page.getBoundingClientRect()
+      view.parts = [name, rest, page.querySelector<HTMLElement>('.intro')!].map((el) => {
+        const { left, top } = el.getBoundingClientRect()
+        return { el, x: place.x - left + page_.left, y: place.y - top + page_.top }
+      })
+    }
+    aim()
     if (arm && wide) {
       // The track runs just below the menu. Where there is less room under it, the arm is smaller.
       const line = menu * 0.82 + 3.4 * place.unit, height = middle + Math.tan(Math.atan(((1 - (2 * line) / h) * tall) / 2 / far) - 0.05) * (camera.position.z - DEPTH) + Math.sin(0.05) * far
@@ -105,6 +129,35 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
       arm.root.scale.setScalar(Math.min(1, Math.max(0.6, (height - TOP) / 15.4)))
       arm.fit(((place.half * 2) / arm.root.scale.x) * 1.12)
     }
+  }
+
+  /** Puts the camera in its place: in front of the robot, or somewhere on the way into its eye. */
+  function aim() {
+    const { w, h, middle, far } = view
+    home.set(0, middle + Math.sin(0.05) * far, Math.cos(0.05) * far)
+    if (!dive) {
+      camera.position.copy(home)
+      camera.lookAt(0, middle, 0)
+      camera.near = far - 36
+      camera.far = far + 40
+    } else {
+      // At the end its eye covers the whole screen. On the way everything grows at the same rate.
+      const first = home.distanceTo(LIGHT), last = closest(w, h) / Math.tan((camera.fov * Math.PI) / 360), away = first * (last / first) ** dive
+      from_.copy(home).sub(LIGHT).normalize().lerp(FRONT, dive).normalize()
+      camera.position.copy(LIGHT).addScaledVector(from_, away)
+      camera.lookAt(aimed.set(0, middle, 0).sub(LIGHT).multiplyScalar(((1 - dive) * away) / first).add(LIGHT))
+      camera.near = Math.max(0.3, away - 30)
+      camera.far = away + 60
+    }
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    shared.eye.value.copy(camera.position)
+  }
+  /** Where a point of the scene is on the page. */
+  const spot = (at: Vector3) => {
+    aimed.copy(at).applyMatrix4(camera.matrixWorldInverse)
+    const k = view.h / 2 / Math.tan((camera.fov * Math.PI) / 360) / -aimed.z
+    return { x: view.w / 2 + aimed.x * k, y: view.h / 2 - aimed.y * k, k }
   }
 
   /** The two holds that matter: when it sets the robot down, and at rest above the first name. */
@@ -121,14 +174,17 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
       // The fan keeps turning, unless that is a lot of work for the machine.
       if (!gentle) moving += lift.goal
     }
-    robot.look(turn.value, tilt.value + state.cover * 0.2, gentle ? 0 : 0.16)
-    robot.gaze(gazeX.value, gazeY.value)
-    shared.blink.value = state.blink
-    shared.joy.value = state.joy
-    shared.power.value = shared.heart.value = state.power
-    robot.lift(up < 0.004 && !lift.goal ? 0 : up)
+    // Whoever comes that close gets its full attention.
+    const own = 1 - Math.min(1, dive * 2.6) ** 2
+    robot.look(turn.value * own, tilt.value * own, gentle ? 0 : 0.16)
+    robot.gaze(gazeX.value * own, gazeY.value * own)
+    shared.blink.value = state.blink * own
+    shared.joy.value = state.joy * own
+    shared.power.value = shared.heart.value = Math.max(state.power, 1 - own)
+    shared.close.value = Math.max(0, dive - 0.5) * 2
+    robot.lift(up < 0.004 && !lift.goal ? 0 : up * own)
     robot.spin(spin)
-    root.position.set(0, state.rise - state.cover * 9, 0)
+    root.position.set(0, state.rise * own, 0)
     root.rotation.set(0, 0, 0)
     if (arm && at_work) {
       const hand = arm.set(hold)
@@ -139,8 +195,8 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
         was = hand.x
         speed = now
         sway.run(dt)
-        root.rotation.set(0, (0.1 - hold.turn) * 0.12, sway.value)
-        root.position.set(hand.x + Math.sin(sway.value) * TOP, hand.y - Math.cos(sway.value) * TOP, hand.z + 0.5)
+        root.rotation.set(0, (0.1 - hold.turn) * 0.12 * own, sway.value * own)
+        root.position.set(hand.x + Math.sin(sway.value) * TOP, hand.y - Math.cos(sway.value) * TOP, hand.z + 0.5).multiplyScalar(own)
       }
     }
     return busy > 0 || moving > 0.004
@@ -168,9 +224,11 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
   }
 
   /** The arm has nothing more to do: one sharp picture of it stays behind the robot, and from now on only the robot is drawn. */
+  let parked = true
   function park() {
     at_work = held = false
-    if (!arm) return
+    parked = !dive
+    if (!arm || dive) return
     const fits = room.matches, ratio = renderer.getPixelRatio()
     rest.hidden = !fits
     if (fits) {
@@ -326,25 +384,48 @@ export async function createHero(canvas: HTMLCanvasElement, rest: HTMLCanvasElem
     else {
       layout()
       park()
-      if (!arm && room.matches) loadArm().then((made) => { addArm(made); park(); loop.still(); wake() })
+      if (!arm && room.matches) makeArm().then((made) => { addArm(made); park(); loop.still(); wake() })
     }
     loop.still()
     wake()
   }).observe(page)
 
+  /** See Hero.dive. */
+  function flyTo(share: number) {
+    const was_ = dive
+    dive = share
+    if (!was_ !== !dive) {
+      layout()
+      if (!dive && !parked) park()
+    } else aim()
+    step(performance.now(), 0.016)
+    drawn = ''
+    draw()
+    const at = spot(ORIGIN)
+    for (const { el, x, y } of view.parts) {
+      el.style.transformOrigin = `${x}px ${y}px`
+      el.style.transform = dive ? `translate(${at.x - place.x}px, ${at.y - place.y}px) scale(${at.k / place.unit})` : ''
+    }
+    const light = spot(LIGHT)
+    return { x: light.x, y: light.y, pitch: light.k * NET }
+  }
+
   return {
-    paint(colours) {
-      shade.paint(colours)
-      if (!at_work) park()
+    dive: flyTo,
+    copy(g, x, y, w, h) {
+      // What is on the canvas is only sure to be there until the browser shows it.
       drawn = ''
-      if (state.cover < 1) loop.still()
-      wake()
+      draw()
+      g.drawImage(canvas, x, y, w, h)
+      return true
     },
     cover(share) {
       loop.turn(share < 1)
       if (share === state.cover) return
       state.cover = share
-      if (share > 0.3) lift.goal = 0
+      if (share > 0.02) lift.goal = 0
+      // Back at the start, or past it: everything is as it was.
+      if (share === 0 && dive) flyTo(0)
       if (share < 1) wake()
     },
   }

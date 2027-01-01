@@ -39,7 +39,7 @@ export interface Hold {
 
 export type Arm = ReturnType<typeof createArm>
 
-export function createArm(parts: Record<Link, Part>, { live, hose }: Shade) {
+export function createArm(parts: Record<Link, Part>, { live, hose }: Pick<Shade, 'live' | 'hose'>) {
   const power = { value: 0 }, flank = new Vector3()
   const root = new Group(), ride = new Group()
   const solid = (name: Link, parent: Object3D) => {

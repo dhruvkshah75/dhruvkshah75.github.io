@@ -9,6 +9,8 @@ import { gentle } from '../shared/render.ts'
 export interface Look {
   /** What is behind the drawing, its strongest colour, a quieter one, the one that breaks out, and a light one. */
   ground: string; ink: string; soft: string; pop: string; paper: string
+  /** What is written straight on the ground. */
+  word: string
   /** The most a corner is rounded, in pixels. */
   most: number
   display: string; text: string

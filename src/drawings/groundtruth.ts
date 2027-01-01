@@ -183,7 +183,7 @@ export const groundtruth = (): Drawing => {
       block(paper, look.ink, here.x + ex, y + ey, size * 0.42)
       p.pop()
 
-      write(paper, WORDS.find(([until]) => t < until)![1], look.ink, left, line, Math.min(em * 1.9, paper.w * 0.085), 'left', 'display')
+      write(paper, WORDS.find(([until]) => t < until)![1], look.word, left, line, Math.min(em * 1.9, paper.w * 0.085), 'left', 'display')
     },
   }
 }

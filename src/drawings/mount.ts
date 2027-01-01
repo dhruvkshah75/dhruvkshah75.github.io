@@ -15,7 +15,8 @@ export function mountDrawings(look: (slug: string) => Look, calm: boolean) {
     for (const b of buttons) b.textContent = stopped ? 'Play' : 'Pause'
     update()
   })
-  return (pages: readonly Page[]) => {
+  /** `still` is false while one page changes into another. What is on them then keeps still as well. */
+  return (pages: readonly Page[], still: boolean) => {
     const seen = pages.filter((p) => p.open > 0 && p.covered < 1).map((p) => p.index)
     for (const { holder, page } of holders) {
       const p = pages.find((p) => p.el === page)!, slug = holder.dataset.sketch!
@@ -25,7 +26,7 @@ export function mountDrawings(look: (slug: string) => Look, calm: boolean) {
         const { make, still } = drawings[slug]
         running.set(holder, show(holder, make, look(slug), calm ? still : 0))
       }
-      const on = p.open > 0.6 && p.covered < 0.5
+      const on = still && p.in && p.open >= 1
       if (holder.dataset.on !== String(on)) {
         holder.dataset.on = String(on)
         update()

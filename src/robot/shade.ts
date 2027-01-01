@@ -90,7 +90,7 @@ const fragment = /* glsl */ `
   uniform sampler2D around;
   uniform vec3 eye, glow[2]; // the light of its eyes, and that in their middle
   uniform vec2 gaze;
-  uniform float part, blink, joy, power, screen, heart;
+  uniform float part, blink, joy, power, screen, heart, close;
   varying vec3 vNormal, vAt, vLocal, vLight, vColour, vShine;
   varying float vOpen, vPaint;
 
@@ -129,7 +129,7 @@ const fragment = /* glsl */ `
         float d = shape(p), e = fwidth(d), in_ = 1. - smoothstep(-e, e, d);
         vec2 cell = abs(fract(vLocal.xy / .36) - .5);
         float net = smoothstep(.40, .5, max(cell.x, cell.y)) * (1. - smoothstep(.05, .16, fwidth(vLocal.x)));
-        vec3 bright = mix(glow[0], glow[1], smoothstep(-.2, -1.2, d)) * (1. - net * .3);
+        vec3 bright = mix(glow[0], glow[1], smoothstep(-.2, -1.2, d)) * (1. - net * (.3 + .6 * close));
         float halo = exp(-max(d, 0.) * 1.5) * .2 * (1. - in_) * mix(1., smoothstep(-.6, .9, p.y), joy);
         c += (glow[0] * .8 * halo + bright * in_) * screen;
       }
@@ -207,12 +207,12 @@ export type Shade = ReturnType<typeof createShade>
 export function createShade(colours: Colours) {
   const shared = {
     around: { value: null as Texture | null }, sky: { value: [] as Vector3[] }, glow: { value: [] as readonly Color[] }, air: { value: new Color() }, stripe: { value: new Color() }, eye: { value: new Vector3() }, pose: { value: new Vector3() }, pivot: { value: NECK },
-    gaze: { value: new Vector2() }, blink: { value: 0 }, joy: { value: 0 }, power: { value: 1 }, screen: { value: 1 }, heart: { value: 1 },
+    gaze: { value: new Vector2() }, blink: { value: 0 }, joy: { value: 0 }, power: { value: 1 }, screen: { value: 1 }, heart: { value: 1 }, close: { value: 0 },
     colours: { value: [] as Color[] }, shine: { value: [] as Vector3[] },
   }
   /** Gives everything its colour, and the page around it, which shows in its paint. */
   function paint(c: Colours) {
-    const all = paints(c), page = new Color(c.light), { picture, sky } = surroundings(c.light)
+    const all = paints(c), page = new Color(c.mist), { picture, sky } = surroundings(c.mist)
     shared.colours.value = all.map(([colour, , , , bright = 1]) => new Color(colour).multiplyScalar(bright))
     shared.shine.value = all.map(([, strong, blurred, metal]) => new Vector3(strong, blurred, metal))
     shared.glow.value = glow(c)
@@ -231,14 +231,14 @@ export function createShade(colours: Colours) {
       vertexShader: vertex, fragmentShader: fragment, side,
       uniforms: { ...shared, unit: { value: unit }, side: { value: mirror }, part: { value: part }, live: { value: 0 } },
     }),
-    /** For a part of the arm. `power` is how bright its lamp is. */
-    live: (unit: number, power: { value: number }) => new ShaderMaterial({
+    /** For a part of the arm. `power` is how bright its lamp is, and `eye` where it is seen from. */
+    live: (unit: number, power: { value: number }, eye = shared.eye) => new ShaderMaterial({
       vertexShader: vertex, fragmentShader: fragment,
-      uniforms: { ...shared, power, unit: { value: unit }, side: { value: 1 }, part: { value: 2 }, live: { value: 1 } },
+      uniforms: { ...shared, eye, power, unit: { value: unit }, side: { value: 1 }, part: { value: 2 }, live: { value: 1 } },
     }),
-    hose: (paint: number, radius: number, flank: Vector3, pull: Vector2[]) => new ShaderMaterial({
+    hose: (paint: number, radius: number, flank: Vector3, pull: Vector2[], eye = shared.eye) => new ShaderMaterial({
       vertexShader: hose, fragmentShader: fragment,
-      uniforms: { ...shared, part: { value: 2 }, paint: { value: paint }, radius: { value: radius }, size: { value: 1 }, pull: { value: [...pull, ...Array.from({ length: PLACES - pull.length }, () => new Vector2())] }, spans: { value: pull.length - 1 }, flank: { value: flank }, place: { value: Array.from({ length: PLACES }, () => new Vector3()) }, way: { value: Array.from({ length: PLACES }, () => new Vector3()) } },
+      uniforms: { ...shared, eye, part: { value: 2 }, paint: { value: paint }, radius: { value: radius }, size: { value: 1 }, pull: { value: [...pull, ...Array.from({ length: PLACES - pull.length }, () => new Vector2())] }, spans: { value: pull.length - 1 }, flank: { value: flank }, place: { value: Array.from({ length: PLACES }, () => new Vector3()) }, way: { value: Array.from({ length: PLACES }, () => new Vector3()) } },
     }),
   }
 }
