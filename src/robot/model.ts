@@ -1,4 +1,4 @@
-// Reads robot.bin, which scripts/robot.py writes. Unpacked, it is
+// Reads robot.bin and arm.bin, which scripts/robot.py and scripts/arm.py write. Unpacked, each is
 //
 //   uint32  length of the JSON that follows
 //   JSON    [{ name, unit, vertices, indices }]
@@ -16,12 +16,12 @@ export interface Part {
   unit: number
 }
 
-export async function loadRobot(url: string) {
+export async function loadParts<Name extends string>(url: string) {
   const response = await fetch(url)
   if (!response.ok || !response.body) throw new Error(`${url}: ${response.status}`)
   const data = await new Response(response.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(), length = new DataView(data).getUint32(0, true)
-  const groups: { name: Group; unit: number; vertices: number; indices: number }[] = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, length)))
-  const parts = {} as Record<Group, Part>, bytes = new Uint8Array(data)
+  const groups: { name: Name; unit: number; vertices: number; indices: number }[] = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, length)))
+  const parts = {} as Record<Name, Part>, bytes = new Uint8Array(data)
   let at = 4 + length
   const plane = (n: number) => bytes.subarray(at, (at += n))
   for (const { name, unit, vertices: n, indices } of groups) {

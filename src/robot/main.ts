@@ -37,7 +37,7 @@ const { pages } = createPages({
   },
 })
 
-createHero(document.querySelector<HTMLCanvasElement>('.scene')!, palette, calm)
+createHero(document.querySelector<HTMLCanvasElement>('.scene')!, document.querySelector<HTMLCanvasElement>('.rest')!, palette, calm)
   .then((made) => {
     hero = made
     hero.cover(pages[0].covered)

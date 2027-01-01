@@ -2,7 +2,7 @@
 import { Color } from 'three'
 import type { Look } from '../drawings/kit.ts'
 
-const NAMES = ['main', 'mid', 'tint', 'light', 'pale', 'dark', 'spark', 'eye'] as const
+const NAMES = ['main', 'mid', 'tint', 'light', 'pale', 'dark', 'spark', 'eye', 'shell', 'panel', 'stripe', 'trim', 'arm'] as const
 export type Colours = Record<(typeof NAMES)[number], string>
 
 export function colours(): Colours {
@@ -20,27 +20,29 @@ export function looks(c: Colours): Record<string, Look> {
   const main = { ...type, ground: c.main, ink: c.pale, soft: c.mid, paper: c.light }, tint = { ...type, ground: c.tint, ink: c.main, soft: blend(c.tint, c.main, 0.3), paper: c.pale }
   return {
     taskflow: main, latentzip: tint, cfast: main, droptray: tint,
-    oxidrop: { ...type, ground: c.mid, ink: c.pale, soft: blend(c.mid, c.light, 0.24), paper: c.light },
+    oxidrop: { ...type, ground: c.arm, ink: c.dark, soft: blend(c.arm, c.pale, 0.4), pop: c.main, paper: c.pale },
     groundtruth: { ...type, ground: c.spark, ink: c.dark, soft: blend(c.spark, c.pale, 0.36), pop: c.light, paper: c.pale },
     pageparse: { ...main, paper: c.pale },
   }
 }
 
-/** The paints of the robot, in the order of scripts/robot.py: colour, how strongly it shines, how blurred that is, and whether it is metal. */
-export function paints(c: Colours): [string, number, number, number][] {
-  const night = blend(c.dark, '#000000', 0.45)
+/** The paints of the robot and the arm, in the order of scripts/robot.py and arm.py: colour, how strongly it shines, how blurred that is, whether it is metal (1) or
+ *  brushed metal (a little less), and how much brighter it is made, so that a strong colour stays one in the shade. */
+export function paints(c: Colours): [colour: string, strong: number, blurred: number, metal: number, bright?: number][] {
   return [
-    [c.main, 1, 0.7, 0], // shell
-    [c.pale, 0.8, 1, 0], // panels
-    [c.spark, 0.9, 1, 0], // trim
-    [blend(c.dark, c.main, 0.2), 0.35, 2.6, 0], // dark
-    [night, 0.25, 4, 0], // rubber
+    [c.shell, 1, 0.7, 0],
+    [c.panel, 0.8, 1, 0],
+    [c.trim, 0.9, 1, 0, 1.3],
+    [blend(c.dark, c.main, 0.2), 0.45, 2.6, 0], // dark
+    [blend(c.dark, c.main, 0.06), 0.3, 4, 0], // rubber
     [blend(c.light, '#d4d4d4', 0.6), 1, 2, 1], // steel
     [blend(c.spark, '#ffd9b0', 0.4), 1, 2.6, 1], // copper
-    [blend(c.dark, '#000000', 0.62), 1.15, 0.2, 0], // glass
+    [blend(c.dark, '#000000', 0.45), 1.15, 0.2, 0], // glass
     [blend(c.main, c.dark, 0.35), 0.2, 3, 0], // board
     [c.spark, 0, 0, 0], // glow
     [blend(c.dark, '#000000', 0.62), 1.3, 0.2, 0], // lens
+    [c.arm, 0.95, 0.8, 0, 1.1],
+    [blend(c.light, '#f2f2f4', 0.72), 1, 3.4, 0.6], // brushed steel
   ]
 }
 

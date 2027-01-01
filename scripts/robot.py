@@ -496,7 +496,7 @@ def thinned(bpy, mesh):
 
 
 def split(v, f, n, shape, long):
-    """Halves edges that are too long; the new points are moved onto the shape."""
+    """Halves edges that are too long. If there is a shape, the new points are moved onto it."""
     e = np.sort(np.stack([f, np.roll(f, -1, 1)], -1).reshape(-1, 2), 1)
     edges, which = np.unique(e, axis=0, return_inverse=True)
     which = which.reshape(-1, 3)
@@ -506,13 +506,15 @@ def split(v, f, n, shape, long):
     new = np.full(len(edges), -1)
     new[cut] = len(v) + np.arange(cut.sum())
     m = v[edges[cut]].mean(1).astype(np.float32)
-    middle = m[:, 0] < 1e-6
-    for _ in range(2):
+    g = n[edges[cut]].mean(1)
+    if shape:
+        middle = m[:, 0] < 1e-6
+        for _ in range(2):
+            g = slope(shape, m)
+            m = m - g / np.maximum((g * g).sum(1), .04)[:, None] * np.clip(shape(m), -.1, .1)[:, None]
+            m[middle, 0] = 0
         g = slope(shape, m)
-        m = m - g / np.maximum((g * g).sum(1), .04)[:, None] * np.clip(shape(m), -.1, .1)[:, None]
-        m[middle, 0] = 0
-    g = slope(shape, m)
-    g[middle, 0] = 0
+        g[middle, 0] = 0
     g /= np.maximum(np.linalg.norm(g, axis=1), 1e-6)[:, None]
     out = []
     for (a, b, c), (x, y, z) in zip(f, new[which]):
@@ -614,10 +616,10 @@ def calmer(parts, light):
     return out
 
 
-def write(path, half, light):
-    """The layout is explained in src/robot/model.ts, which reads it."""
-    names, head, planes = list(PAINT), [], []
-    for k in GROUPS:
+def write(path, half, light, names=tuple(PAINT)):
+    """The layout is explained in src/robot/model.ts, which reads it. `names` are the paints, in the order of colours.ts."""
+    head, planes = [], []
+    for k in half:
         v, f, n = merge([m for _, m in half[k]])
         paint = np.concatenate([np.full(len(m[0]), names.index(p)) for p, m in half[k]])
         # Points in the order in which the triangles use them, so that neighbours in the file are neighbours in space

@@ -6,7 +6,7 @@ import { drawing, footer, built, ending, link, menu, profileLinks, section, stac
 const LOOK: Record<string, { tone: string; cut: string }> = {
   taskflow: { tone: 'pale on-main', cut: 'right' },
   latentzip: { tone: 'main on-tint', cut: 'left' },
-  oxidrop: { tone: 'light on-mid', cut: 'right' },
+  oxidrop: { tone: 'light on-arm', cut: 'right' },
   groundtruth: { tone: 'main on-spark', cut: 'left' },
   cfast: { tone: 'tint on-main', cut: 'right' },
   droptray: { tone: 'main on-tint', cut: 'left' },
@@ -31,6 +31,7 @@ ${section({
   id: 'home', tone: 'light', cls: 'hero', label: `${person.name}, ${person.role}`,
   html: `
       <h1 class="name" translate="no"><span><b>Dhruv</b></span> <span><b>Shah</b></span></h1>
+      <canvas class="rest" aria-hidden="true" hidden></canvas>
       <canvas class="scene" aria-hidden="true"></canvas>
       <div class="intro">
         <p class="role">${person.role}</p>

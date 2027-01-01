@@ -1,19 +1,26 @@
-/* Stone and graphite belong together, and yellow stands out from both. Everything on the site, the robot and the drawings
-   included, takes its colours from this one list (see colours.ts). */
+/* Two colours of one family take turns on the pages, a light one and a deep one. A third and a fourth are quite different
+   and bring the contrast: the third marks what matters on every page, the fourth is the arm. Everything on the site, the
+   robot and the drawings included, takes its colours from this one list (see colours.ts). */
 @import '@fontsource-variable/commissioner/full.css';
 @import '../shared/pages.css';
 
 :root {
-  --main: #26262a; /* graphite: names, screens, the dark pages, and the robot's shell */
-  --mid: #4b4b52; /* a little lighter, to go with it */
-  --tint: #d0cfc9;
-  --light: #e6e5e1; /* stone: the start page */
-  --pale: #f7f6f3; /* text on graphite, the lightest pages, and the robot's panels */
-  --dark: #151517; /* text */
-  --spark: #ffcb1f; /* the third */
-  --spark-light: #e5a900; /* the third, for small marks on a light page */
-  --spark-text: #ffde73; /* the third, for text on graphite */
-  --eye: #ffc22e; /* the light of the robot's eyes */
+  --main: #603cb8; /* the deep one: names, screens, every second page, and the robot's shell */
+  --mid: #8367df; /* a little lighter, to go with it */
+  --tint: #c0b2f8;
+  --light: #ded6fc; /* the light one: the start page */
+  --pale: #f6f4ff; /* text on the deep one, the lightest pages, and the robot's panels */
+  --dark: #281752; /* text */
+  --spark: #fea844; /* the third */
+  --spark-light: #e28b10; /* the third, for small marks on a light page */
+  --spark-text: #fec07f; /* the third, for text on the deep one */
+  --arm: #32c2b9; /* the fourth: the arm that brings the robot, and one screen */
+  /* The robot: its shell, the panels on it, the stripe over its head, rings and aerials, and the light of its eyes */
+  --shell: var(--main);
+  --panel: var(--pale);
+  --stripe: var(--pale);
+  --trim: var(--spark);
+  --eye: #ffb66a;
   --side: max(clamp(1.25rem, 4.2vw, 4.5rem), env(safe-area-inset-left), env(safe-area-inset-right));
   --menu: calc(5rem + env(safe-area-inset-top));
   --nav: var(--dark);
@@ -30,6 +37,7 @@
 .tint { --bg: var(--tint); --ink: var(--dark); --mark: var(--spark-light) }
 .main { --bg: var(--main); --ink: var(--pale); --mark: var(--spark) }
 .page { --edge: var(--spark) }
+.page:nth-child(odd) { --edge: var(--arm) }
 
 /* The plate on a page: its screen, in a colour of its own */
 .on-main { --plate: var(--main); --plate-ink: var(--pale) }
@@ -37,6 +45,7 @@
 .on-light { --plate: var(--light); --plate-ink: var(--dark) }
 .on-mid { --plate: var(--mid); --plate-ink: var(--pale) }
 .on-spark { --plate: var(--spark); --plate-ink: var(--dark) }
+.on-arm { --plate: var(--arm); --plate-ink: var(--dark) }
 
 ::selection { background: var(--spark); color: var(--dark) }
 :focus-visible { outline: 3px solid currentColor; outline-offset: 4px }
@@ -46,7 +55,7 @@ h1, h2, .title, .names strong, .role, .brand, .job h3 { font-variation-settings:
 h2 { font-size: clamp(3rem, 7vw, 8rem) }
 .title { font-size: clamp(3.4rem, 8.6vw, 10rem); margin-left: -.02em }
 .lead { font-size: var(--lead); line-height: 1.32; font-weight: 520; text-wrap: pretty; max-width: 27em }
-h4 { font-size: var(--text); font-weight: 750; line-height: 1.35 }
+h4 { font-size: max(1.17rem, var(--text)); font-weight: 750; line-height: 1.35 }
 p { text-wrap: pretty }
 strong { font-weight: 720 }
 /* The third colour is the spark on every page, never its ground. */
@@ -73,7 +82,10 @@ strong { font-weight: 720 }
 
 /* 1. Start: the robot stands between the two names. --big is the size of the name, and hero.ts makes the robot fit it. */
 .hero { --big: min(11.25vw, 21svh); padding: 0; overflow: clip; cursor: pointer; align-content: end }
-.scene { position: absolute; z-index: 1; pointer-events: none }
+.scene, .rest { position: absolute; z-index: 1; pointer-events: none }
+/* A picture of the arm, once it rests */
+.rest { inset: 0 auto auto 0; width: 100% }
+.rest[hidden] { display: none }
 /* On a squarer screen everything stands lower, so that the page ends before the robot does. */
 .hero .name { position: absolute; inset: max(44.5%, 100% - 3.05 * var(--big)) 0 auto; translate: 0 -50%; display: grid; grid-template-columns: 1fr 1fr; gap: 2.7em; font-size: var(--big); line-height: 1; letter-spacing: -.035em; color: var(--main) }
 /* Each word comes out from behind the head, so it is cut off on that side only. */
@@ -100,7 +112,7 @@ strong { font-weight: 720 }
 .about .copy > p:not(.lead) { max-width: 35em }
 .about .plate { display: grid; align-content: center; padding: clamp(1.25rem, 3vw, 3.25rem) }
 .stack > div + div { margin-top: clamp(.9rem, 2.5vh, 1.7rem); padding-top: clamp(.9rem, 2.5vh, 1.7rem); border-top: 2px solid color-mix(in srgb, var(--pale) 20%, transparent) }
-.stack dt { font-weight: 720; color: var(--tint); margin-bottom: clamp(.5rem, 1.4vh, .85rem) }
+.stack dt { font-weight: 720; color: var(--light); margin-bottom: clamp(.5rem, 1.4vh, .85rem) }
 .stack ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(6.6rem, 30%), 1fr)); gap: clamp(.5rem, 1.5vh, .95rem) .7rem }
 .stack li { display: flex; align-items: center; gap: .5em; font-size: clamp(.84rem, 1.28vw, 1.45rem); font-weight: 650; line-height: 1.2 }
 .stack svg { flex: none; width: 1.6em; height: 1.6em; fill: var(--spark) }
@@ -133,6 +145,7 @@ strong { font-weight: 720 }
 .job { padding: clamp(1.5rem, 4vh, 2.75rem) clamp(1.25rem, 3vw, 3.25rem); display: grid; grid-template-columns: 7.5rem minmax(0, 1.1fr) minmax(0, 1fr); gap: .75rem clamp(1.25rem, 3vw, 3.5rem); align-items: baseline }
 .job:first-child { --plate: var(--main); --plate-ink: var(--pale); margin-right: 4.5vw }
 .job:last-child { --plate: var(--light); margin-left: 4.5vw }
+.job:last-child .kind { background: var(--arm) }
 .job h3 { font-size: clamp(1.8rem, 2.9vw, 3.2rem) }
 .job .kind { justify-self: start; padding: .16em .75em .22em; border-radius: .5em; background: var(--spark); color: var(--dark); font-weight: 720 }
 .job .place { font-size: var(--lead); font-weight: 520; line-height: 1.3; margin-top: .5rem }
@@ -143,7 +156,7 @@ strong { font-weight: 720 }
 .contact h2 { font-size: clamp(3.4rem, 10vw, 11.5rem) }
 /* One colour of the site for each */
 .contact .button { --is: var(--spark); padding: .8em 1.5em .86em; background: var(--is); color: var(--dark); transition: background .4s ease }
-.contact .button:nth-child(2) { --is: var(--tint) }
+.contact .button:nth-child(2) { --is: var(--arm) }
 .contact .button:nth-child(3) { --is: var(--pale) }
 .contact .button:hover, .contact .button:focus-visible { background: color-mix(in srgb, var(--is) 72%, white); color: var(--dark) }
 .foot { padding: 1.15rem 0 calc(1.25rem + env(safe-area-inset-bottom)); border-top: 2px solid color-mix(in srgb, var(--ink) 28%, transparent); display: flex; justify-content: space-between; gap: 1rem; font-weight: 560 }
@@ -159,6 +172,12 @@ strong { font-weight: 720 }
   .job { grid-template-columns: minmax(0, 1fr) }
   .job:first-child { margin-right: 1.25rem }
   .job:last-child { margin-left: 1.25rem }
+}
+/* Where there is room for the arm, everything stands lower (see ROOM in hero.ts). The names are there first and wait for the robot. */
+@media (min-aspect-ratio: 105/100) and (min-width: 48rem) and (min-height: 32rem) {
+  .hero { --big: min(11.25vw, 20svh) }
+  .hero .name { top: max(55%, 100% - 3.05 * var(--big)) }
+  .paged:not(.has-scene, .no-scene) .name b { visibility: visible; animation: none }
 }
 /* A tall screen: the robot stands behind its name */
 @media (max-aspect-ratio: 105/100) {
