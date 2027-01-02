@@ -1,41 +1,54 @@
 # Dhruv Shah, software developer
 
-My portfolio. A robot arm slides in on an overhead track, sets a robot down between the two halves of my name, and folds up beside it. The robot then looks at the cursor. Point at its face, or tap it, and the faceplate lifts to show the electronics behind it.
+My portfolio. Everything in it is drawn like an engraving, with one ink on white paper, and everything is drawn while you look at it. Scroll once on the start page, and it opens between the two halves of my name. A whole city lies behind it.
 
-![A robot arm hangs from a track under the menu. Below it a glossy robot stands between the names Dhruv and Shah](docs/start.jpg)
+![The start page opens between the names Dhruv and Shah. The tallest tower of an engraved city stands in the gap](docs/opening.jpg)
 
-Both are only on the start page, and on phones the robot comes up by itself. After that come plain pages to read, one section at a time.
+Each scroll turns one page, and the way there runs by itself until it has arrived:
+
+- **About**: one tower of the city comes apart into four storeys, one for each part of the tech stack.
+- **Projects**: seven drawings on one page. Point at one and it starts to move, click and it grows until it fills its own page.
+- **Experience**: two towers that are still being built.
+- **Contact**: an empty plot, with a different idea for it every few seconds. The footer lies below. It is reached by normal scrolling, and the city and its bridge rise out of the water there.
 
 | | |
 | --- | --- |
-| ![About, with the tech stack and its logos lined up on a light screen](docs/about.jpg) | ![The groundtruth page: a map under a lens that shows a bridge is missing](docs/project.jpg) |
+| ![The page with all projects: seven small engravings, each in its own colour](docs/projects.jpg) | ![The footer: a suspension bridge in front of the skyline](docs/footer.jpg) |
 
-Each project has a small drawing that acts out what it does. The jars of LatentZip are filled to scale. The times and memory shown for cfast are made up.
+## What the projects show
+
+| Project | Drawing |
+| --- | --- |
+| taskflow | Numbered tasks wait in a queue and go to the next free worker. Long queues start more workers. One worker breaks down, and its task goes back to the front |
+| LatentZip | A neural network makes a photo smaller, layer by layer, until one small block is left, and then builds the same photo again. What the layers show is worked out with real convolutions |
+| oxidrop | Files leave a laptop, fly through the air as paper planes and arrive on a phone |
+| groundtruth | A drone flies over a flat map, and the real land rises behind it. The bridge on the map is not there, so the way is drawn again |
+| cfast | A terminal in which the tests pass one after the other. The times and the memory are made up |
+| droptray | A desktop where files are thrown into a small tray, and dragged out of it into another app |
+| pageparse | A press that turns a crooked scan into a tidy page, and the page into a file |
+
+Between two drawings nothing fades. The lines of the first one leave their places and build the second one.
 
 ## Light on the processor
 
-- Nothing is drawn while nothing moves, and the robot stops once the next page covers it.
-- The start page is one small scene without shadow maps or effects. The light on the robot is worked out beforehand and comes with the model.
-- Once the arm has folded up, a picture of it takes its place, and it costs nothing any more. Phones do not load it at all.
-- Without a graphics card, only the parts of the robot that move are drawn again.
-- A page change is nine columns that move and are not drawn again on the way. Scrolling is the browser's own.
-- The lights behind a page are only drawn while one of them is on.
-- p5.js is only fetched near the projects, and only the drawing in view runs.
+- Nothing is drawn while nothing moves, and a page that nobody touches rests after a minute.
+- There are no pictures or models to download. The drawings are made in the browser in small steps, so the page answers meanwhile. The line under my name grows until they are ready.
+- When it loads, it measures how fast the graphics card is, and draws fewer dots on slow ones.
+- Without a graphics card, every page gets one still drawing. Without WebGL, only the words are shown.
+
+It can be read without JavaScript, by keyboard and with a screen reader. It holds still for people who ask for less motion, and a button pauses what moves.
 
 ## Built with
 
-- [three.js](https://threejs.org) for the robot and the arm
-- [anime.js](https://animejs.com) for the page changes and everything that comes into its place
-- [p5.js](https://p5js.org) for the project drawings
-- Claude 3D Builds for the model of the arm, and [Blender](https://www.blender.org) for the light on both
+- [three.js](https://threejs.org) for the drawings, with custom shaders for the hatching, the outlines and the water
+- [anime.js](https://animejs.com) for the way from one page to the next
+- [Hepta Slab](https://github.com/mjlagattuta/Hepta-Slab) and [Overpass](https://overpassfont.org) for the type
 - [Simple Icons](https://simpleicons.org) for the logos in the tech stack
 - TypeScript and [Vite](https://vite.dev)
 
-It can be read without JavaScript, by keyboard and with a screen reader, and it holds still for people who ask for less motion.
-
 ## Run it yourself
 
-You need Node.js 22.12 or newer.
+You need Node.js 22.18 or newer.
 
 ```bash
 npm install
@@ -49,23 +62,21 @@ npm run dev
 | `npm run preview` | Serves the finished build |
 | `npm test` | Runs the unit tests |
 
+On a machine without a graphics card, add `?full` to the address to see all of the motion anyway.
+
 ## Where things are
 
 | Path | What is in it |
 | --- | --- |
 | `CONTENTS.md`, `src/shared/content.ts` | The words on the site. A test checks that the two agree |
-| `src/robot/page.ts`, `src/robot/style.css` | The pages and how they look. All colours are in one list at the top of `style.css` |
-| `src/robot/grounds.css` | What is behind each page: near-white and near-black fields, and where they meet |
-| `src/robot/entrances.ts`, `src/robot/lights.ts` | What happens when a page has opened, and the lights that follow the cursor |
-| `src/robot/colours.ts` | Hands those colours to the robot and the drawings |
-| `src/robot/hero.ts` | The start page: who comes when, and where everything is |
-| `src/robot/robot.ts`, `src/robot/arm.ts` | The robot and the arm, joint by joint |
-| `src/robot/shade.ts` | How paint, metal and glass look |
-| `src/shared/pages.ts`, `src/shared/pages.css` | How one section opens over the other as you scroll |
-| `src/shared/cuts.ts` | The columns that put up the next page |
-| `src/drawings/` | The project drawings |
-| `scripts/` | Makes the robot and the arm, `src/robot/robot.bin` and `arm.bin` (Python with Blender) |
-
-An earlier version of the site, with a robot arm that puts the letters of the name back up, is on the branch `claude/builder`.
+| `src/shared/inks.ts` | The colour of every page |
+| `src/site/page.ts`, `src/site/style.css` | The pages and how they look |
+| `src/site/deck.ts` | Turns the pages: wheel, touch, keys, links and the back button |
+| `src/site/show.ts` | Which drawing belongs to which page, and the four ways to get from one to the next |
+| `src/site/gate.ts`, `src/site/morph.ts` | The doors with my name on them, and the lines that build the next drawing |
+| `src/things/` | The project drawings |
+| `src/city/` | The city, its bridge, and the three places in it that belong to a page |
+| `src/ink/` | The pen: everything is built from faces and lines in `kit.ts`, and inked by the shaders in `ink.ts` |
+| `scripts/letters.py` | Makes the outlines of the letters for the doors (Python with fonttools) |
 
 Every push to `main` builds the site and publishes it to GitHub Pages.

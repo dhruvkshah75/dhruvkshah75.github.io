@@ -9,9 +9,10 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@fontsource-variable/commissioner": "^6.0.2",
+    "@fontsource-variable/hepta-slab": "^6.0.3",
+    "@fontsource-variable/overpass": "^6.0.2",
+    "@fontsource-variable/overpass-mono": "^6.0.2",
     "animejs": "^5.1.0",
-    "p5": "^2.4.0",
     "three": "^0.188.0"
   },
   "devDependencies": {
