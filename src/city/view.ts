@@ -27,8 +27,8 @@ export interface Region { left: number; right: number; top: number; bottom: numb
 
 /** Everything that a picture depends on, as plain numbers that can be blended. */
 export type Shot = Float64Array
-const EYE = 0, CX = 7, CY = 8, PLACE = 17, HAZE = 21, FOCUS = 23, SIZE = 24
-export const AT = 3, FOV = 6, FRAME = 9, SOFT = 13
+const EYE = 0, CX = 7, CY = 8, HAZE = 21, FOCUS = 23, SIZE = 24
+export const AT = 3, FOV = 6, FRAME = 9, SOFT = 13, PLACE = 17
 
 /** `frame` is where the ink ends: left, right, bottom and top, and how soft each side is. */
 export function shoot(view: View, region: Region, width: number, height: number, frame: readonly number[], soft: readonly number[]): Shot {

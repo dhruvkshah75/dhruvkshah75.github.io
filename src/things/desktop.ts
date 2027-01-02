@@ -156,6 +156,7 @@ export const desktop: MakeThing = () => {
   kh.use({ weight: 1.5, shade: 0.3 }, () => kh.prism(tip, 0, 0.5))
   hand.part(kh, arrow)
   hand.add(arrow)
+  hand.shadowless()
   all.add(hand)
   root.add(flat)
 
@@ -164,29 +165,31 @@ export const desktop: MakeThing = () => {
   const TAKE = [0.9, 2.2, 3.5], DROP: V2 = [WINDOWS[3].x - 14.5 + 7.9, WINDOWS[3].y - 11.5 + 4.7]
   const a = new Vector3(), b = new Vector3()
   function show(time: number) {
-    const now = time % LOOP, open = click((now - 1) / 0.4) - part(now, 10.7, 11.1), over = part(now, 5.4, 6.1) - part(now, 11.3, 12)
-    box.position.set(TRAY.x, TRAY.y - (1 - open) * 34, 6.6)
+    const now = time % LOOP, open = click((now - 1) / 0.4) - part(now, 10.7, 11.1), over = click((now - 5.5) / 0.45) - part(now, 11.3, 11.7)
+    // It comes up from the lower edge of the screen.
+    box.position.set(TRAY.x, TRAY.y - ((1 - open) * TRAY.h) / 2, 6.6)
+    box.scale.y = Math.max(0.001, open)
     tray.visible = open > 0.01
     const taken = [now > TAKE[1] + 0.1, now > TAKE[0] + 0.1, now > TAKE[2] + 0.1, now > 8.55].map((v) => v && now < 11.6)
     windows.forEach((w, i) => {
       // Another app comes to the front, over those that were there. The tray stays on top.
       if (taken[i] !== gone[i]) { gone[i] = taken[i]; w.face.show(gone[i] ? '1' : '0') }
       const up = i === 3 ? over : 0
-      w.at.position.set(w.home[0], w.home[1] - (i === 3 ? (1 - up) * 44 : 0), i === 3 ? 4.6 : 1 + i * 0.95)
+      w.at.position.set(w.home[0], w.home[1], i === 3 ? 4.6 : 1 + i * 0.95)
+      w.at.scale.setScalar(i === 3 ? Math.max(0.001, up) : 1)
       w.s.visible = i !== 3 || up > 0.01
     })
     cards.forEach((c, i) => {
       const t = now - TAKE[i], [fx, fy] = FROM[i], [sx, sy] = SLOT(i), out = i === 1 ? part(now, 7.4, 8.5) : 0
       // Thrown in a bow towards the viewer, turning once around itself
-      const u = ease((t - 0.35) / 0.62), left = part(now, 10.5, 10.9)
+      const u = ease((t - 0.35) / 0.62), left = part(now, 10.45, 10.75)
       a.set(fx + (sx - fx) * u, fy + (sy - fy) * u + Math.sin(u * Math.PI) * 9, 4.4 + Math.sin(u * Math.PI) * 9 + u * 2.7)
       if (out) b.set(sx + (DROP[0] - sx) * out, sy + (DROP[1] - sy) * out + Math.sin(out * Math.PI) * 4, 7.2 + Math.sin(out * Math.PI) * 5 - out * 1.7), a.copy(b)
       c.visible = t > 0 && left < 1
       c.position.copy(a)
-      if (left && !(i === 1)) c.position.y -= left * 30
       c.rotation.set(0, 0, (1 - u) * 0.1 + Math.sin(u * Math.PI) * -0.9 + Math.sin(out * Math.PI) * 0.3)
       const lift = clamp(t / 0.16), land = clamp((t - 0.97) / 0.2)
-      c.scale.setScalar((0.7 + 0.3 * lift) * (1 + Math.sin(land * Math.PI) * 0.1) * (i === 1 && left ? 1 - left : 1))
+      c.scale.setScalar((0.7 + 0.3 * lift) * (1 + Math.sin(land * Math.PI) * 0.1) * (1 - left))
     })
     // The pointer goes to each file, carries it, and lets go.
     const way: [number, V2][] = [[0, [16, -14]], [0.75, FROM[0]], [1.25, FROM[0]], [1.8, [SLOT(0)[0] - 4, SLOT(0)[1] + 4]], [2.1, FROM[1]], [2.55, FROM[1]], [3.1, [SLOT(1)[0] - 4, SLOT(1)[1] + 4]], [3.4, FROM[2]], [3.85, FROM[2]], [4.4, [SLOT(2)[0] - 4, SLOT(2)[1] + 4]], [5.3, [2, -14]], [7.1, SLOT(1)], [7.4, SLOT(1)], [8.5, DROP], [9.2, DROP], [10.4, [16, -14]], [LOOP, [16, -14]]]

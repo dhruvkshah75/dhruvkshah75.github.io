@@ -10,7 +10,7 @@ import { Vector3, type Object3D } from 'three'
 import { ink } from '../ink/ink.ts'
 import type { V3 } from '../ink/kit.ts'
 import { Stage, Structure, type Clip } from '../ink/stage.ts'
-import { aim, AT, between, FOV, FRAME, shoot, SOFT, type Region, type Shot, type View } from '../city/view.ts'
+import { aim, AT, between, FOV, FRAME, PLACE, shoot, SOFT, type Region, type Shot, type View } from '../city/view.ts'
 import { createCity, GROUND_AT, placeAt, type Site } from '../city/world.ts'
 import { plot } from '../city/sites/plot.ts'
 import { stack } from '../city/sites/stack.ts'
@@ -377,7 +377,7 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
   }
 
   // --- Being there ----------------------------------------------------------------------------------------------------------------
-  function rest(index: number, first = false) {
+  function rest(index: number, fresh = false) {
     busy = false
     current = index
     pointed = ''
@@ -401,7 +401,7 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
     }
     if (still) pose(ids[index])
     paint(parts[0], { over: false })
-    if (first && !still) appear()
+    if (fresh && !still) appear()
     else wake()
     scrolled()
   }
@@ -418,6 +418,8 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
   }
 
   // --- On the way -------------------------------------------------------------------------------------------------------------------
+  /** Where there is still enough ink on one side of a picture, from -1 to 1. */
+  const border = (shot: Shot, side: number, inwards: number) => (shot[FRAME + side] + inwards * shot[SOFT + side] * 0.5) * 2 - 1
   /** Takes the lines of a picture as they are now. */
   function take(into: typeof leaving, picture: Part[]) {
     into.count = 0
@@ -426,7 +428,7 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
       aim(stage, p.shot)
       only(p.root)
       const c = p.clip, { width, height } = stage.view
-      const within = c ? { left: (c.x / width) * 2 - 1, right: ((c.x + c.width) / width) * 2 - 1, top: 1 - (c.y / height) * 2, bottom: 1 - ((c.y + c.height) / height) * 2 } : { left: p.shot[9] * 2 - 1, right: 1, bottom: p.shot[11] * 2 - 1, top: 1 }
+      const within = c ? { left: (c.x / width) * 2 - 1, right: ((c.x + c.width) / width) * 2 - 1, top: 1 - (c.y / height) * 2, bottom: 1 - ((c.y + c.height) / height) * 2 } : { left: border(p.shot, 0, 1), right: border(p.shot, 1, -1), bottom: border(p.shot, 2, 1), top: border(p.shot, 3, -1) }
       collect(into, p.root, stage.camera, p.root === city.all ? inkOf(p.id) : p.own[0].own.uInk.value, within)
     }
   }
@@ -474,7 +476,7 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
   function flight(a: Part, b: Part): Trip {
     const far = Math.abs(a.shot[3] - b.shot[3]) / 95, A = inkOf(a.id), B = inkOf(b.id)
     return {
-      seconds: Math.min(1.75, 1.3 + far * 0.1), swap: 0.64,
+      seconds: Math.min(1.75, 1.3 + far * 0.1), swap: 0.68,
       draw(t) {
         const go = ease(t)
         ink.uInk.value.lerpVectors(A, B, soft(t, 0.2, 0.8))
@@ -491,13 +493,16 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
     const toCity = target[0].root === city.all, doors: Part = { id: 'gate', root: gate.root, own: [], shot: doorway, wet: false, sun: 30 }, own = inkOf(target[0].id), start = inkOf('home')
     document.documentElement.classList.add('gate')
     return {
-      seconds: 1.8, swap: back ? 0.93 : 0.72,
+      seconds: 1.8, swap: back ? 0.93 : 0.74,
       draw(t) {
         const u = back ? 1 - t : t
         if (toCity) {
-          const go = ease(span(u, 0.1, 1)), late = soft(u, 0.55, 0.97), p = target[0], shot = between(first, p.shot, go, { up: 5, back: 24, open: 0 })
-          // The border of the ink closes in only after one has passed the doors.
-          for (let i = FRAME; i < shot.length; i++) shot[i] = first[i] + (p.shot[i] - first[i]) * late
+          const go = ease(span(u, 0.1, 1)), side = soft(u, 0.44, 0.78), late = soft(u, 0.5, 0.98), p = target[0], shot = between(first, p.shot, go, { up: 5, back: 24, open: 0 })
+          // Once one has passed the doors the ink closes in: first at the sides, where the words will be, and then around the place.
+          for (let i = FRAME; i < shot.length; i++) shot[i] = first[i] + (p.shot[i] - first[i]) * (i < PLACE ? side : late)
+          shot[PLACE] = p.shot[PLACE]
+          shot[PLACE + 1] = p.shot[PLACE + 1]
+          shot[PLACE + 2] = first[PLACE + 2] * (p.shot[PLACE + 2] / first[PLACE + 2]) ** late
           if (p.id === 'about') tower.apart(snap(span(u, 0.66, 1)))
           ink.uInk.value.lerpVectors(start, own, late)
           // Until the ink closes in one sees the whole city, and nothing in it moves.
@@ -560,9 +565,12 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
   }
 
   resize()
-  // Once, unseen: the graphics card gets everything that it needs, so that the first way does not have to wait for it.
-  for (const p of [...picture(overview), ...picture(ids.indexOf('about'))]) { await step(); paint(p, { over: false }) }
-  if (!exact) measureSpeed()
+  if (!weak) {
+    // The graphics card gets everything that it needs, so that the first way does not have to wait for it.
+    await stage.prepare()
+    for (const p of [...picture(overview), ...picture(ids.indexOf('about'))]) { await step(); paint(p, { over: false }) }
+    if (!exact) measureSpeed()
+  }
   stage.clear()
   made(1)
   return {

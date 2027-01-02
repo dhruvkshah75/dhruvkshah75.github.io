@@ -88,6 +88,11 @@ export class Structure extends Group {
     this.traverse((o) => { if (o instanceof Inked) o.visible = on })
   }
 
+  /** It is drawn as before, but throws no shadow. */
+  shadowless() {
+    this.traverse((o) => { if (o instanceof Inked) o.layers.set(LEAVES) })
+  }
+
   /** Adds the same thing once more, drawn the way this one is. It takes no more memory. */
   share(group: Group, into: Object3D = this) {
     const copy = group.clone()

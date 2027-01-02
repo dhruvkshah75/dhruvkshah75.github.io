@@ -24,8 +24,18 @@ export function collect(into: Strokes, root: Object3D, camera: PerspectiveCamera
     a.applyMatrix4(camera.matrixWorldInverse).multiplyScalar(0.9985).applyMatrix4(camera.projectionMatrix)
     b.applyMatrix4(camera.matrixWorldInverse).multiplyScalar(0.9985).applyMatrix4(camera.projectionMatrix)
     if (a.z > 1 || b.z > 1 || into.count * EACH + EACH > into.data.length) return
-    const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2
-    if (x < within.left || x > within.right || y < within.bottom || y > within.top) return
+    // Only the piece of it that lies within the picture
+    const dx = b.x - a.x, dy = b.y - a.y
+    let s = 0, t = 1
+    for (const [by, room] of [[-dx, a.x - within.left], [dx, within.right - a.x], [-dy, a.y - within.bottom], [dy, within.top - a.y]]) {
+      if (Math.abs(by) < 1e-9) { if (room < 0) return }
+      else if (by < 0) s = Math.max(s, room / by)
+      else t = Math.min(t, room / by)
+    }
+    if (s >= t) return
+    n.copy(a).lerp(b, s)
+    b.copy(m.copy(a).lerp(b, t))
+    a.copy(n)
     into.data.set([a.x, a.y, a.z, b.x, b.y, b.z, w, group], into.count++ * EACH)
   }
   root.traverseVisible((o) => {
