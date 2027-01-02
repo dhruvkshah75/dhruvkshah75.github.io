@@ -1,7 +1,8 @@
 // The name is written on two doors. Closed, they look exactly like the page: the words on them are where the browser has
-// put them, down to the dot. When one scrolls they swing open between the two names, and the city lies behind them.
-import { CanvasTexture, DoubleSide, GLSL3, Group, LinearFilter, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from 'three'
-import { Kit, PLAIN, SOLID, type V2, type V3 } from '../ink/kit.ts'
+// put them, down to the dot. When one scrolls they swing open between the two names, and the city lies behind them. The role
+// below the name lies across both doors, so it is not on them: it fades before they open, see style.css.
+import { Group, Vector3 } from 'three'
+import { Kit, PLAIN, SOLID, type V2 } from '../ink/kit.ts'
 import { Structure } from '../ink/stage.ts'
 import { letters } from './letters.ts'
 
@@ -24,16 +25,13 @@ function rings(path: string): V2[][] {
   return out.map((r) => r.filter((p, i) => { const q = r[(i + 1) % r.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-4 }))
 }
 
-const wordVertex = /* glsl */ `out vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`
-const wordFragment = /* glsl */ `precision highp float; in vec2 vUv; out vec4 color; uniform sampler2D uWord; uniform vec3 uText; void main() { color = vec4(uText, texture(uWord, vUv).a); }`
-
 export interface Eye { x: number; y: number; z: number; fov: number }
 
 export function createGate(name: HTMLElement, text: readonly [number, number, number]) {
   const root = new Group(), doors = [new Group(), new Group()], raised: Group[] = [], made: { free(): void }[] = []
   root.add(...doors)
   root.visible = false
-  const walls: Structure[] = [], rims: Structure[] = [], colour = { value: new Vector3(...text) }
+  const walls: Structure[] = [], rims: Structure[] = [], colour = new Vector3(...text)
 
   /** Where the text of an element starts, and where its line stands. */
   function measure(el: Element) {
@@ -45,9 +43,9 @@ export function createGate(name: HTMLElement, text: readonly [number, number, nu
       range.setStart(node, i)
       range.setEnd(node, i + 1)
       const r = range.getBoundingClientRect()
-      return { letter, x: r.left, base: r.top + up, top: r.top, height: r.height, right: r.right }
+      return { letter, x: r.left, base: r.top + up, top: r.top, right: r.right }
     })
-    return { word, at, size: parseFloat(style.fontSize), font: c.font, spacing: style.letterSpacing, up }
+    return { at, size: parseFloat(style.fontSize) }
   }
 
   function build(eye: Eye, width: number, height: number) {
@@ -55,9 +53,10 @@ export function createGate(name: HTMLElement, text: readonly [number, number, nu
     walls.length = rims.length = raised.length = 0
     for (const d of doors) d.clear()
     const unit = (2 * AWAY * Math.tan((eye.fov * Math.PI) / 360)) / height
-    const words = [...name.querySelectorAll('h1 span')].map(measure), role = [...name.querySelectorAll('.measure span')], roles = role.map(measure)
-    // The doors part in the gap between the two words of the role.
-    const split = (roles[0].at.at(-1)!.right + roles[1].at[0].x) / 2
+    const words = [...name.querySelectorAll('h1 span')].map(measure), roles = [...name.querySelectorAll('.measure span')].map(measure)
+    // The doors part between the two words of the name, or of the role where the name is in two lines.
+    const [a, b] = words[0].at[0].top === words[1].at[0].top ? words : roles
+    const split = (a.at.at(-1)!.right + b.at[0].x) / 2
     const px = (x: number) => (x - width / 2) * unit, py = (y: number) => (height / 2 - y) * unit
     const edges = [px(-width * 0.04), px(split), px(width * 1.04)], all = words.flatMap((w) => w.at.map((l) => ({ ...l, size: w.size })))
     root.position.set(eye.x, eye.y, eye.z - AWAY)
@@ -78,45 +77,15 @@ export function createGate(name: HTMLElement, text: readonly [number, number, nu
         f.use({ mode: SOLID }, () => f.prism(outline, 0, RAISED, { holes, back: false, sides: false }))
         s.use({ shade: -0.06 }, () => s.prism(outline, 0, RAISED - 0.01, { holes, front: false, back: false, soft: 30 }))
       }
-      const { at, size, word, font, up } = roles[side], em = size, w = Math.max(1.5, 0.065 * em)
-      const box = role[side].getBoundingClientRect(), mid = box.top + box.height / 2
-      // The line that measures the name, with its two strokes at the end
-      const end = side ? box.right : box.left, near = side ? at.at(-1)!.right + 0.85 * em : at[0].x - 0.85 * em, z = 0.03
-      const quad = (pts: V3[]) => k2.face(pts), k2 = new Kit()
-      k2.use({ mode: SOLID }, () => {
-        const [a, b] = side ? [near, end] : [end, near], flat = (x0: number, y0: number, x1: number, y1: number) => quad([[x(x0), py(y1), z], [x(x1), py(y1), z], [x(x1), py(y0), z], [x(x0), py(y0), z]])
-        flat(a, mid - w / 2, b, mid + w / 2)
-        flat(end - w / 2, mid - 0.55 * em, end + w / 2, mid + 0.55 * em)
-        const r = 0.36 * em, n = (w / 2) * Math.SQRT1_2
-        quad([[x(end - r + n), py(mid + r + n), z], [x(end + r + n), py(mid - r + n), z], [x(end + r - n), py(mid - r - n), z], [x(end - r - n), py(mid + r - n), z]])
-      })
-      const lines = new Structure()
-      lines.part(k2)
       fronts.part(f)
-      fronts.tint(colour.value)
+      fronts.tint(colour)
       sides.part(s)
-      // The role is written onto the door with the same type.
-      const dots = Math.min(3, devicePixelRatio * 1.5), pad = 4, c = document.createElement('canvas'), wide = at.at(-1)!.right - at[0].x, tall = at[0].height
-      c.width = Math.ceil((wide + pad * 2) * dots)
-      c.height = Math.ceil((tall + pad * 2) * dots)
-      const pen = c.getContext('2d')!
-      pen.scale(dots, dots)
-      pen.font = font
-      pen.fillText(word, pad, pad + up)
-      const map = new CanvasTexture(c)
-      map.minFilter = LinearFilter
-      map.generateMipmaps = false
-      const plane = new PlaneGeometry((c.width / dots) * unit, (c.height / dots) * unit)
-      const ink = new ShaderMaterial({ glslVersion: GLSL3, vertexShader: wordVertex, fragmentShader: wordFragment, uniforms: { uWord: { value: map }, uText: colour }, transparent: true, depthWrite: false, side: DoubleSide })
-      const paper = new Mesh(plane, ink)
-      paper.position.set(x(at[0].x - pad) + ((c.width / dots) * unit) / 2, py(at[0].top - pad) - ((c.height / dots) * unit) / 2, 0.04)
-      paper.renderOrder = 3
       const words = new Group()
-      words.add(lines, sides, fronts, paper)
+      words.add(sides, fronts)
       raised.push(words)
       rims.push(sides)
       door.add(wall, words)
-      made.push({ free() { map.dispose(); plane.dispose(); ink.dispose(); for (const g of [wall, lines, sides, fronts]) g.free() } })
+      made.push(wall, sides, fronts)
     })
   }
 

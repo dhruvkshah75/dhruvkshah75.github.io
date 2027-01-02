@@ -131,7 +131,8 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
     const { width, height } = size()
     tall = width <= height || width <= 760
     // On the way out of the first page one sees the city from far out on the water, its tallest tower between the names.
-    const names = [...home.querySelectorAll('.measure span')].map((s) => { const r = document.createRange(); r.selectNodeContents(s); return r.getBoundingClientRect() })
+    const inked = (query: string) => [...home.querySelectorAll(query)].map((s) => { const r = document.createRange(); r.selectNodeContents(s); return r.getBoundingClientRect() })
+    const words = inked('h1 span'), names = words[0]?.top === words[1]?.top ? words : inked('.measure span')
     const split = names.length === 2 ? (names[0].right + names[1].left) / 2 : width / 2, far = 600
     first = shoot({ at: [0, 50, -100], wide: (width / height) * 260, high: 260, turn: 0, tilt: 0, far: 1, reach: 2400, rim: 10, haze: [1.3, 3.2] }, { left: 0, right: 1, top: 0, bottom: 1 }, width, height, [0, 1, 0, 1], [0.01, 0.01, 0.01, 0.01])
     first[0] = first[3] = 56 - (split / width - 0.5) * Math.tan((first[6] * Math.PI) / 360) * 2 * far * (width / height)
@@ -309,8 +310,9 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
   }
 
   // --- The footer -------------------------------------------------------------------------------------------------------------------
-  // One reaches it by plain scrolling. The drawing of the last page stays behind as a picture, and the canvas goes along to
-  // the footer. As soon as one sees the place, the city and its bridge rise out of the water there.
+  // The page glides there, see deck.ts. The drawing of the last page stays behind as a picture, and the canvas goes along to
+  // the footer. Nothing is drawn on the way, so that it runs smoothly. When one is almost there, the city and its bridge rise
+  // out of the water, and stay until one is back at the top.
   const bottom = pages.at(-1)!, screen = bottom.querySelector<HTMLElement>('.screen')!, panorama = bottom.querySelector<HTMLElement>('.panorama')!, photo = document.createElement('canvas')
   let below = false, risen = 0, lift = 0
   function skyline(at = risen) {
@@ -330,13 +332,13 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
     for (const id of Object.keys(CITY)) sites.get(id)!.root.position.y = GROUND_AT
   }
   /** How far down one has to be for it to begin. */
-  const seenAt = () => (bottom.scrollHeight - bottom.clientHeight) * 0.3
+  const seenAt = () => Math.min(bottom.querySelector('footer')!.offsetTop, bottom.scrollHeight - bottom.clientHeight) * 0.9
   function raise(now: number) {
     lift = 0
     if (!below) return
-    const dt = Math.min(0.05, Math.max(0, now - last) / 1000), goal = still || bottom.scrollTop > seenAt() ? 1 : 0
+    const dt = Math.min(0.05, Math.max(0, now - last) / 1000), goal = still || risen || bottom.scrollTop > seenAt() ? 1 : 0
     last = now
-    risen = still ? 1 : goal ? Math.min(1, risen + dt / 1.9) : Math.max(0, risen - dt / 0.6)
+    risen = still ? 1 : Math.min(1, risen + (goal * dt) / 1.9)
     fit(size().height, risen === goal ? dots : fast)
     skyline()
     if (risen !== goal) lift = requestAnimationFrame(raise)
@@ -367,7 +369,7 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
         photo.remove()
         wake()
       }
-    } else if (below && !lift && !still && risen !== (bottom.scrollTop > seenAt() ? 1 : 0)) {
+    } else if (below && !lift && !still && risen < 1 && bottom.scrollTop > seenAt()) {
       last = performance.now()
       lift = requestAnimationFrame(raise)
     }

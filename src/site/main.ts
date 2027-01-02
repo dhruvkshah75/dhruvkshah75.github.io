@@ -13,8 +13,10 @@ for (const page of document.querySelectorAll('.page:not(.home)')) {
 
 let show: Show | null = null, known = false
 const weak = gentle() && !q.has('full')
+const animated = () => !!show && !calm.matches && !weak
 const deck = createDeck({
-  travel: (from, to) => (show && !calm.matches && !weak ? show.travel(from, to) : null),
+  travel: (from, to) => (animated() ? show!.travel(from, to) : null),
+  glides: animated,
   rest: (index) => {
     show?.rest(index)
     button.hidden = !show?.moves(index) || calm.matches || weak

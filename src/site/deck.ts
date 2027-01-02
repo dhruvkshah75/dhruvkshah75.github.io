@@ -1,7 +1,7 @@
 // Turns the pages. A wheel, a trackpad, a key or a finger turns one page, and the way to it then runs by itself until it
-// is there: one cannot stop halfway. A page that is longer than the window scrolls as usual first. The last page is such a
-// page, the footer lies below it.
-import { animate } from 'animejs'
+// is there: one cannot stop halfway. A page that is longer than the window scrolls as usual first. The footer lies below the
+// last page, and the same gesture glides there and back.
+import { animate, cubicBezier } from 'animejs'
 import { createGestures } from '../shared/gesture.ts'
 
 /** The way from one page to another. */
@@ -19,6 +19,8 @@ interface Options {
   rest(index: number): void
   /** Called when the words of a page are about to be seen. */
   show?(index: number): void
+  /** Whether the page glides to the footer. Otherwise it scrolls there as usual. */
+  glides?(): boolean
   /** False as long as it is not clear yet whether there is a way. Whoever wants to go on waits for it. */
   ready?(): boolean
 }
@@ -27,8 +29,10 @@ interface Options {
 const SWIPE = 34, WHEEL = 9
 /** From then on the next gesture is remembered while one is still on the way. */
 const LATE = 0.5
+/** How long it takes to glide to the footer, in milliseconds, and how. */
+const GLIDE = 1100, swing = cubicBezier(0.45, 0, 0.2, 1)
 
-export function createDeck({ travel, rest, show, ready = () => true }: Options) {
+export function createDeck({ travel, rest, show, glides = () => false, ready = () => true }: Options) {
   const root = document.documentElement, pages = [...document.querySelectorAll<HTMLElement>('.page')], ids = pages.map((p) => p.id)
   let current = -1, queued = -1, waiting: (() => void) | null = null
   let trip: { run: ReturnType<typeof animate>; to: number; t: number; land(): void } | null = null
@@ -83,6 +87,7 @@ export function createDeck({ travel, rest, show, ready = () => true }: Options) 
       return
     }
     if (to === current) return
+    stop()
     const from = current, way = from < 0 ? null : travel(from, to)
     current = to
     mark(to)
@@ -133,6 +138,45 @@ export function createDeck({ travel, rest, show, ready = () => true }: Options) 
   /** The page that comes next, also while one is still on the way. */
   const beside = (by: 1 | -1) => (trip ? trip.to : current) + by
 
+  const foot = pages.at(-1)!.querySelector('footer')
+  let slide: { to: number } | null = null
+  const stop = () => { slide = null }
+  /** Where a gesture glides to: down to the footer, or from its top back to the words above it. Nothing if one is not there. */
+  function shore(by: 1 | -1) {
+    const p = pages[current]
+    if (trip || !foot || !p?.contains(foot) || !glides()) return null
+    const y = p.scrollTop, high = Math.max(0, foot.offsetTop - p.clientHeight), low = Math.min(foot.offsetTop, p.scrollHeight - p.clientHeight)
+    if (by > 0) return y >= high - 1 && y < low - 1 ? low : null
+    return y > high + 1 && y <= low + 1 ? high : null
+  }
+  function glide(to: number) {
+    if (slide?.to === to) return
+    stop()
+    const p = pages[current], mine = slide = { to }
+    // The first two pixels already bring the footer's drawing. That takes a moment, so the way begins only after it.
+    if (to > p.scrollTop) p.scrollTop += 2
+    requestAnimationFrame(() => requestAnimationFrame((begun) => {
+      const from = p.scrollTop
+      let last = begun, gone = 0
+      const step = (now: number) => {
+        if (slide !== mine) return
+        // After a picture that took long it goes on from where it was, and does not jump ahead.
+        gone = Math.min(1, gone + Math.min(34, now - last) / GLIDE)
+        last = now
+        p.scrollTop = from + (to - from) * swing(gone)
+        if (gone < 1) requestAnimationFrame(step)
+        else slide = null
+      }
+      step(begun)
+    }))
+  }
+  /** One gesture further: to the footer and back, or to the page beside this one. */
+  function onward(by: 1 | -1) {
+    const to = shore(by)
+    if (to === null) go(beside(by))
+    else glide(to)
+  }
+
   const begins = createGestures()
   let spent = false, pull = 0
   addEventListener('wheel', (e) => {
@@ -143,7 +187,7 @@ export function createDeck({ travel, rest, show, ready = () => true }: Options) 
       spent = false
       pull = 0
     }
-    if (!trip && room(by) > 1) {
+    if (!trip && shore(by) === null && room(by) > 1) {
       // The browser scrolls. What is left of this gesture at the end does not turn the page as well.
       spent = true
       return
@@ -151,7 +195,7 @@ export function createDeck({ travel, rest, show, ready = () => true }: Options) 
     e.preventDefault()
     if (spent || (pull += Math.abs(d)) < WHEEL) return
     spent = true
-    go(beside(by))
+    onward(by)
   }, { passive: false })
 
   let finger: { x: number; y: number; own?: boolean; done?: boolean } | null = null
@@ -160,12 +204,12 @@ export function createDeck({ travel, rest, show, ready = () => true }: Options) 
     if (!finger || e.touches.length > 1) return
     const dy = finger.y - e.touches[0].clientY, dx = finger.x - e.touches[0].clientX, by = dy > 0 ? 1 : -1
     // What a movement means is decided once, when it begins.
-    finger.own ??= Math.abs(dy) >= Math.abs(dx) && (!!trip || room(by) <= 1)
+    finger.own ??= Math.abs(dy) >= Math.abs(dx) && (!!trip || shore(by) !== null || room(by) <= 1)
     if (!finger.own) return
     if (e.cancelable) e.preventDefault()
     if (finger.done || Math.abs(dy) < SWIPE) return
     finger.done = true
-    go(beside(by))
+    onward(by)
   }, { passive: false })
 
   addEventListener('keydown', (e) => {
@@ -178,8 +222,9 @@ export function createDeck({ travel, rest, show, ready = () => true }: Options) 
     const by = ({ PageDown: 1, ArrowDown: 1, ArrowRight: 1, ' ': e.shiftKey ? -1 : 1, PageUp: -1, ArrowUp: -1, ArrowLeft: -1 } as Record<string, 1 | -1>)[e.key]
     if (!by || e.repeat && trip) return
     e.preventDefault()
-    if (!trip && !sideways && room(by) > 1) return pages[current].scrollBy({ top: by * (e.key.startsWith('Arrow') ? 90 : innerHeight * 0.85), behavior: 'smooth' })
-    go(beside(by))
+    if (!trip && !sideways && shore(by) === null && room(by) > 1) return pages[current].scrollBy({ top: by * (e.key.startsWith('Arrow') ? 90 : innerHeight * 0.85), behavior: 'smooth' })
+    if (sideways) go(beside(by))
+    else onward(by)
   })
 
   const find = (hash: string) => ids.indexOf(decodeURIComponent(hash.slice(1)))
@@ -189,7 +234,10 @@ export function createDeck({ travel, rest, show, ready = () => true }: Options) 
     const to = find(a.hash)
     if (to < 0) return
     e.preventDefault()
-    if (to === current && !trip) pages[to].scrollTo({ top: 0, behavior: 'smooth' })
+    if (to === current && !trip) {
+      stop()
+      pages[to].scrollTo({ top: 0, behavior: 'smooth' })
+    }
     // Only somebody who uses the keys needs to be told where the new page starts.
     else go(to, { push: true, focus: e.detail === 0 })
   })
@@ -207,7 +255,7 @@ export function createDeck({ travel, rest, show, ready = () => true }: Options) 
     get current() { return current },
     get moving() { return !!trip },
     /** Ends a way at once, for example because the window has a new size. */
-    land() { trip?.land() },
+    land() { stop(); trip?.land() },
     start() { go(Math.max(0, find(location.hash))) },
     /** It is clear now. */
     awake() { const next = waiting; waiting = null; next?.() },

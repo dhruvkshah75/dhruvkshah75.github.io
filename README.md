@@ -9,7 +9,7 @@ Each scroll turns one page, and the way there runs by itself until it has arrive
 - **About**: one tower of the city comes apart into four storeys, one for each part of the tech stack.
 - **Projects**: seven drawings on one page. Point at one and it starts to move, click and it grows until it fills its own page.
 - **Experience**: two towers that are still being built.
-- **Contact**: an empty plot, with a different idea for it every few seconds. The footer lies below. It is reached by normal scrolling, and the city and its bridge rise out of the water there.
+- **Contact**: an empty plot, with a different idea for it every few seconds. The footer lies below. One scroll glides down to it, and the city and its bridge rise out of the water there.
 
 | | |
 | --- | --- |

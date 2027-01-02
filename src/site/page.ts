@@ -1,5 +1,5 @@
 // The words of the site in their places. This runs when the site is built, not in the browser.
-import { about, contactLead, contactTitle, experience, person, profiles, projects, projectsLead, projectsTitle, slogan, type Project } from '../shared/content.ts'
+import { about, contactLead, contactTitle, experience, person, profiles, projects, projectsLead, projectsTitle, type Project } from '../shared/content.ts'
 import { icons, logos } from '../shared/logos.ts'
 import { INKS } from '../shared/inks.ts'
 import { SHOWS } from '../shared/shows.ts'
@@ -22,10 +22,6 @@ const home = page('home', 'home', `
   <div class="name">
     <h1 translate="no">${person.name.split(' ').map((w) => `<span>${w}</span>`).join(' ')}</h1>
     <p class="measure">${person.role.split(' ').map((w) => `<span>${w}</span>`).join(' ')}</p>
-  </div>
-  <div class="intro">
-    <p>${slogan}</p>
-    <p>${person.lead}</p>
   </div>`, { label: `${person.name}, ${person.role}` })
 
 const aboutPage = page('about', 'side', `

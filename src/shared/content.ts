@@ -9,9 +9,6 @@ export const person = {
     'Dhruv Shah is a computer science student at BITS Pilani, Goa, building distributed systems, backend architecture and developer tools.',
 }
 
-/** The line on the start page. */
-export const slogan = 'I work on what runs behind the screen.'
-
 export const profiles = {
   email: { label: 'Email me', href: 'mailto:dhruvkshah75@gmail.com' },
   github: { label: 'GitHub', href: 'https://github.com/dhruvkshah75' },
@@ -20,7 +17,7 @@ export const profiles = {
 
 export const about = {
   title: 'Curiosity is where it starts.',
-  lead: 'I like to understand how things work, then build something better.',
+  lead: 'I like to understand how things work, then build something better: systems, tools, and whatever else my curiosity refuses to leave alone.',
   body: [
     'I’m a computer science student at BITS Pilani, Goa, with a focus on distributed systems and backend architecture. I’m drawn to the details behind the scenes: the systems that make everything else work.',
     'My projects explore background task processing and developer tools, one idea at a time.',

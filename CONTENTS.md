@@ -17,15 +17,11 @@
 
 **Software Developer**
 
-I work on what runs behind the screen.
-
-I build systems, tools, and things I’m curious about.
-
 ## About
 
 ### Curiosity is where it starts.
 
-I like to understand how things work, then build something better.
+I like to understand how things work, then build something better: systems, tools, and whatever else my curiosity refuses to leave alone.
 
 I’m a computer science student at **BITS Pilani, Goa**, with a focus on distributed systems and backend architecture. I’m drawn to the details behind the scenes: the systems that make everything else work.
 
@@ -172,3 +168,7 @@ An idea, an interesting problem, or a simple hello. I’d love to hear from you.
 - Email me: dhruvkshah75@gmail.com
 - GitHub: https://github.com/dhruvkshah75
 - LinkedIn: https://www.linkedin.com/in/dhruv-shah-31a136207/
+
+## Footer
+
+I build systems, tools, and things I’m curious about.
