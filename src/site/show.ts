@@ -89,7 +89,10 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
   const tower = sites.get('about') as Site & { apart(v: number): void; anchors(): V3[] }
 
   // --- Where everything is, for the size of the window -------------------------------------------------------------------
-  let tall = false, dots = 1, most = 2, built = false, first: Shot, doorway: Shot
+  let tall = false, built = false, first: Shot, doorway: Shot
+  // So many dots make up a pixel of the page while one reads, and while one is on the way, which is much more work. And the
+  // most that this machine can do of each.
+  let dots = 1, fast = 1, most = 2, mostFast = 2
   const dot = new Vector3()
   const size = () => ({ width: innerWidth, height: home.clientHeight || innerHeight })
   const shapes = [...pages[overview].querySelectorAll<HTMLElement>('.shape')]
@@ -140,14 +143,15 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
   }
 
   /** Fits the canvas to the window, or to a page that is longer. */
-  function fit(height: number) {
-    const { width } = size(), fine = Math.max(0.75, Math.min(dots, 4000 / height))
+  function fit(height: number, wanted = dots) {
+    const { width } = size(), fine = Math.max(0.75, Math.min(wanted, 4000 / height))
     if (stage.view.width === width && stage.view.height === height && Math.abs(ink.uDots.value - fine) < 0.01) return
     canvas.style.height = `${height}px`
     stage.size(width, height, fine)
   }
   function resize() {
     dots = weak ? 1 : Math.min(most, Math.max(1.5, devicePixelRatio))
+    fast = Math.min(dots, mostFast)
     stage.mirrored = weak ? 0 : innerWidth < 760 ? 0.34 : 0.5
     fit(size().height)
     measure()
@@ -193,7 +197,7 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
     const id = ids[index], el = pages[index], site = sites.get(id) as Thing | undefined
     document.documentElement.style.setProperty('--ink', INKS[id] ?? INKS.home)
     if (!index || index === overview || tall) return
-    fit(size().height)
+    if (!busy) fit(size().height)
     aim(stage, picture(index)[0].shot)
     stage.camera.updateMatrixWorld()
     if (id === 'about') { tower.apart(1); el.querySelectorAll<HTMLElement>('.stack > div').forEach((d, i) => put(d, tower.anchors()[i])) }
@@ -229,7 +233,7 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
     seen++
     if (gap > 25) slow++
     if (seen < 45) return
-    if (slow > 27 && dots > 1) { dots = most = Math.max(1, dots * 0.8); fit(stage.view.height) }
+    if (slow > 27 && dots > 1) { dots = most = Math.max(1, dots * 0.8); fast = Math.min(fast, dots); fit(stage.view.height) }
     seen = slow = 0
   }
   function tick(now: number) {
@@ -333,6 +337,7 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000), goal = still || bottom.scrollTop > seenAt() ? 1 : 0
     last = now
     risen = still ? 1 : goal ? Math.min(1, risen + dt / 1.9) : Math.max(0, risen - dt / 0.6)
+    fit(size().height, risen === goal ? dots : fast)
     skyline()
     if (risen !== goal) lift = requestAnimationFrame(raise)
   }
@@ -356,6 +361,7 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
         raise(last)
       } else {
         ink.uInk.value.copy(inkOf(ids[current]))
+        fit(size().height)
         paint(parts[0], { over: false })
         screen.prepend(canvas)
         photo.remove()
@@ -534,7 +540,7 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
     leave()
     if (canvas.parentElement !== box) box.prepend(canvas)
     canvas.style.visibility = 'visible'
-    fit(size().height)
+    fit(size().height, fast)
     const a = from === overview ? picture(from).map(regarded) : from ? picture(from) : []
     if (down && (tall || from === pages.length - 1) && from !== overview) for (const p of a) { p.shot = Float64Array.from(p.shot); p.shot[8] -= down / size().height }
     if (from === overview) near.clear()
@@ -550,7 +556,7 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
     return build(a, b, to > from ? 1 : -1)
   }
 
-  /** Draws the way out of the first page a few times, and takes as many dots as can be drawn sixty times a second. */
+  /** Draws the way out of the first page a few times. It gets as many dots as can be drawn sixty times a second. */
   function measureSpeed() {
     const gl = stage.renderer.getContext(), dot = new Uint8Array(4), about = picture(ids.indexOf('about'))[0]
     let best = Infinity
@@ -560,8 +566,7 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot)
       if (i) best = Math.min(best, performance.now() - from)
     }
-    const least = Math.min(1, dots)
-    if (best > 10) { dots = most = Math.max(least, dots * Math.sqrt(10 / best)); fit(size().height) }
+    if (best > 10) fast = mostFast = Math.max(1, dots * Math.sqrt(10 / best))
   }
 
   resize()

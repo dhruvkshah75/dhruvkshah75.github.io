@@ -33,7 +33,7 @@ Between two drawings nothing fades. The lines of the first one leave their place
 
 - Nothing is drawn while nothing moves, and a page that nobody touches rests after a minute.
 - There are no pictures or models to download. The drawings are made in the browser in small steps, so the page answers meanwhile. The line under my name grows until they are ready.
-- When it loads, it measures how fast the graphics card is, and draws fewer dots on slow ones.
+- When it loads, it measures how fast the graphics card is. A slow one draws fewer dots while the page changes, and all of them once it has arrived.
 - Without a graphics card, every page gets one still drawing. Without WebGL, only the words are shown.
 
 It can be read without JavaScript, by keyboard and with a screen reader. It holds still for people who ask for less motion, and a button pauses what moves.
