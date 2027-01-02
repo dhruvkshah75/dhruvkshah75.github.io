@@ -1,6 +1,6 @@
 # Dhruv Shah, software developer
 
-My portfolio. Everything in it is drawn like an engraving, with one ink on white paper, and everything is drawn while you look at it. Scroll once on the start page, and it opens between the two halves of my name. A whole city lies behind it.
+My portfolio. Everything in it is drawn like an engraving, with one ink on white paper, and everything is drawn while you look at it. The start page is only my name. It stands a little out of the paper, and the pointer is the sun that moves its shadow. Scroll once, and the page opens between the two halves of the name. A whole city lies behind it.
 
 ![The start page opens between the names Dhruv and Shah. The tallest tower of an engraved city stands in the gap](docs/opening.jpg)
 

@@ -25,7 +25,7 @@ import { terminal } from '../things/terminal.ts'
 import type { Thing } from '../things/thing.ts'
 import { transfer } from '../things/transfer.ts'
 import type { Trip } from './deck.ts'
-import { createGate } from './gate.ts'
+import { createGate, RESTING } from './gate.ts'
 import { collect, createMorph, strokes } from './morph.ts'
 
 const THINGS = { taskflow: queue, latentzip: network, oxidrop: transfer, groundtruth: land, cfast: terminal, droptray: desktop, pageparse: press }
@@ -262,6 +262,56 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
   // The graphics card may drop everything, for example while a laptop sleeps. Then it is drawn once more.
   canvas.addEventListener('webglcontextrestored', () => { lit = ''; if (!busy) rest(current) })
 
+  // --- The first page -----------------------------------------------------------------------------------------------------------------
+  // The name stands a little out of the paper and throws a shadow. The pointer moves the light, and as long as it does not
+  // move nothing is drawn. How far the light comes from the side and from above is counted for one step towards the viewer.
+  const DAY = ink.uSun.value.clone(), MORNING = new Vector3(-2.7, 0.5, 1), NOON = new Vector3(-1.05, 1.15, 1), light = NOON.clone(), goal = NOON.clone()
+  let lifted = 1
+  /** Draws the doors with the name: how far they are open, and how far the letters stand out. */
+  function doors(v: number, up: number, shot: Shot, over: boolean) {
+    if (!built) { gate.build({ x: 0, y: 0, z: 40, fov: doorway[FOV] }, size().width, size().height); built = true }
+    gate.open(v, up)
+    only(gate.root)
+    aim(stage, shot)
+    ink.uInk.value.copy(inkOf('home'))
+    ink.uSun.value.copy(light).normalize()
+    stage.shadows(1)
+    stage.sunAt.set(0, 0, 0)
+    stage.sunReach = v ? 30 : gate.reach
+    stage.sunSpan = [164, 236]
+    // What is level on the page is level for the sun as well. So the lower edge of a shadow is as straight as that of its letter.
+    const way = ink.uSun.value
+    stage.sunUp.set(1, 0, 0).addScaledVector(way, -way.x).cross(way).negate()
+    stage.stale = true
+    stage.draw({ wet: false, over })
+    stage.sunSpan = [20, 420]
+    stage.sunUp.set(0, 1, 0)
+    way.copy(DAY)
+  }
+  function shine(now: number) {
+    frame = 0
+    if (busy || current) return
+    const dt = Math.min(0.05, Math.max(0, now - last) / 1000)
+    last = now
+    lifted = Math.min(1, lifted + dt / 1.5)
+    light.lerp(goal, 1 - Math.exp(-dt * (lifted < 1 ? 2.6 : 6)))
+    const there = light.distanceTo(goal) < 0.004
+    if (there) light.copy(goal)
+    doors(0, RESTING * snap(lifted), doorway, false)
+    if (!there || lifted < 1) frame = requestAnimationFrame(shine)
+  }
+  function follow() {
+    if (frame || busy || current || still) return
+    last = performance.now()
+    frame = requestAnimationFrame(shine)
+  }
+  addEventListener('pointermove', (e) => {
+    if (current || e.pointerType === 'touch') return
+    goal.set((e.clientX / innerWidth - 0.5) * 3, 1.45 - e.clientY / innerHeight, 1)
+    follow()
+  }, { passive: true })
+  document.documentElement.addEventListener('pointerleave', () => { goal.copy(NOON); follow() })
+
   // --- The plate with all projects ----------------------------------------------------------------------------------------------
   let pointed = ''
   const near = new Map<string, number>()
@@ -391,13 +441,18 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
     pointed = ''
     leave()
     near.clear()
-    document.documentElement.classList.remove('gate')
-    canvas.style.visibility = index ? 'visible' : 'hidden'
+    canvas.style.visibility = 'visible'
     // The drawing belongs to the page now, and scrolls along with it.
     const holder = index ? pages[index].querySelector<HTMLElement>('.screen') ?? pages[index] : box
     if (canvas.parentElement !== holder) holder.prepend(canvas)
     document.documentElement.style.setProperty('--ink', INKS[ids[index]] ?? INKS.home)
-    if (!index) return
+    if (!index) {
+      fit(size().height)
+      if (fresh && !still) { lifted = 0; light.copy(MORNING) }
+      doors(0, RESTING * lifted, doorway, false)
+      follow()
+      return
+    }
     const { height } = size()
     fit(index === overview ? Math.max(height, pages[index].scrollHeight) : height)
     parts = picture(index, true)
@@ -497,9 +552,11 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
   }
 
   function enter(target: Part[], back: boolean): Trip {
-    if (!built) { gate.build({ x: 0, y: 0, z: 40, fov: doorway[6] }, size().width, size().height); built = true }
-    const toCity = target[0].root === city.all, doors: Part = { id: 'gate', root: gate.root, own: [], shot: doorway, wet: false, sun: 30 }, own = inkOf(target[0].id), start = inkOf('home')
-    document.documentElement.classList.add('gate')
+    const toCity = target[0].root === city.all, own = inkOf(target[0].id), start = inkOf('home'), day = new Vector3(DAY.x / DAY.z, DAY.y / DAY.z, 1)
+    // It begins with the letters and the light as they are, also when the name is still on its way out of the paper.
+    const from = back ? NOON.clone() : light.clone(), up = RESTING * (back ? 1 : snap(lifted))
+    if (back) goal.copy(NOON)
+    lifted = 1
     return {
       seconds: 1.8, swap: back ? 0.93 : 0.74,
       draw(t) {
@@ -521,12 +578,11 @@ export async function createShow(canvas: HTMLCanvasElement, pages: HTMLElement[]
         }
         const z = 40 - 66 * soft(u, 0.2, 0.98)
         if (z < -14) return
-        gate.open(swing(span(u, 0.03, 0.86)), soft(u, 0, 0.2))
-        ink.uInk.value.copy(start)
         const shot = Float64Array.from(doorway)
         shot[2] = z
         shot[5] = z - 40
-        paint(doors, { shot })
+        light.lerpVectors(from, day, soft(u, 0, 0.3))
+        doors(swing(span(u, 0.03, 0.86)), up + (1 - up) * soft(u, 0, 0.2), shot, true)
       },
     }
   }

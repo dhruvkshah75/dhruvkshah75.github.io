@@ -93,6 +93,11 @@ export class Structure extends Group {
     this.traverse((o) => { if (o instanceof Inked) o.layers.set(LEAVES) })
   }
 
+  /** It throws its shadow as before, but is not seen itself. */
+  unseen(on: boolean) {
+    this.traverse((o) => { if (o instanceof Inked) o.layers.set(on ? SHADOWS : FACES) })
+  }
+
   /** Adds the same thing once more, drawn the way this one is. It takes no more memory. */
   share(group: Group, into: Object3D = this) {
     const copy = group.clone()
@@ -186,6 +191,10 @@ export class Stage {
   /** The sun sees a square around `sunAt` that reaches so far to each side. */
   readonly sunAt = new Vector3()
   sunReach = 40
+  /** From where to where the sun sees, counted from a place 200 away from `sunAt`. The closer, the finer a shadow can be. */
+  sunSpan: readonly [number, number] = [20, 420]
+  /** What is upright for the sun. */
+  readonly sunUp = new Vector3(0, 1, 0)
   /** Set this when something has moved that throws a shadow. */
   stale = true
   private sun = new OrthographicCamera(-1, 1, 1, -1, 1, 500)
@@ -242,9 +251,10 @@ export class Stage {
     sun.left = sun.bottom = -r
     sun.right = sun.top = r
     sun.position.copy(sunAt).addScaledVector(way, 200)
+    sun.up.copy(this.sunUp)
     sun.lookAt(sunAt)
-    sun.near = 20
-    sun.far = 420
+    sun.near = this.sunSpan[0]
+    sun.far = this.sunSpan[1]
     sun.updateProjectionMatrix()
     sun.updateMatrixWorld()
     const { target, at } = this.shades[this.shade]

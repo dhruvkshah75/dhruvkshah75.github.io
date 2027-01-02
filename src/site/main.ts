@@ -34,8 +34,10 @@ button.addEventListener('click', () => {
 
 deck.start()
 
+/** The line below the name grows while the drawings are made. */
+const line = document.querySelector<HTMLElement>('.measure')!
 async function begin() {
-  const made = (share: number) => root.style.setProperty('--made', share.toFixed(3))
+  const made = (share: number) => line.style.setProperty('--made', share.toFixed(3))
   made(0.12)
   const { createShow } = await import('./show.ts')
   const it = await createShow(document.querySelector<HTMLCanvasElement>('.stage canvas')!, deck.pages, { still: calm.matches || weak, weak, exact: q.has('full'), made })
@@ -66,7 +68,7 @@ begin().catch((e) => {
   // Without a graphics card, or when something breaks, the words are still there.
   console.warn('The drawings are not available.', e)
   root.classList.add('plain')
-  root.style.removeProperty('--made')
+  line.style.removeProperty('--made')
   known = true
   deck.awake()
 })

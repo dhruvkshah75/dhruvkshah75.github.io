@@ -2,12 +2,16 @@
 // put them, down to the dot. When one scrolls they swing open between the two names, and the city lies behind them. The role
 // below the name lies across both doors, so it is not on them: it fades before they open, see style.css.
 import { Group, Vector3 } from 'three'
-import { Kit, PLAIN, SOLID, type V2 } from '../ink/kit.ts'
+import { ink } from '../ink/ink.ts'
+import { Kit, PLAIN, RULED, SOLID, type V2, type V3 } from '../ink/kit.ts'
 import { Structure } from '../ink/stage.ts'
 import { letters } from './letters.ts'
 
 /** How far in front of the eye the doors stand, and how thick they and the letters are. */
 const AWAY = 40, THICK = 1.1, RAISED = 0.75
+/** How much of that the letters stand out while the doors are closed. */
+export const RESTING = 0.42
+const high = (up: number) => 0.04 + 0.96 * up
 
 /** The outline of a letter as rings of points. Curves are cut into short lines. */
 function rings(path: string): V2[][] {
@@ -31,7 +35,8 @@ export function createGate(name: HTMLElement, text: readonly [number, number, nu
   const root = new Group(), doors = [new Group(), new Group()], raised: Group[] = [], made: { free(): void }[] = []
   root.add(...doors)
   root.visible = false
-  const walls: Structure[] = [], rims: Structure[] = [], colour = new Vector3(...text)
+  const walls: Structure[] = [], bodies: Group[] = [], rims: Structure[] = [], colour = new Vector3(...text)
+  let reach = 30
 
   /** Where the text of an element starts, and where its line stands. */
   function measure(el: Element) {
@@ -50,7 +55,7 @@ export function createGate(name: HTMLElement, text: readonly [number, number, nu
 
   function build(eye: Eye, width: number, height: number) {
     for (const m of made.splice(0)) m.free()
-    walls.length = rims.length = raised.length = 0
+    walls.length = bodies.length = rims.length = raised.length = 0
     for (const d of doors) d.clear()
     const unit = (2 * AWAY * Math.tan((eye.fov * Math.PI) / 360)) / height
     const words = [...name.querySelectorAll('h1 span')].map(measure), roles = [...name.querySelectorAll('.measure span')].map(measure)
@@ -59,15 +64,24 @@ export function createGate(name: HTMLElement, text: readonly [number, number, nu
     const split = (a.at.at(-1)!.right + b.at[0].x) / 2
     const px = (x: number) => (x - width / 2) * unit, py = (y: number) => (height / 2 - y) * unit
     const edges = [px(-width * 0.04), px(split), px(width * 1.04)], all = words.flatMap((w) => w.at.map((l) => ({ ...l, size: w.size })))
-    root.position.set(eye.x, eye.y, eye.z - AWAY)
+    // While they are closed the fronts of the letters are exactly where the browser has written them. The paper lies behind.
+    root.position.set(eye.x, eye.y, eye.z - AWAY - RAISED * high(RESTING))
+    reach = Math.max(...all.map((l) => Math.hypot(Math.max(Math.abs(px(l.x)), Math.abs(px(l.right))), py(l.base)))) + 1.5
 
     doors.forEach((door, side) => {
       const hinge = side ? edges[2] : edges[0], x = (v: number) => px(v) - hinge
       door.position.set(hinge, 0, 0)
-      const wall = new Structure(), k = new Kit(), high = height * unit * 1.5
+      const wall = new Structure(), k = new Kit(), tall = height * unit * 1.5
       const from = (side ? edges[1] : edges[0]) - hinge, to = (side ? edges[2] : edges[1]) - hinge
-      k.use({ mode: PLAIN, shade: 0.5 }, () => k.box((from + to) / 2, -high / 2, -THICK / 2, to - from, high, THICK, { bottom: true }))
-      wall.part(k)
+      k.use({ mode: PLAIN, shade: 0.5 }, () => k.box((from + to) / 2, -tall / 2, -THICK / 2 - 0.01, to - from, tall, THICK, { bottom: true }))
+      // The paper in front of it reaches a little over to the other door, so that there is no gap while they are closed.
+      const seam = 2 * unit, l = side ? from - seam : from, r = side ? to : to + seam, front: V3[] = [[l, -tall / 2, 0], [r, -tall / 2, 0], [r, tall / 2, 0], [l, tall / 2, 0]]
+      // The lines of a shadow are as far apart as they can be without every other one being thinner.
+      const least = ink.uPitch.value * unit, even = 2 ** Math.round(Math.log2(least)) / least, paper = new Kit()
+      paper.use({ mode: RULED, shade: 0.5 }, () => paper.face(front, front.map(([x, y]): V2 => [x * even, y * even])))
+      wall.part(paper)
+      bodies.push(wall.part(k))
+      wall.shadowless()
       walls.push(wall)
       // The fronts of the letters are as dark as the words. Their sides are hatched like everything else.
       const fronts = new Structure(), sides = new Structure(), f = new Kit(), s = new Kit()
@@ -91,16 +105,23 @@ export function createGate(name: HTMLElement, text: readonly [number, number, nu
 
   return {
     root, build,
+    /** How far around the middle there are letters. */
+    get reach() { return reach },
     /** Opens them: 0 is closed, 1 is open so far that one can pass. `up` is how far the words stand out from them. */
     open(v: number, up = 1) {
       const a = v * 1.78
-      // Flat, they are exactly where they are on the page, so that nothing jumps when it begins.
-      for (const w of raised) w.scale.z = 0.04 + 0.96 * up
-      for (const r of rims) r.own.uLine.value = Math.min(1, up * 3)
+      for (const w of raised) w.scale.z = high(up)
+      // Closed, one sees nothing of their sides, only the shadow that they throw.
+      for (const r of rims) {
+        r.unseen(!v)
+        r.own.uLine.value = Math.min(1, v * 25)
+        r.own.uFill.value = 0.3 + 0.7 * Math.min(1, v * 25)
+      }
       doors[0].rotation.y = a
       doors[1].rotation.y = -a
       // Closed, they must not show that they are doors.
-      for (const w of walls) { w.own.uLine.value = Math.min(1, v * 40); w.own.uFill.value = Math.min(1, v * 12) }
+      for (const w of walls) w.own.uLine.value = Math.min(1, v * 40)
+      for (const b of bodies) b.visible = v > 0
     },
   }
 }

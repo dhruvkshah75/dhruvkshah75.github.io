@@ -2,7 +2,7 @@
 // engraving, by lines that swell until they touch. All materials share the uniforms in `ink`.
 import { DataTexture, DoubleSide, GLSL3, LinearFilter, LinearMipmapLinearFilter, Matrix4, RepeatWrapping, RGBAFormat, ShaderMaterial, Vector2, Vector3, Vector4, type IUniform, type Texture } from 'three'
 import { seeded } from '../shared/random.ts'
-import { ASHLAR, BANDS, DARK, FINS, GLASS, GRID, PICTURE, PLATE, RUBBLE, SOLID } from './kit.ts'
+import { ASHLAR, BANDS, DARK, FINS, GLASS, GRID, PICTURE, PLATE, RUBBLE, RULED, SOLID } from './kit.ts'
 
 type Uniforms = Record<string, IUniform>
 
@@ -121,22 +121,29 @@ uniform vec3 uSun;
 uniform highp sampler2D uShade;
 uniform mat4 uShadeAt;
 uniform float uShadeSize;
-/** 1 in the sun, 0 in a shadow. */
-float sunny(vec3 world, vec3 normal) {
+/** 1 in the sun, 0 in a shadow. \`even\` is for what throws no shadow itself. It can be as exact as possible. */
+float sunny(vec3 world, vec3 normal, bool even) {
   float slope = 1. - max(0., dot(normal, uSun));
-  vec4 p = uShadeAt * vec4(world + normal * (.05 + .12 * slope), 1.);
+  vec4 p = uShadeAt * vec4(world + normal * (even ? -.015 : .05 + .12 * slope), 1.);
   vec3 c = p.xyz * .5 + .5;
   if (c.x < 0. || c.x > 1. || c.y < 0. || c.y > 1. || c.z > 1.) return 1.;
-  float d = 1. / uShadeSize, z = c.z - .0006, s = 0.;
+  float d = 1. / uShadeSize, z = c.z - (even ? .00002 : .0006), s = 0.;
+  if (even) {
+    vec2 p = c.xy * uShadeSize - .5, f = fract(p);
+    ivec2 i = ivec2(floor(p));
+    vec4 t = step(vec4(z), vec4(texelFetch(uShade, i, 0).r, texelFetch(uShade, i + ivec2(1, 0), 0).r, texelFetch(uShade, i + ivec2(0, 1), 0).r, texelFetch(uShade, i + ivec2(1, 1), 0).r));
+    return mix(mix(t.x, t.y, f.x), mix(t.z, t.w, f.x), f.y);
+  }
   s += step(z, texture(uShade, c.xy + vec2(-.6, -.3) * d).r);
   s += step(z, texture(uShade, c.xy + vec2(.3, -.6) * d).r);
   s += step(z, texture(uShade, c.xy + vec2(.6, .3) * d).r);
   s += step(z, texture(uShade, c.xy + vec2(-.3, .6) * d).r);
   return s * .25;
 }
-float darkness(vec3 world, vec3 normal) {
-  return clamp(.8 - .1 * normal.y - .95 * smoothstep(0., .62, max(0., dot(normal, uSun))) * sunny(world, normal), 0., 1.);
+float darkness(vec3 world, vec3 normal, bool even) {
+  return clamp(.8 - .1 * normal.y - .95 * smoothstep(0., .62, max(0., dot(normal, uSun))) * sunny(world, normal, even), 0., 1.);
 }
+float darkness(vec3 world, vec3 normal) { return darkness(world, normal, false); }
 `
 
 const HATCH = /* glsl */ `
@@ -263,7 +270,7 @@ void main() {
   float wu = length(du), wv = length(dv);
 
   // How much light there is
-  float dark = clamp(darkness(vWorld, n) - shade, 0., 1.);
+  float dark = clamp(darkness(vWorld, n, mode == ${RULED}) - shade, 0., 1.);
   float haze = smoothstep(uHaze.x, uHaze.y, vAway);
 
 #ifdef TONED
@@ -318,7 +325,7 @@ void main() {
     dark = 0.;
   } else if (mode == ${SOLID}) {
     drawn = 1.;
-  } else if (mode >= ${GRID}) {
+  } else if (mode >= ${GRID} && mode < ${PICTURE}) {
     float tone;
     vec2 w = front(mode, vUv, vec2(wu, wv), seed, .22 * (.5 - dark), tone);
     w = w.yx;
@@ -331,9 +338,10 @@ void main() {
 
   dark = mix(dark, dark * .42, haze);
   // Lines are a little uneven, and a little thicker in some places than in others.
-  dark = clamp(dark + (fine - .5) * .09 * smoothstep(.05, .3, dark), 0., 1.);
+  float hand = mode == ${RULED} ? 0. : 1.;
+  dark = clamp(dark + (fine - .5) * .09 * hand * smoothstep(.05, .3, dark), 0., 1.);
   float cover = smoothstep(.06, 1.02, dark) * m;
-  hx += (coarse - .5) * hw * uPitch * uDots * wob * 8.;
+  hx += (coarse - .5) * hw * uPitch * uDots * wob * hand * 8.;
   float i = hatch(hx, hw, cover * .96);
   // In the shade a second layer crosses the first one.
   float cross = smoothstep(.56, .95, dark) * .62 * m;

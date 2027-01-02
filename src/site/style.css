@@ -15,8 +15,6 @@
   --slab: 'Hepta Slab Variable', 'Rockwell', 'Georgia', serif;
   --sans: 'Overpass Variable', 'Segoe UI', system-ui, sans-serif;
 
-  /* How much of the drawings has been made, from 0 to 1. The line below the name grows with it. */
-  --made: 1;
   --edge: clamp(1.25rem, 4.2vw, 5.5rem);
   --column: min(33vw, 29rem);
   --quick: cubic-bezier(0.2, 0.75, 0.2, 1);
@@ -24,8 +22,8 @@
   font-size: clamp(13px, min(1.16vw, 1.95vh), 23px);
 }
 
+/* How much of the drawings has been made, from 0 to 1. The line below the name grows with it. */
 @property --made { syntax: '<number>'; inherits: true; initial-value: 1; }
-html { transition: --made 0.45s var(--quick); }
 
 *, ::before, ::after { box-sizing: border-box; margin: 0; }
 html { background: var(--paper); color: var(--text); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -142,7 +140,9 @@ html:not(.js) footer { padding: 7rem 0 0; }
 .js .page.on { opacity: 1; pointer-events: auto; z-index: 1; }
 .js .page.off { opacity: 0; transition: opacity 0.14s linear; }
 /* The role lies across both doors of the first page. It is gone before they open, and comes back once they are closed. */
-.js .home .measure { opacity: 0; transition: opacity 0.3s linear; }
+.js .home .measure { opacity: 0; transition: opacity 0.3s linear, --made 0.45s var(--quick); }
+/* On the way the name is the one on the doors. */
+.js .home.off h1 { visibility: hidden; }
 .js .home.on:not(.off) .measure { opacity: 1; }
 .js .text, .js .places, .js footer { position: relative; }
 
@@ -268,5 +268,5 @@ html:not(.js) footer { padding: 7rem 0 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .js .page .ink, .js .page.on .ink { clip-path: none; transition: none; }
-  html, .button, .scale a::before, .top.back, .js .home .measure, .js footer > :not(.panorama) { transition: none; }
+  .button, .scale a::before, .top.back, .js .home .measure, .js footer > :not(.panorama) { transition: none; }
 }

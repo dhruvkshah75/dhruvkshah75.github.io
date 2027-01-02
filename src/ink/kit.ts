@@ -13,7 +13,9 @@ export const PLAIN = 0, ASHLAR = 1, RUBBLE = 2, PLATE = 3, DARK = 4,
   /** Dots that make up a picture, see pictures.ts. Its uv are dots of the sheet of pictures. */
   PICTURE = 10,
   /** Nothing but ink. */
-  SOLID = 11
+  SOLID = 11,
+  /** Smooth paper, on which every line is as even as with a ruler. */
+  RULED = 12
 
 /** How a surface is drawn. */
 export interface Look {
